@@ -7,6 +7,7 @@ import { ThemeProvider } from '@shared/theme';
 import { loadCustomCovers } from '@features/library/coverStore';
 import { reportQueryResult } from '@features/network/serverStatus';
 import { OfflineBanner } from '@shared/components';
+import { ErrorBoundary } from '@shared/components';
 
 const queryClient = new QueryClient({
   queryCache: new QueryCache({
@@ -33,7 +34,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <SafeAreaProvider>
         <ThemeProvider>
           <QueryClientProvider client={queryClient}>
-            <AuthProvider>{children}</AuthProvider>
+            <AuthProvider>
+              <ErrorBoundary>{children}</ErrorBoundary>
+            </AuthProvider>
             <OfflineBanner />
           </QueryClientProvider>
         </ThemeProvider>

@@ -7,6 +7,10 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.os.Build
+import android.view.WindowManager
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
@@ -35,6 +39,34 @@ class AppNativeModule(private val reactContext: ReactApplicationContext) :
   @ReactMethod
   fun setVolumeKeysEnabled(enabled: Boolean) {
     volumeKeysEnabled = enabled
+  }
+
+  /** Evita que la pantalla se apague mientras se lee. */
+  @ReactMethod
+  fun setKeepScreenOn(enabled: Boolean) {
+    val activity = reactContext.currentActivity ?: return
+    activity.runOnUiThread {
+      if (enabled) {
+        activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+      } else {
+        activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+      }
+    }
+  }
+
+  /** Oculta las barras del sistema para que el lector ocupe toda la pantalla. */
+  @ReactMethod
+  fun setImmersive(enabled: Boolean) {
+    val activity = reactContext.currentActivity ?: return
+    activity.runOnUiThread {
+      val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+      if (enabled) {
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+      } else {
+        controller.show(WindowInsetsCompat.Type.systemBars())
+      }
+    }
   }
 
   @ReactMethod

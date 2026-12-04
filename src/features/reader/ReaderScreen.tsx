@@ -9,7 +9,6 @@ import {
   Image,
   Modal,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -67,6 +66,8 @@ import {
 import { recordPageTurn, recordReadingSession } from '@features/history/readingLog';
 import {
   onVolumeKey,
+  setReaderImmersive,
+  setReaderKeepScreenOn,
   setReaderLandscapeLock,
   setVolumeKeysEnabled,
 } from '@shared/native/appNative';
@@ -219,6 +220,15 @@ export function ReaderScreen({ route, navigation }: Props) {
       }
     });
   }, [bookId]);
+
+  useEffect(() => {
+    setReaderKeepScreenOn(true);
+    setReaderImmersive(true);
+    return () => {
+      setReaderKeepScreenOn(false);
+      setReaderImmersive(false);
+    };
+  }, []);
 
 
   const selectBackground = (next: ReaderBackground) => {
@@ -470,7 +480,6 @@ export function ReaderScreen({ route, navigation }: Props) {
 
   return (
     <View style={[styles.container, { backgroundColor }]}>
-      <StatusBar hidden={!showOverlay} />
 
       {readerMode === 'paged' ? (
         <PagedReader
