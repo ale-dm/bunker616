@@ -4,9 +4,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 export type TabParamList = {
   HomeTab: undefined;
-  // presetGenre permite que Home (u otra pantalla) abra la Biblioteca con
-  // un género ya filtrado, imitando los accesos rápidos de Marvel Unlimited.
-  LibraryTab: { presetGenre?: string; presetAuthor?: string } | undefined;
+  LibraryTab: undefined;
   SettingsTab: undefined;
 };
 
@@ -15,8 +13,6 @@ export type RootStackParamList = {
   Series: { seriesId: string; title: string };
   Reader: { bookId: string; title: string; seriesId: string };
   Search: undefined;
-  Collection: { collectionId: string; title: string };
-  ReadList: { readListId: string; title: string };
   AddServer: { serverId?: string; baseUrl?: string; email?: string } | undefined;
 };
 

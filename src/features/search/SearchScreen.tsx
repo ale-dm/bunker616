@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@navigation/types';
 import { useAuth } from '@features/auth/AuthContext';
-import { bookThumbnailUrl, getCollections, getSeries, searchBooks } from '@shared/api/komga';
+import { bookThumbnailUrl, getSeries, searchBooks } from '@shared/api/komga';
 import { CoverImage, EmptyState, ErrorState } from '@shared/components';
 import { useTheme } from '@shared/theme';
 
@@ -51,16 +51,6 @@ export function SearchScreen({ navigation }: Props) {
     enabled,
   });
 
-  const collectionsQuery = useQuery({
-    queryKey: ['collections'],
-    queryFn: () => getCollections(api!),
-    enabled,
-  });
-
-  const matchingCollections = (collectionsQuery.data?.content ?? []).filter(collection =>
-    collection.name.toLowerCase().includes(term.toLowerCase()),
-  );
-
   const isLoading = enabled && (seriesQuery.isLoading || booksQuery.isLoading);
   const searchFailed = enabled && seriesQuery.isError && booksQuery.isError;
   const noResults =
@@ -68,8 +58,7 @@ export function SearchScreen({ navigation }: Props) {
     !isLoading &&
     !searchFailed &&
     !seriesQuery.data?.content.length &&
-    !booksQuery.data?.content.length &&
-    !matchingCollections.length;
+    !booksQuery.data?.content.length;
 
   const sectionTitle = (label: string) => (
     <Text
@@ -92,7 +81,7 @@ export function SearchScreen({ navigation }: Props) {
           value={input}
           onChangeText={setInput}
           onSubmitEditing={() => remember(input)}
-          placeholder="Series, números o colecciones"
+          placeholder="Series o números"
           placeholderTextColor={colors.tertiaryLabel}
           returnKeyType="search"
           style={[
@@ -185,25 +174,6 @@ export function SearchScreen({ navigation }: Props) {
                   </View>
                   <Text style={[typography.body, { color: colors.label, flex: 1 }]} numberOfLines={2}>
                     {book.metadata.title || book.name}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </>
-          )}
-
-          {!!matchingCollections.length && (
-            <>
-              {sectionTitle('Colecciones')}
-              {matchingCollections.map(collection => (
-                <TouchableOpacity accessibilityRole="button"
-                  key={collection.id}
-                  style={styles.row}
-                  onPress={() => navigation.navigate('Collection', { collectionId: collection.id, title: collection.name })}>
-                  <Text style={[typography.body, { color: colors.label, flex: 1 }]} numberOfLines={1}>
-                    {collection.name}
-                  </Text>
-                  <Text style={[typography.footnote, { color: colors.secondaryLabel }]}>
-                    {collection.seriesIds.length} series
                   </Text>
                 </TouchableOpacity>
               ))}

@@ -1,14 +1,5 @@
 import { AxiosInstance } from 'axios';
-import {
-  Book,
-  BookPage,
-  Collection,
-  Library,
-  Page,
-  ReadList,
-  Series,
-  UserInfo,
-} from '../types/komga';
+import { Book, BookPage, Library, Page, Series, UserInfo } from '../types/komga';
 
 export async function getCurrentUser(api: AxiosInstance): Promise<UserInfo> {
   const { data } = await api.get<UserInfo>('/api/v2/users/me');
@@ -17,46 +8,6 @@ export async function getCurrentUser(api: AxiosInstance): Promise<UserInfo> {
 
 export async function getLibraries(api: AxiosInstance): Promise<Library[]> {
   const { data } = await api.get<Library[]>('/api/v1/libraries');
-  return data;
-}
-
-export async function getCollections(api: AxiosInstance): Promise<Page<Collection>> {
-  const { data } = await api.get<Page<Collection>>('/api/v1/collections', {
-    params: { size: 100 },
-  });
-  return data;
-}
-
-export async function getCollectionSeries(
-  api: AxiosInstance,
-  collectionId: string,
-  page = 0,
-  size = 24,
-): Promise<Page<Series>> {
-  const { data } = await api.get<Page<Series>>(
-    `/api/v1/collections/${collectionId}/series`,
-    { params: { page, size } },
-  );
-  return data;
-}
-
-export async function getReadLists(api: AxiosInstance): Promise<Page<ReadList>> {
-  const { data } = await api.get<Page<ReadList>>('/api/v1/readlists', {
-    params: { size: 100 },
-  });
-  return data;
-}
-
-export async function getReadListBooks(
-  api: AxiosInstance,
-  readListId: string,
-  page = 0,
-  size = 24,
-): Promise<Page<Book>> {
-  const { data } = await api.get<Page<Book>>(
-    `/api/v1/readlists/${readListId}/books`,
-    { params: { page, size } },
-  );
   return data;
 }
 

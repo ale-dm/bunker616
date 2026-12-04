@@ -24,7 +24,6 @@ src/
     series/             # detalle de serie, notas, acciones sobre la serie
     reader/             # lector paginado/webtoon, zoom, ajustes, progreso
     search/             # búsqueda global e historial
-    collections/        # colecciones y read lists de Komga
     offline/            # descargas, almacenamiento local y modo sin conexión
     sync/               # cola de progreso pendiente de sincronizar
     history/            # estadísticas y registro de lectura
@@ -84,8 +83,6 @@ RootNavigator (Stack)
  │   ├─ LibraryTab  → LibraryScreen
  │   └─ SettingsTab → SettingsScreen
  ├─ Search     (búsqueda global)
- ├─ Collection (colección de Komga)
- ├─ ReadList   (read list de Komga)
  ├─ AddServer  (añadir/editar servidor)
  ├─ Series     (push desde Home/Library)
  └─ Reader     (push desde Home/Series, pantalla completa)

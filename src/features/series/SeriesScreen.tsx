@@ -5,6 +5,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Modal,
   RefreshControl,
   Share,
   StyleSheet,
@@ -37,11 +38,6 @@ const STATUS_LABELS: Record<string, string> = {
   ABANDONED: 'Abandonada',
 };
 
-const SORT_OPTIONS: { value: 'number' | 'date'; label: string }[] = [
-  { value: 'number', label: 'Por número' },
-  { value: 'date', label: 'Por fecha' },
-];
-
 const STATUS_FILTERS: { value: 'all' | 'unread' | 'inProgress' | 'read'; label: string }[] = [
   { value: 'all', label: 'Todos' },
   { value: 'unread', label: 'Sin leer' },
@@ -57,10 +53,11 @@ export function SeriesScreen({ route, navigation }: Props) {
   const queryClient = useQueryClient();
   const [isFavorite, setIsFavorite] = useState(false);
   const [summaryExpanded, setSummaryExpanded] = useState(false);
-  const [sortMode, setSortMode] = useState<'number' | 'date'>('number');
   const [statusFilter, setStatusFilter] = useState<'all' | 'unread' | 'inProgress' | 'read'>('all');
   const [note, setNote] = useState('');
   const [showLists, setShowLists] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
   const [, setCoverVersion] = useState(0);
 
   const onChangeCover = async () => {
@@ -136,7 +133,7 @@ export function SeriesScreen({ route, navigation }: Props) {
 
   const visibleBooks = useMemo(() => {
     const books = booksQuery.data?.content ?? [];
-    const filtered = books.filter(book => {
+    return books.filter(book => {
       const progress = book.readProgress;
       switch (statusFilter) {
         case 'unread':
@@ -149,11 +146,7 @@ export function SeriesScreen({ route, navigation }: Props) {
           return true;
       }
     });
-    if (sortMode === 'date') {
-      return [...filtered].sort((a, b) => (a.metadata.releaseDate ?? '').localeCompare(b.metadata.releaseDate ?? ''));
-    }
-    return filtered;
-  }, [booksQuery.data, sortMode, statusFilter]);
+  }, [booksQuery.data, statusFilter]);
 
   const downloadSeries = async () => {
     if (!api || !credentials || !booksQuery.data) {
@@ -256,14 +249,6 @@ export function SeriesScreen({ route, navigation }: Props) {
               {metadata?.title || title}
             </Text>
             <TouchableOpacity
-              onPress={onShare}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              accessibilityRole="button"
-              accessibilityLabel="Compartir serie"
-              style={{ marginLeft: spacing.sm }}>
-              <Text style={{ fontSize: 20, color: colors.accent }}>⇪</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
               onPress={onToggleFavorite}
               accessibilityRole="button"
               accessibilityLabel={isFavorite ? 'Quitar de favoritos' : 'Añadir a favoritos'}
@@ -273,6 +258,14 @@ export function SeriesScreen({ route, navigation }: Props) {
               <Text style={{ fontSize: 22, color: isFavorite ? colors.progress : colors.secondaryLabel }}>
                 {isFavorite ? '★' : '☆'}
               </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setShowMenu(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Más opciones de la serie"
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              style={{ marginLeft: spacing.sm }}>
+              <Text style={{ fontSize: 22, color: colors.secondaryLabel }}>⋯</Text>
             </TouchableOpacity>
           </View>
 
@@ -305,19 +298,14 @@ export function SeriesScreen({ route, navigation }: Props) {
       )}
 
       {authors.length > 0 && (
-        <View style={{ marginTop: spacing.lg }}>
-          <Text style={[typography.caption, styles.groupTitle, { color: colors.secondaryLabel }]}>AUTORES</Text>
-          <View style={styles.controlRow}>
-            {authors.map(name => (
-              <Chip
-                key={name}
-                label={name}
-                onPress={() =>
-                  navigation.navigate('Tabs', { screen: 'LibraryTab', params: { presetAuthor: name } })
-                }
-              />
-            ))}
-          </View>
+        <View style={[styles.genreWrap, { marginTop: spacing.md }]}>
+          {authors.map(name => (
+            <View
+              key={name}
+              style={[styles.genreChip, { backgroundColor: colors.secondaryBackground, borderRadius: radii.pill }]}>
+              <Text style={[typography.caption, { color: colors.secondaryLabel }]}>{name}</Text>
+            </View>
+          ))}
         </View>
       )}
 
@@ -334,54 +322,7 @@ export function SeriesScreen({ route, navigation }: Props) {
         </TouchableOpacity>
       )}
 
-      <View style={{ marginTop: spacing.lg }}>
-        <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.xs }]}>NOTAS</Text>
-        <TextInput
-          multiline
-          value={note}
-          onChangeText={text => {
-            noteRef.current = text;
-            setNote(text);
-          }}
-          onBlur={() => setSeriesNote(seriesId, noteRef.current)}
-          placeholder="Escribe una nota sobre esta serie…"
-          placeholderTextColor={colors.tertiaryLabel}
-          style={[
-            typography.body,
-            styles.noteInput,
-            { backgroundColor: colors.secondaryBackground, borderRadius: radii.md, color: colors.label },
-          ]}
-        />
-      </View>
-
-      <Text style={[typography.caption, styles.groupTitle, { color: colors.secondaryLabel, marginTop: spacing.lg }]}>
-        ORDEN Y FILTRO
-      </Text>
-      <View style={styles.controlRow}>
-        {SORT_OPTIONS.map(option => (
-          <Chip
-            key={option.value}
-            label={option.label}
-            active={sortMode === option.value}
-            onPress={() => setSortMode(option.value)}
-          />
-        ))}
-      </View>
-      <View style={styles.controlRow}>
-        {STATUS_FILTERS.map(option => (
-          <Chip
-            key={option.value}
-            label={option.label}
-            active={statusFilter === option.value}
-            onPress={() => setStatusFilter(option.value)}
-          />
-        ))}
-      </View>
-
-      <Text style={[typography.caption, styles.groupTitle, { color: colors.secondaryLabel, marginTop: spacing.md }]}>
-        LECTURA
-      </Text>
-      <View style={styles.controlRow}>
+      <View style={[styles.controlRow, { marginTop: spacing.lg }]}>
         {continueBook && (
           <Chip
             label="Continuar"
@@ -395,32 +336,79 @@ export function SeriesScreen({ route, navigation }: Props) {
           />
         )}
         <Chip
-          label={seriesMarking ? `Marcando ${seriesMarking.done}/${seriesMarking.total}…` : 'Marcar serie leída'}
-          onPress={() => confirmMarkWholeSeries(true)}
+          label={note.trim() ? 'Notas •' : 'Notas'}
+          active={notesOpen}
+          onPress={() => setNotesOpen(v => !v)}
         />
-        <Chip label="Marcar sin leer" onPress={() => confirmMarkWholeSeries(false)} />
       </View>
 
-      <Text style={[typography.caption, styles.groupTitle, { color: colors.secondaryLabel, marginTop: spacing.md }]}>
-        COLECCIÓN Y SIN CONEXIÓN
-      </Text>
-      <View style={styles.controlRow}>
-        <Chip label="Añadir a lista" onPress={() => setShowLists(true)} />
-        <Chip label="Cambiar portada" onPress={onChangeCover} />
-        {hasCustomCover(seriesId) && <Chip label="Quitar portada" onPress={onRemoveCover} />}
-        {seriesDownload ? (
+      {notesOpen && (
+        <TextInput
+          multiline
+          value={note}
+          onChangeText={text => {
+            noteRef.current = text;
+            setNote(text);
+          }}
+          onBlur={() => setSeriesNote(seriesId, noteRef.current)}
+          placeholder="Escribe una nota sobre esta serie…"
+          placeholderTextColor={colors.tertiaryLabel}
+          style={[
+            typography.body,
+            styles.noteInput,
+            {
+              backgroundColor: colors.secondaryBackground,
+              borderRadius: radii.md,
+              color: colors.label,
+              marginTop: spacing.sm,
+            },
+          ]}
+        />
+      )}
+
+      {seriesDownload && (
+        <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: spacing.sm }]}>
+          Descargando {seriesDownload.done}/{seriesDownload.total}… Abre ⋯ para cancelar.
+        </Text>
+      )}
+      {seriesMarking && (
+        <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: spacing.sm }]}>
+          Marcando {seriesMarking.done}/{seriesMarking.total}…
+        </Text>
+      )}
+
+      <View style={[styles.controlRow, { marginTop: spacing.md }]}>
+        {STATUS_FILTERS.map(option => (
           <Chip
-            label={`Descargando ${seriesDownload.done}/${seriesDownload.total} · Cancelar`}
-            onPress={() => {
-              cancelDownloadRef.current = true;
-            }}
+            key={option.value}
+            label={option.label}
+            active={statusFilter === option.value}
+            onPress={() => setStatusFilter(option.value)}
           />
-        ) : (
-          <Chip label="Descargar serie" onPress={downloadSeries} />
-        )}
+        ))}
       </View>
     </View>
   );
+
+  const menuRows: { label: string; onPress: () => void }[] = [
+    { label: 'Compartir', onPress: onShare },
+    { label: 'Añadir a lista', onPress: () => setShowLists(true) },
+    { label: 'Cambiar portada', onPress: onChangeCover },
+    ...(hasCustomCover(seriesId) ? [{ label: 'Quitar portada', onPress: onRemoveCover }] : []),
+    seriesDownload
+      ? {
+          label: `Descargando ${seriesDownload.done}/${seriesDownload.total} · Cancelar`,
+          onPress: () => {
+            cancelDownloadRef.current = true;
+          },
+        }
+      : { label: 'Descargar serie', onPress: downloadSeries },
+    {
+      label: seriesMarking ? `Marcando ${seriesMarking.done}/${seriesMarking.total}…` : 'Marcar serie leída',
+      onPress: () => confirmMarkWholeSeries(true),
+    },
+    { label: 'Marcar serie sin leer', onPress: () => confirmMarkWholeSeries(false) },
+  ];
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
@@ -473,6 +461,32 @@ export function SeriesScreen({ route, navigation }: Props) {
           )}
         />
       )}
+      <Modal visible={showMenu} transparent animationType="fade" onRequestClose={() => setShowMenu(false)}>
+        <TouchableOpacity
+          style={styles.menuBackdrop}
+          activeOpacity={1}
+          onPress={() => setShowMenu(false)}>
+          <TouchableOpacity
+            activeOpacity={1}
+            style={[styles.menuSheet, { backgroundColor: colors.secondaryBackground, borderRadius: radii.lg }]}>
+            <Text style={[typography.headline, { color: colors.label, marginBottom: spacing.sm }]}>
+              Opciones de la serie
+            </Text>
+            {menuRows.map(row => (
+              <TouchableOpacity
+                key={row.label}
+                accessibilityRole="button"
+                style={[styles.menuRow, { borderTopColor: colors.separator }]}
+                onPress={() => {
+                  setShowMenu(false);
+                  row.onPress();
+                }}>
+                <Text style={[typography.body, { color: colors.label }]}>{row.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </Modal>
       <CustomListsModal visible={showLists} onClose={() => setShowLists(false)} seriesId={seriesId} />
     </View>
   );
@@ -492,4 +506,7 @@ const styles = StyleSheet.create({
   groupTitle: { textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 },
   noteInput: { minHeight: 70, padding: 12, textAlignVertical: 'top' },
   controlChip: { paddingHorizontal: 12, paddingVertical: 6, marginRight: 8, marginBottom: 4 },
+  menuBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end', padding: 16 },
+  menuSheet: { padding: 16 },
+  menuRow: { paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth },
 });

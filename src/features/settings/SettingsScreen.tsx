@@ -27,7 +27,6 @@ import {
 import { requestNotificationPermission } from '@shared/native/appNative';
 import { exportBackup } from './backup';
 import { restoreBackupFromFile } from './restoreBackup';
-import { deleteSavedFilter, getSavedFilters, SavedFilter } from '@features/library/savedFilters';
 import { getOfflineMode, setOfflineMode } from '@features/offline/offlineMode';
 import { clearPrefetchCache, prefetchCacheBytes } from '@features/reader/pagePrefetch';
 import { useOfflineRecords } from '@features/offline/useOfflineBook';
@@ -80,7 +79,6 @@ export function SettingsScreen({ navigation }: SettingsScreenProps) {
   const [autoNext, setAutoNextState] = useState(false);
   const [volumePageTurn, setVolumePageTurnState] = useState(false);
   const [newIssueAlerts, setNewIssueAlertsState] = useState(false);
-  const [savedFilters, setSavedFilters] = useState<SavedFilter[]>([]);
   const refreshPrefetchBytes = () => {
     prefetchCacheBytes().then(setPrefetchBytes).catch(() => setPrefetchBytes(0));
   };
@@ -92,7 +90,6 @@ export function SettingsScreen({ navigation }: SettingsScreenProps) {
     getAutoNextEnabled().then(setAutoNextState);
     getVolumePageTurnEnabled().then(setVolumePageTurnState);
     getNewIssueAlertsEnabled().then(setNewIssueAlertsState);
-    getSavedFilters().then(setSavedFilters);
     getOfflineMode().then(setOfflineModeState);
   }, []);
 
@@ -165,9 +162,7 @@ export function SettingsScreen({ navigation }: SettingsScreenProps) {
       </Text>
 
       <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xl }}>
-        <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.xs }]}>
-          SERVIDORES
-        </Text>
+        <Text style={[styles.sectionLabel, { color: colors.secondaryLabel }]}>SERVIDORES</Text>
         {servers.map(server => {
           const isActive = server.id === activeServer?.id;
           return (
@@ -216,21 +211,14 @@ export function SettingsScreen({ navigation }: SettingsScreenProps) {
             </TouchableOpacity>
           );
         })}
-
         <TouchableOpacity accessibilityRole="button"
           style={[styles.card, styles.addCard, { borderColor: colors.separator, borderRadius: radii.md }]}
           onPress={() => navigation.navigate('AddServer')}>
           <Text style={[typography.body, { color: colors.accent, fontWeight: '600' }]}>+ Añadir servidor</Text>
         </TouchableOpacity>
 
-        <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.xs, marginTop: spacing.lg }]}>
-          TEMA
-        </Text>
-        <View
-          style={[
-            styles.segmented,
-            { backgroundColor: colors.secondaryBackground, borderRadius: radii.md },
-          ]}>
+        <Text style={[styles.sectionLabel, { color: colors.secondaryLabel }]}>APARIENCIA</Text>
+        <View style={[styles.segmented, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md }]}>
           {THEME_OPTIONS.map(option => {
             const active = preference === option.value;
             return (
@@ -254,14 +242,8 @@ export function SettingsScreen({ navigation }: SettingsScreenProps) {
           })}
         </View>
 
-        <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.xs, marginTop: spacing.lg }]}>
-          DIRECCIÓN DE LECTURA
-        </Text>
-        <View
-          style={[
-            styles.segmented,
-            { backgroundColor: colors.secondaryBackground, borderRadius: radii.md },
-          ]}>
+        <Text style={[styles.sectionLabel, { color: colors.secondaryLabel }]}>LECTURA</Text>
+        <View style={[styles.segmented, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md }]}>
           {DIRECTION_OPTIONS.map(option => {
             const active = readingDirection === option.value;
             return (
@@ -285,76 +267,93 @@ export function SettingsScreen({ navigation }: SettingsScreenProps) {
           })}
         </View>
 
-        <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.xs, marginTop: spacing.lg }]}>
-          LECTURA
-        </Text>
-        <View style={[styles.card, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md }]}>
-          {readStats ? (
-            <>
-              <View style={styles.row}>
-                <Text style={[typography.body, { color: colors.label }]}>Páginas hoy</Text>
-                <Text style={[typography.body, { color: colors.label, fontWeight: '600' }]}>{readStats.today}</Text>
-              </View>
-              <View style={styles.row}>
-                <Text style={[typography.body, { color: colors.label }]}>Racha</Text>
-                <Text style={[typography.body, { color: colors.label, fontWeight: '600' }]}>
-                  {readStats.streak} {readStats.streak === 1 ? 'día' : 'días'}
-                </Text>
-              </View>
-              <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: spacing.sm }]}>
-                Últimos 7 días: {readStats.last7Days.join(' · ')} páginas
-              </Text>
-              {sessionStats && (
-                <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: spacing.xs }]}>
-                  {sessionStats.sessions} sesiones · {sessionStats.totalMinutes} min en total · {sessionStats.rereadBooks}{' '}
-                  {sessionStats.rereadBooks === 1 ? 'número releído' : 'números releídos'}
-                </Text>
-              )}
-            </>
-          ) : null}
+        <View style={[styles.card, styles.row, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md, marginTop: spacing.xs }]}>
+          <Text style={[typography.body, { color: colors.label, flex: 1, marginRight: spacing.sm }]}>
+            Abrir el siguiente número al terminar
+          </Text>
+          <Switch
+            value={autoNext}
+            onValueChange={value => {
+              setAutoNextState(value);
+              setAutoNextEnabled(value);
+            }}
+          />
+        </View>
+        <View style={[styles.card, styles.row, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md, marginTop: spacing.xs }]}>
+          <Text style={[typography.body, { color: colors.label, flex: 1, marginRight: spacing.sm }]}>
+            Pasar páginas con el volumen
+          </Text>
+          <Switch
+            value={volumePageTurn}
+            accessibilityLabel="Pasar páginas con el volumen"
+            onValueChange={value => {
+              setVolumePageTurnState(value);
+              setVolumePageTurnEnabled(value);
+            }}
+          />
+        </View>
+        <View style={[styles.card, styles.row, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md, marginTop: spacing.xs }]}>
+          <Text style={[typography.body, { color: colors.label, flex: 1, marginRight: spacing.sm }]}>
+            Atenuar la pantalla de noche
+          </Text>
+          <Switch value={nightDimming} onValueChange={onToggleNightDimming} />
+        </View>
+        <View style={[styles.card, styles.row, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md, marginTop: spacing.xs }]}>
+          <Text style={[typography.body, { color: colors.label, flex: 1, marginRight: spacing.sm }]}>
+            Avisar de números nuevos de tus favoritos
+          </Text>
+          <Switch
+            value={newIssueAlerts}
+            accessibilityLabel="Avisar de números nuevos"
+            onValueChange={async value => {
+              if (value && !(await requestNotificationPermission())) {
+                Alert.alert(
+                  'Sin permiso',
+                  'Activa las notificaciones de Bunker616 en los ajustes de Android para recibir avisos.',
+                );
+                return;
+              }
+              setNewIssueAlertsState(value);
+              await setNewIssueAlertsEnabled(value);
+            }}
+          />
         </View>
 
-        <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.xs, marginTop: spacing.lg }]}>
-          MODO SIN CONEXIÓN
-        </Text>
+        {readStats && (
+          <View style={[styles.card, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md, marginTop: spacing.xs }]}>
+            <View style={styles.row}>
+              <Text style={[typography.body, { color: colors.label }]}>Páginas hoy</Text>
+              <Text style={[typography.body, { color: colors.label, fontWeight: '600' }]}>{readStats.today}</Text>
+            </View>
+            <View style={[styles.row, { marginTop: spacing.xs }]}>
+              <Text style={[typography.body, { color: colors.label }]}>Racha</Text>
+              <Text style={[typography.body, { color: colors.label, fontWeight: '600' }]}>
+                {readStats.streak} {readStats.streak === 1 ? 'día' : 'días'}
+              </Text>
+            </View>
+            <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: spacing.xs }]}>
+              Últimos 7 días: {readStats.last7Days.join(' · ')} páginas
+            </Text>
+            {sessionStats && (
+              <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: spacing.xs }]}>
+                {sessionStats.sessions} sesiones · {sessionStats.totalMinutes} min · {sessionStats.rereadBooks}{' '}
+                {sessionStats.rereadBooks === 1 ? 'número releído' : 'números releídos'}
+              </Text>
+            )}
+          </View>
+        )}
+
+        <Text style={[styles.sectionLabel, { color: colors.secondaryLabel }]}>SIN CONEXIÓN</Text>
         <View style={[styles.card, styles.row, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md }]}>
           <Text style={[typography.body, { color: colors.label, flex: 1, marginRight: spacing.sm }]}>
             Inicio solo con los números descargados
           </Text>
           <Switch value={offlineMode} onValueChange={onToggleOfflineMode} />
         </View>
-
-        <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.xs, marginTop: spacing.lg }]}>
-          MODO NOCTURNO
-        </Text>
-        <View style={[styles.card, styles.row, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md }]}>
-          <Text style={[typography.body, { color: colors.label, flex: 1, marginRight: spacing.sm }]}>
-            Atenuar el lector de 22:00 a 07:00
-          </Text>
-          <Switch value={nightDimming} onValueChange={onToggleNightDimming} />
-        </View>
-
-        <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.xs, marginTop: spacing.lg }]}>
-          COPIA DE SEGURIDAD
-        </Text>
-        <TouchableOpacity accessibilityRole="button"
-          onPress={onExportBackup}
-          style={[styles.card, styles.row, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md }]}>
-          <Text style={[typography.body, { color: colors.accent, fontWeight: '600' }]}>Exportar copia a Descargas</Text>
-        </TouchableOpacity>
-        <TouchableOpacity accessibilityRole="button"
-          onPress={onImportBackup}
-          style={[styles.card, styles.row, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md, marginTop: spacing.xs }]}>
-          <Text style={[typography.body, { color: colors.accent, fontWeight: '600' }]}>Importar copia desde archivo</Text>
-        </TouchableOpacity>
-
-        <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.xs, marginTop: spacing.lg }]}>
-          DESCARGAS · {formatBytes(offlineBytes)}
-        </Text>
-        <View style={[styles.card, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md }]}>
+        <View style={[styles.card, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md, marginTop: spacing.xs }]}>
           {offlineRecords.length === 0 ? (
             <Text style={[typography.footnote, { color: colors.secondaryLabel }]}>
-              No hay capítulos descargados. Puedes descargarlos desde el lector.
+              No hay números descargados. Puedes descargarlos desde el lector.
             </Text>
           ) : (
             offlineRecords.map(record => (
@@ -375,101 +374,20 @@ export function SettingsScreen({ navigation }: SettingsScreenProps) {
           )}
         </View>
 
-        {biometrySupported && (
-          <>
-            <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.xs, marginTop: spacing.lg }]}>
-              SEGURIDAD
-            </Text>
-            <View
-              style={[
-                styles.card,
-                styles.row,
-                { backgroundColor: colors.secondaryBackground, borderRadius: radii.md },
-              ]}>
-              <Text style={[typography.body, { color: colors.label }]}>Bloqueo con biometría</Text>
-              <Switch value={appLockEnabled} onValueChange={onToggleAppLock} />
-            </View>
-          </>
-        )}
-
-        {savedFilters.length > 0 && (
-          <>
-            <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.xs, marginTop: spacing.lg }]}>
-              SECCIONES DE INICIO
-            </Text>
-            {savedFilters.map(filter => (
-              <View key={filter.id} style={[styles.card, styles.row, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md, marginBottom: spacing.xs }]}>
-                <Text style={[typography.body, { color: colors.label, flex: 1 }]} numberOfLines={1}>
-                  {filter.name}
-                </Text>
-                <TouchableOpacity
-                  onPress={async () => setSavedFilters(await deleteSavedFilter(filter.id))}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Quitar sección ${filter.name}`}>
-                  <Text style={[typography.footnote, { color: colors.danger }]}>Quitar</Text>
-                </TouchableOpacity>
-              </View>
-            ))}
-          </>
-        )}
-
-        <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.xs, marginTop: spacing.lg }]}>
-          SIGUIENTE NÚMERO
+        <Text style={[styles.sectionLabel, { color: colors.secondaryLabel }]}>
+          DATOS · {formatBytes(offlineBytes)} descargados
         </Text>
-        <View style={[styles.card, styles.row, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md }]}>
-          <Text style={[typography.body, { color: colors.label, flex: 1, marginRight: spacing.sm }]}>
-            Abrir el siguiente número tras 5 segundos al terminar
-          </Text>
-          <Switch
-            value={autoNext}
-            onValueChange={value => {
-              setAutoNextState(value);
-              setAutoNextEnabled(value);
-            }}
-          />
-        </View>
-
-        <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.xs, marginTop: spacing.lg }]}>
-          LECTOR Y AVISOS
-        </Text>
-        <View style={[styles.card, styles.row, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md }]}>
-          <Text style={[typography.body, { color: colors.label, flex: 1, marginRight: spacing.sm }]}>
-            Pasar páginas con el volumen (abajo, siguiente; arriba, anterior)
-          </Text>
-          <Switch
-            value={volumePageTurn}
-            accessibilityLabel="Pasar páginas con el volumen"
-            onValueChange={value => {
-              setVolumePageTurnState(value);
-              setVolumePageTurnEnabled(value);
-            }}
-          />
-        </View>
-        <View style={[styles.card, styles.row, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md }]}>
-          <Text style={[typography.body, { color: colors.label, flex: 1, marginRight: spacing.sm }]}>
-            Avisar de números nuevos de tus favoritos al abrir la app
-          </Text>
-          <Switch
-            value={newIssueAlerts}
-            accessibilityLabel="Avisar de números nuevos"
-            onValueChange={async value => {
-              if (value && !(await requestNotificationPermission())) {
-                Alert.alert(
-                  'Sin permiso',
-                  'Activa las notificaciones de Bunker616 en los ajustes de Android para recibir avisos.',
-                );
-                return;
-              }
-              setNewIssueAlertsState(value);
-              await setNewIssueAlertsEnabled(value);
-            }}
-          />
-        </View>
-
-        <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.xs, marginTop: spacing.lg }]}>
-          CACHÉ
-        </Text>
-        <View style={[styles.card, styles.row, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md }]}>
+        <TouchableOpacity accessibilityRole="button"
+          onPress={onExportBackup}
+          style={[styles.card, styles.row, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md }]}>
+          <Text style={[typography.body, { color: colors.accent, fontWeight: '600' }]}>Exportar copia a Descargas</Text>
+        </TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button"
+          onPress={onImportBackup}
+          style={[styles.card, styles.row, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md, marginTop: spacing.xs }]}>
+          <Text style={[typography.body, { color: colors.accent, fontWeight: '600' }]}>Importar copia desde archivo</Text>
+        </TouchableOpacity>
+        <View style={[styles.card, styles.row, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md, marginTop: spacing.xs }]}>
           <Text style={[typography.body, { color: colors.label, flex: 1 }]}>
             Páginas precargadas · {formatBytes(prefetchBytes)}
           </Text>
@@ -484,9 +402,17 @@ export function SettingsScreen({ navigation }: SettingsScreenProps) {
           </TouchableOpacity>
         </View>
 
-        <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.xs, marginTop: spacing.lg }]}>
-          ACERCA DE
-        </Text>
+        {biometrySupported && (
+          <>
+            <Text style={[styles.sectionLabel, { color: colors.secondaryLabel }]}>SEGURIDAD</Text>
+            <View style={[styles.card, styles.row, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md }]}>
+              <Text style={[typography.body, { color: colors.label }]}>Bloqueo con biometría</Text>
+              <Switch value={appLockEnabled} onValueChange={onToggleAppLock} />
+            </View>
+          </>
+        )}
+
+        <Text style={[styles.sectionLabel, { color: colors.secondaryLabel }]}>ACERCA DE</Text>
         <View style={[styles.card, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md }]}>
           <View style={styles.row}>
             <Text style={[typography.body, { color: colors.label }]}>Versión</Text>
@@ -506,6 +432,7 @@ export function SettingsScreen({ navigation }: SettingsScreenProps) {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  sectionLabel: { fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 24, marginBottom: 6 },
   card: { padding: 14 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   addCard: { alignItems: 'center', borderWidth: 1, borderStyle: 'dashed' },

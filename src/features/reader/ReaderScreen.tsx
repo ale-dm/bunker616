@@ -39,7 +39,6 @@ import { useReaderProgress } from './hooks/useReaderProgress';
 import { flushPendingProgress, getPendingProgress } from '@features/sync/progressQueue';
 import { ErrorState } from '@shared/components';
 import {
-  nextReaderBackground,
   READER_BACKGROUND_COLORS,
   ReaderBackground,
   setReaderBackground,
@@ -102,6 +101,7 @@ export function ReaderScreen({ route, navigation }: Props) {
   const [dimIndex, setDimIndex] = useState(0);
   const [incognito, setIncognito] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [showPageGrid, setShowPageGrid] = useState(false);
   const [rtl, setRtl] = useState(false);
   const [prefsLoaded, setPrefsLoaded] = useState(false);
@@ -221,8 +221,7 @@ export function ReaderScreen({ route, navigation }: Props) {
   }, [bookId]);
 
 
-  const cycleBackground = () => {
-    const next = nextReaderBackground(background);
+  const selectBackground = (next: ReaderBackground) => {
     setBackground(next);
     setReaderBackground(next);
   };
@@ -376,12 +375,6 @@ export function ReaderScreen({ route, navigation }: Props) {
       reportPage(pageIndex);
     }
     setActivePageIndex(pageIndex);
-  };
-
-  const onToggleFitMode = () => {
-    const next: FitMode = fitMode === 'contain' ? 'cover' : 'contain';
-    setFitModeState(next);
-    setFitMode(next);
   };
 
   const pagesLeft = pages.length - activeIndex - 1;
@@ -560,10 +553,10 @@ export function ReaderScreen({ route, navigation }: Props) {
             <TouchableOpacity
               onPress={() => setShowInfo(true)}
               accessibilityRole="button"
-              accessibilityLabel="Información del número"
+              accessibilityLabel="Opciones del número"
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               style={styles.infoButton}>
-              <Text style={styles.infoButtonText}>ⓘ</Text>
+              <Text style={styles.infoButtonText}>⋯</Text>
             </TouchableOpacity>
             <TouchableOpacity accessibilityRole="button" onPress={() => setShowPageGrid(true)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
               <Text style={styles.pageCounter}>
@@ -573,53 +566,25 @@ export function ReaderScreen({ route, navigation }: Props) {
           </View>
 
           <View style={[styles.overlayBottom, { paddingBottom: insets.bottom + 8 }]}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
-              <ReaderChip
-                label={readerMode === 'webtoon' ? 'Webtoon' : 'Paginado'}
-                active={readerMode === 'webtoon'}
-                onPress={() => setReaderMode(m => (m === 'paged' ? 'webtoon' : 'paged'))}
-              />
-              {readerMode === 'paged' && (
-                <>
-                  <ReaderChip label={rtl ? 'Manga (RTL)' : 'Occidental'} active={rtl} onPress={() => setRtl(v => !v)} />
-                  <ReaderChip label={doublePage ? '2 páginas' : '1 página'} active={doublePage} onPress={() => setDoublePage(v => !v)} />
-                  <ReaderChip
-                    label="Dividir dobles"
-                    active={splitSpreads}
-                    onPress={() => {
-                      setSplitSpreadsState(v => !v);
-                      setSplitSpreads(!splitSpreads);
-                    }}
-                  />
-                  <ReaderChip label={fitMode === 'cover' ? 'Llenar' : 'Completa'} active={fitMode === 'cover'} onPress={onToggleFitMode} />
-                </>
-              )}
-            </ScrollView>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
-              <ReaderChip label={isBookmarked ? '★ Marcada' : '☆ Marcar'} active={isBookmarked} onPress={onToggleBookmark} />
-              <ReaderChip label={saving ? 'Guardando…' : 'Guardar página'} onPress={savePage} />
-              <ReaderChip label={`Fondo: ${BACKGROUND_LABELS[background]}`} onPress={cycleBackground} />
-              <ReaderChip label={incognito ? 'Incógnito ●' : 'Incógnito'} active={incognito} onPress={() => setIncognito(v => !v)} />
-            </ScrollView>
-            <View style={styles.brightnessRow}>
-              <Text style={styles.brightnessLabel}>Brillo</Text>
-              {DIM_LEVELS.map((level, index) => (
-                <TouchableOpacity
-                  key={level}
-                  onPress={() => setDimIndex(index)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Brillo nivel ${index + 1} de ${DIM_LEVELS.length}`}
-                  accessibilityState={{ selected: dimIndex === index }}
-                  hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-                  style={[
-                    styles.brightnessDot,
-                    {
-                      backgroundColor: `rgba(255,255,255,${1 - level * 0.8})`,
-                      borderWidth: dimIndex === index ? 2 : 0,
-                    },
-                  ]}
-                />
-              ))}
+            <View style={styles.bottomRow}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={isBookmarked ? 'Quitar marcador' : 'Marcar página'}
+                onPress={onToggleBookmark}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                <Text style={[styles.barButton, { color: isBookmarked ? READER_HIGHLIGHT : '#FFFFFF' }]}>
+                  {isBookmarked ? '★' : '☆'}
+                </Text>
+              </TouchableOpacity>
+              <Text style={styles.timeLeft}>{timeLeftLabel}</Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Ajustes de lectura"
+                onPress={() => setShowSettings(true)}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                style={styles.settingsButton}>
+                <Text style={styles.settingsButtonText}>Aa</Text>
+              </TouchableOpacity>
             </View>
             {scrubIndex !== null && (
               <Text style={styles.scrubLabel}>Página {scrubIndex + 1} de {pages.length}</Text>
@@ -643,7 +608,6 @@ export function ReaderScreen({ route, navigation }: Props) {
                 />
               </View>
             </View>
-            <Text style={styles.timeLeft}>{timeLeftLabel}</Text>
           </View>
         </>
       )}
@@ -721,20 +685,9 @@ export function ReaderScreen({ route, navigation }: Props) {
               </TouchableOpacity>
             ) : null}
 
-            <Text style={styles.presetTitle}>AJUSTES DE LECTURA</Text>
-            <TouchableOpacity accessibilityRole="button" onPress={() => saveForScope('series')} style={styles.offlineButton}>
-              <Text style={styles.offlineButtonText}>Guardar estos ajustes para esta serie</Text>
+            <TouchableOpacity accessibilityRole="button" onPress={savePage} style={styles.offlineButton}>
+              <Text style={styles.offlineButtonText}>{saving ? 'Guardando…' : 'Guardar página en la galería'}</Text>
             </TouchableOpacity>
-            {!!libraryId && (
-              <TouchableOpacity accessibilityRole="button" onPress={() => saveForScope('library')} style={styles.offlineButton}>
-                <Text style={styles.offlineButtonText}>Guardar estos ajustes para toda la biblioteca</Text>
-              </TouchableOpacity>
-            )}
-            {presetStatus.series && (
-              <TouchableOpacity accessibilityRole="button" onPress={removeSeriesPreset} style={styles.offlineButton}>
-                <Text style={styles.offlineButtonText}>Quitar ajustes propios de esta serie</Text>
-              </TouchableOpacity>
-            )}
 
             <TouchableOpacity accessibilityRole="button" style={styles.infoCloseButton} onPress={() => setShowInfo(false)}>
               <Text style={styles.infoCloseText}>Cerrar</Text>
@@ -743,7 +696,131 @@ export function ReaderScreen({ route, navigation }: Props) {
         </TouchableOpacity>
       </Modal>
 
-      <Modal
+            <Modal visible={showSettings} transparent animationType="slide" onRequestClose={() => setShowSettings(false)}>
+        <TouchableOpacity
+          style={styles.settingsBackdrop}
+          activeOpacity={1}
+          onPress={() => setShowSettings(false)}>
+          <TouchableOpacity activeOpacity={1} style={styles.settingsSheet}>
+            <View style={styles.settingsHeader}>
+              <Text style={styles.settingsTitle}>Ajustes de lectura</Text>
+              <TouchableOpacity accessibilityRole="button" onPress={() => setShowSettings(false)}>
+                <Text style={styles.settingsClose}>Cerrar</Text>
+              </TouchableOpacity>
+            </View>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <Text style={styles.settingsGroup}>MODO</Text>
+              <View style={styles.settingsChips}>
+                <ReaderChip label="Paginado" active={readerMode === 'paged'} onPress={() => setReaderMode('paged')} />
+                <ReaderChip label="Webtoon" active={readerMode === 'webtoon'} onPress={() => setReaderMode('webtoon')} />
+              </View>
+
+              {readerMode === 'paged' && (
+                <>
+                  <Text style={styles.settingsGroup}>DIRECCIÓN</Text>
+                  <View style={styles.settingsChips}>
+                    <ReaderChip label="Occidental" active={!rtl} onPress={() => setRtl(false)} />
+                    <ReaderChip label="Manga (RTL)" active={rtl} onPress={() => setRtl(true)} />
+                  </View>
+
+                  <Text style={styles.settingsGroup}>PÁGINAS</Text>
+                  <View style={styles.settingsChips}>
+                    <ReaderChip label="1 página" active={!doublePage} onPress={() => setDoublePage(false)} />
+                    <ReaderChip label="2 páginas" active={doublePage} onPress={() => setDoublePage(true)} />
+                    <ReaderChip
+                      label="Dividir dobles"
+                      active={splitSpreads}
+                      onPress={() => {
+                        setSplitSpreadsState(value => !value);
+                        setSplitSpreads(!splitSpreads);
+                      }}
+                    />
+                  </View>
+
+                  <Text style={styles.settingsGroup}>AJUSTE</Text>
+                  <View style={styles.settingsChips}>
+                    <ReaderChip
+                      label="Completa"
+                      active={fitMode === 'contain'}
+                      onPress={() => {
+                        setFitModeState('contain');
+                        setFitMode('contain');
+                      }}
+                    />
+                    <ReaderChip
+                      label="Llenar"
+                      active={fitMode === 'cover'}
+                      onPress={() => {
+                        setFitModeState('cover');
+                        setFitMode('cover');
+                      }}
+                    />
+                  </View>
+                </>
+              )}
+
+              <Text style={styles.settingsGroup}>FONDO</Text>
+              <View style={styles.settingsChips}>
+                {(['black', 'sepia', 'white'] as ReaderBackground[]).map(mode => (
+                  <ReaderChip
+                    key={mode}
+                    label={BACKGROUND_LABELS[mode]}
+                    active={background === mode}
+                    onPress={() => selectBackground(mode)}
+                  />
+                ))}
+              </View>
+
+              <Text style={styles.settingsGroup}>BRILLO</Text>
+              <View style={styles.brightnessRow}>
+                {DIM_LEVELS.map((level, index) => (
+                  <TouchableOpacity
+                    key={level}
+                    onPress={() => setDimIndex(index)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Brillo nivel ${index + 1} de ${DIM_LEVELS.length}`}
+                    accessibilityState={{ selected: dimIndex === index }}
+                    hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                    style={[
+                      styles.brightnessDot,
+                      {
+                        backgroundColor: `rgba(255,255,255,${1 - level * 0.8})`,
+                        borderWidth: dimIndex === index ? 2 : 0,
+                      },
+                    ]}
+                  />
+                ))}
+              </View>
+
+              <Text style={styles.settingsGroup}>PRIVACIDAD</Text>
+              <View style={styles.settingsChips}>
+                <ReaderChip
+                  label={incognito ? 'Incógnito activo' : 'Incógnito'}
+                  active={incognito}
+                  onPress={() => setIncognito(value => !value)}
+                />
+              </View>
+
+              <Text style={styles.settingsGroup}>GUARDAR AJUSTES</Text>
+              <TouchableOpacity accessibilityRole="button" onPress={() => saveForScope('series')} style={styles.settingsAction}>
+                <Text style={styles.settingsActionText}>Para esta serie</Text>
+              </TouchableOpacity>
+              {!!libraryId && (
+                <TouchableOpacity accessibilityRole="button" onPress={() => saveForScope('library')} style={styles.settingsAction}>
+                  <Text style={styles.settingsActionText}>Para toda la biblioteca</Text>
+                </TouchableOpacity>
+              )}
+              {presetStatus.series && (
+                <TouchableOpacity accessibilityRole="button" onPress={removeSeriesPreset} style={styles.settingsAction}>
+                  <Text style={[styles.settingsActionText, { color: '#FF453A' }]}>Quitar ajustes de esta serie</Text>
+                </TouchableOpacity>
+              )}
+            </ScrollView>
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </Modal>
+
+<Modal
         visible={showPageGrid}
         animationType="slide"
         onRequestClose={() => setShowPageGrid(false)}>
@@ -832,7 +909,6 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   offlineButtonText: { color: READER_ACCENT, fontWeight: '600' },
-  presetTitle: { color: '#9b9ba1', fontSize: 11, fontWeight: '700', marginBottom: 6 },
   infoCloseButton: {
     backgroundColor: READER_ACCENT,
     borderRadius: 10,
@@ -849,7 +925,39 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     backgroundColor: 'rgba(0,0,0,0.65)',
   },
-  chipScroll: { marginBottom: 6, flexGrow: 0 },
+  bottomRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
+  barButton: { fontSize: 22 },
+  settingsButton: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.12)',
+  },
+  settingsButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+  settingsBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
+  settingsSheet: {
+    backgroundColor: '#1c1c1e',
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    padding: 20,
+    maxHeight: '78%',
+  },
+  settingsHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
+  settingsTitle: { color: '#fff', fontSize: 18, fontWeight: '700' },
+  settingsClose: { color: READER_ACCENT, fontSize: 15, fontWeight: '600' },
+  settingsGroup: { color: '#9b9ba1', fontSize: 11, fontWeight: '700', marginTop: 16, marginBottom: 6, letterSpacing: 0.5 },
+  settingsChips: { flexDirection: 'row', flexWrap: 'wrap' },
+  settingsAction: {
+    borderWidth: 1,
+    borderColor: READER_ACCENT,
+    borderRadius: 10,
+    paddingVertical: 10,
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  settingsActionText: { color: READER_ACCENT, fontWeight: '600' },
   progressTrack: {
     height: 3,
     backgroundColor: 'rgba(255,255,255,0.25)',
@@ -886,7 +994,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 10,
   },
-  brightnessLabel: { color: '#c7c7d1', fontSize: 12, marginRight: 10 },
   brightnessDot: {
     width: 18,
     height: 18,
