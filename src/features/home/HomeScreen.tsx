@@ -8,39 +8,23 @@ import { HomeScreenProps } from '@navigation/types';
 import { useAuth } from '@features/auth/AuthContext';
 import {
   bookThumbnailUrl,
-  buildSeriesSearchQuery,
   getBooksInProgress,
   getBooksRead,
   getSeries,
   getSeriesById,
   getSeriesBooks,
-  } from '@shared/api/komga';
-import { Chip, CoverImage, EmptyState, ErrorState, MediaRail, SectionHeader } from '@shared/components';
+} from '@shared/api/komga';
+import { CoverImage, EmptyState, ErrorState, MediaRail, SectionHeader } from '@shared/components';
 import { useTheme } from '@shared/theme';
 import { getFavoriteIds } from '@features/library/favorites';
 import { getSeriesLastSeen } from '@features/library/seriesSeen';
 import { flushPendingProgress } from '@features/sync/progressQueue';
 import { checkNewIssueAlerts } from '@features/notifications/newIssueAlerts';
 import { useOfflineMode } from '@features/offline/offlineMode';
-import { getSavedFilters, SavedFilter } from '@features/library/savedFilters';
 import { useOfflineRecords } from '@features/offline/useOfflineBook';
 import { localPageUri } from '@features/offline/offlineStore';
 import { SeriesGridItem } from '@features/library/components/SeriesGridItem';
 import { useGridColumns } from '@shared/utils/useGridColumns';
-
-// Accesos rápidos por género, al estilo de los módulos "Characters" /
-// "Creators" de Marvel Unlimited: entradas temáticas a la biblioteca en
-// lugar de una única lista plana.
-const GENRE_SHORTCUTS = [
-  'Acción',
-  'Superhéroes',
-  'Fantasía',
-  'Ciencia ficción',
-  'Terror',
-  'Comedia',
-  'Drama',
-  'Misterio',
-];
 
 function OnlineHome({ navigation }: HomeScreenProps) {
   const { api, credentials } = useAuth();
@@ -49,7 +33,6 @@ function OnlineHome({ navigation }: HomeScreenProps) {
   const columns = useGridColumns();
   const queryClient = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
-  const [savedFilters, setSavedFilters] = useState<SavedFilter[]>([]);
 
   const inProgressQuery = useQuery({
     queryKey: ['home', 'in-progress'],
@@ -81,7 +64,9 @@ function OnlineHome({ navigation }: HomeScreenProps) {
           const [series, books] = await Promise.all([getSeriesById(api!, id), getSeriesBooks(api!, id, 0, 500)]);
           const since = lastSeen[id] ? Date.parse(lastSeen[id]) : undefined;
           const newCount =
-            since === undefined ? 0 : books.content.filter(b => b.created && Date.parse(b.created) > since).length;
+            since === undefined
+              ? 0
+              : (books.content ?? []).filter(b => b.created && Date.parse(b.created) > since).length;
           return { series, newCount };
         }),
       );
@@ -90,35 +75,8 @@ function OnlineHome({ navigation }: HomeScreenProps) {
     enabled: !!api,
   });
 
-  const readingSeriesIds = [...new Set((inProgressQuery.data?.content ?? []).map(book => book.seriesId))].slice(0, 5);
-  const recommendationQuery = useQuery({
-    queryKey: ['home', 'recommendations', readingSeriesIds.join(',')],
-    queryFn: async () => {
-      const readingSeries = await Promise.all(readingSeriesIds.map(id => getSeriesById(api!, id)));
-      const genreCounts = new Map<string, number>();
-      readingSeries.forEach(series =>
-        (series.metadata.genres ?? []).forEach(genre => genreCounts.set(genre, (genreCounts.get(genre) ?? 0) + 1)),
-      );
-      const topGenre = [...genreCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-      if (!topGenre) {
-        return null;
-      }
-      const result = await getSeries(api!, {
-        search: buildSeriesSearchQuery({ genre: topGenre }),
-        size: 12,
-        sort: 'title',
-      });
-      const candidates = result.content.filter(
-        series => series.booksReadCount === 0 && !readingSeriesIds.includes(series.id),
-      );
-      return candidates.length ? { genre: topGenre, series: candidates } : null;
-    },
-    enabled: !!api && readingSeriesIds.length > 0,
-  });
-
   useFocusEffect(
     useCallback(() => {
-      getSavedFilters().then(setSavedFilters);
       queryClient.invalidateQueries({ queryKey: ['home', 'following'] });
       if (api) {
         flushPendingProgress(api);
@@ -132,7 +90,7 @@ function OnlineHome({ navigation }: HomeScreenProps) {
   const heroTotal = heroItem?.media.pagesCount ?? 0;
   const heroPage = heroItem?.readProgress?.page ?? 0;
   const heroRatio = heroTotal > 0 ? Math.min(1, heroPage / heroTotal) : 0;
-  const hasRecent = (recentQuery.data?.content.length ?? 0) > 0;
+  const hasRecent = (recentQuery.data?.content?.length ?? 0) > 0;
   const baseUrl = credentials?.baseUrl ?? '';
 
   const openReader = (book: { id: string; seriesId: string; metadata: { title?: string }; name: string }) =>
@@ -165,14 +123,6 @@ function OnlineHome({ navigation }: HomeScreenProps) {
     coverUri: seriesCoverUri(baseUrl, series.id),
     subtitle: `${newCount} ${newCount === 1 ? 'nuevo' : 'nuevos'}`,
     subtitleTone: 'progress' as const,
-    stack: { seriesId: series.id },
-    onPress: () => openSeries(series.id, series.metadata.title || series.name),
-  }));
-
-  const recommendationItems = (recommendationQuery.data?.series ?? []).map(series => ({
-    id: series.id,
-    title: series.metadata.title || series.name,
-    coverUri: seriesCoverUri(baseUrl, series.id),
     stack: { seriesId: series.id },
     onPress: () => openSeries(series.id, series.metadata.title || series.name),
   }));
@@ -243,27 +193,6 @@ function OnlineHome({ navigation }: HomeScreenProps) {
         )}
 
         {continueItems.length > 0 && <MediaRail title="En curso" items={continueItems} />}
-        {finishedItems.length > 0 && <MediaRail title="Terminadas recientemente" items={finishedItems} />}
-        {followingItems.length > 0 && <MediaRail title="Siguiendo" subtitle="Series con números nuevos" items={followingItems} />}
-        {recommendationItems.length > 0 && (
-          <MediaRail title={`Porque lees ${recommendationQuery.data?.genre ?? ''}`} items={recommendationItems} />
-        )}
-
-        {savedFilters.map(filter => (
-          <SavedFilterRail key={filter.id} filter={filter} navigation={navigation} />
-        ))}
-
-        <SectionHeader title="Explorar por género" />
-        <FlatList
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: spacing.lg }}
-          data={GENRE_SHORTCUTS}
-          keyExtractor={item => item}
-          renderItem={({ item }) => (
-            <Chip label={item} onPress={() => navigation.navigate('LibraryTab', { presetGenre: item })} />
-          )}
-        />
 
         <SectionHeader title="Añadidas recientemente" />
         {hasRecent ? (
@@ -289,6 +218,9 @@ function OnlineHome({ navigation }: HomeScreenProps) {
             <EmptyState message="Todavía no hay series en la biblioteca." />
           )
         )}
+
+        {followingItems.length > 0 && <MediaRail title="Siguiendo" subtitle="Series con números nuevos" items={followingItems} />}
+        {finishedItems.length > 0 && <MediaRail title="Terminadas recientemente" items={finishedItems} />}
       </ScrollView>
     </View>
   );
@@ -361,22 +293,3 @@ function OfflineHome({ navigation }: HomeScreenProps) {
   );
 }
 
-function SavedFilterRail({ filter, navigation }: { filter: SavedFilter; navigation: HomeScreenProps['navigation'] }) {
-  const { api, credentials } = useAuth();
-  const seriesQuery = useQuery({
-    queryKey: ['home', 'saved-filter', filter.id],
-    queryFn: () => getSeries(api!, { search: buildSeriesSearchQuery(filter.filters), size: 12, sort: 'title' }),
-    enabled: !!api,
-  });
-  const baseUrl = credentials?.baseUrl ?? '';
-  const items = (seriesQuery.data?.content ?? []).map(series => ({
-    id: series.id,
-    title: series.metadata.title || series.name,
-    coverUri: seriesCoverUri(baseUrl, series.id),
-    onPress: () => navigation.navigate('Series', { seriesId: series.id, title: series.metadata.title || series.name }),
-  }));
-  if (items.length === 0) {
-    return null;
-  }
-  return <MediaRail title={filter.name} items={items} />;
-}

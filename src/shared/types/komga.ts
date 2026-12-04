@@ -84,20 +84,6 @@ export interface Book {
   readProgress?: ReadProgress;
 }
 
-export interface Collection {
-  id: string;
-  name: string;
-  ordered: boolean;
-  seriesIds: string[];
-}
-
-export interface ReadList {
-  id: string;
-  name: string;
-  ordered: boolean;
-  bookIds: string[];
-}
-
 export interface UserInfo {
   id: string;
   email: string;

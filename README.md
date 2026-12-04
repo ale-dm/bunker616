@@ -14,24 +14,23 @@ Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con Re
 ### Inicio
 
 - Tarjeta **Sigue leyendo** con portada, progreso y botón para reanudar.
-- Raíles de **En curso**, **Terminadas recientemente**, **Siguiendo** (series favoritas con números nuevos) y recomendaciones por el género más leído.
-- Secciones propias guardadas desde los filtros de la Biblioteca.
-- Accesos rápidos por género y grid de **Añadidas recientemente**.
+- Raíles de **En curso**, **Siguiendo** (series favoritas con números nuevos) y **Terminadas recientemente**.
+- Grid de **Añadidas recientemente**.
 - Avisos locales de números nuevos de tus favoritos al abrir la app.
 
 ### Biblioteca
 
-- Pestañas por biblioteca, buscador y filtros por género/autor.
-- Favoritos, listas personalizadas, colecciones y read lists de Komga.
+- Pestañas por biblioteca con su progreso de lectura, buscador y orden por título, recientes o actualizadas.
+- Favoritos y listas personalizadas.
 - Vista de cuadrícula o lista, con columnas adaptadas al ancho de pantalla.
-- Portadas personalizadas por serie, badges de no leídos y progreso.
+- Portadas personalizadas por serie y badges de no leídos.
 - Descargas por serie o por número.
 
 ### Series
 
 - Ficha con metadatos, autores, géneros, resumen y notas propias.
 - Continuar la lectura, marcar la serie como leída o sin leer y compartirla.
-- Ordenar y filtrar los números, descargar la serie completa.
+- Filtrar los números por estado y descargar la serie completa.
 
 ### Lector
 
@@ -105,8 +104,8 @@ npx react-native run-ios
 - **`.github/workflows/release.yml`** compila el APK release (`arm64-v8a`, minificado con R8) al pushear un tag `vX.Y.Z` y lo adjunta a un GitHub Release con notas generadas automáticamente:
 
 ```bash
-git tag v0.3.0
-git push origin v0.3.0
+git tag v0.4.0
+git push origin v0.4.0
 ```
 
 También se puede lanzar manualmente desde la pestaña Actions (`workflow_dispatch`) sin crear un tag; en ese caso el APK queda como artefacto del run, sin adjuntarse a ningún Release.

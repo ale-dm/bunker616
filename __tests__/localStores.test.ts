@@ -193,17 +193,6 @@ describe('search history', () => {
   });
 });
 
-describe('saved filters', () => {
-  it('names a filter after its parts and keeps it until deleted', async () => {
-    const { saveFilter, deleteSavedFilter, getSavedFilters } = require('../src/features/library/savedFilters');
-    const saved = await saveFilter({ genre: 'Acción', author: 'Sean Murphy' });
-    expect(saved[0].name).toBe('Acción · Sean Murphy');
-    const remaining = await deleteSavedFilter(saved[0].id);
-    expect(remaining).toEqual([]);
-    expect(await getSavedFilters()).toEqual([]);
-  });
-});
-
 describe('reading sessions', () => {
   it('totals minutes and counts books read on more than one day', async () => {
     const { recordReadingSession, getSessionStats } = require('../src/features/history/readingLog');
