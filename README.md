@@ -104,8 +104,8 @@ npx react-native run-ios
 - **`.github/workflows/release.yml`** compila el APK release (`arm64-v8a`, minificado con R8) al pushear un tag `vX.Y.Z` y lo adjunta a un GitHub Release con notas generadas automáticamente:
 
 ```bash
-git tag v0.4.0
-git push origin v0.4.0
+git tag v0.4.1
+git push origin v0.4.1
 ```
 
 También se puede lanzar manualmente desde la pestaña Actions (`workflow_dispatch`) sin crear un tag; en ese caso el APK queda como artefacto del run, sin adjuntarse a ningún Release.
