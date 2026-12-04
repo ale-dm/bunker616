@@ -11,6 +11,13 @@ import { SeriesScreen } from '@features/series/SeriesScreen';
 import { ReaderScreen } from '@features/reader/ReaderScreen';
 import { SearchScreen } from '@features/search/SearchScreen';
 import { SettingsScreen } from '@features/settings/SettingsScreen';
+import { ServersScreen } from '@features/settings/ServersScreen';
+import { ReadingSettingsScreen } from '@features/settings/ReadingSettingsScreen';
+import { AppearanceSettingsScreen } from '@features/settings/AppearanceSettingsScreen';
+import { OfflineSettingsScreen } from '@features/settings/OfflineSettingsScreen';
+import { DataSettingsScreen } from '@features/settings/DataSettingsScreen';
+import { SecuritySettingsScreen } from '@features/settings/SecuritySettingsScreen';
+import { AboutSettingsScreen } from '@features/settings/AboutSettingsScreen';
 import { useTheme } from '@shared/theme';
 import { RootStackParamList, TabParamList } from './types';
 import { TabIcon } from './TabIcon';
@@ -60,7 +67,7 @@ function Tabs() {
 
 
 export function RootNavigator() {
-  const { status } = useAuth();
+  const { status, sessionExpired, activeServer, acknowledgeSessionExpired } = useAuth();
   const { colors, isDark } = useTheme();
 
   const navTheme = {
@@ -80,6 +87,18 @@ export function RootNavigator() {
       <View style={{ flex: 1, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator color={colors.accent} size="large" />
       </View>
+    );
+  }
+
+  // Credenciales caducadas o usuario eliminado en Komga: pedimos la
+  // contraseña otra vez conservando URL y email del servidor.
+  if (status === 'signedIn' && sessionExpired && activeServer) {
+    return (
+      <LoginScreen
+        reason="Tu sesión ha caducado. Introduce la contraseña de nuevo."
+        editingServer={{ id: activeServer.id, baseUrl: activeServer.baseUrl, email: activeServer.email }}
+        onSuccess={acknowledgeSessionExpired}
+      />
     );
   }
 
@@ -105,6 +124,13 @@ export function RootNavigator() {
               />
             )}
           </Stack.Screen>
+          <Stack.Screen name="SettingsServers" component={ServersScreen} />
+          <Stack.Screen name="SettingsReading" component={ReadingSettingsScreen} />
+          <Stack.Screen name="SettingsAppearance" component={AppearanceSettingsScreen} />
+          <Stack.Screen name="SettingsOffline" component={OfflineSettingsScreen} />
+          <Stack.Screen name="SettingsData" component={DataSettingsScreen} />
+          <Stack.Screen name="SettingsSecurity" component={SecuritySettingsScreen} />
+          <Stack.Screen name="SettingsAbout" component={AboutSettingsScreen} />
         </Stack.Navigator>
       )}
     </NavigationContainer>

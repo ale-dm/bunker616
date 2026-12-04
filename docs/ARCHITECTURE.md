@@ -84,6 +84,8 @@ RootNavigator (Stack)
  │   └─ SettingsTab → SettingsScreen
  ├─ Search     (búsqueda global)
  ├─ AddServer  (añadir/editar servidor)
+ ├─ SettingsServers / SettingsReading / SettingsAppearance / SettingsOffline
+ │           / SettingsData / SettingsSecurity / SettingsAbout (subpantallas)
  ├─ Series     (push desde Home/Library)
  └─ Reader     (push desde Home/Series, pantalla completa)
 ```

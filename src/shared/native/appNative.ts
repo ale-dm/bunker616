@@ -3,6 +3,8 @@ import { DeviceEventEmitter, NativeModules, PermissionsAndroid, Platform } from 
 interface AppNativeModule {
   setOrientationLock(landscapeOnly: boolean): void;
   setVolumeKeysEnabled(enabled: boolean): void;
+  setKeepScreenOn(enabled: boolean): void;
+  setImmersive(enabled: boolean): void;
   showNotification(id: number, title: string, body: string): void;
 }
 
@@ -17,6 +19,14 @@ export function setReaderLandscapeLock(landscapeOnly: boolean): void {
 
 export function setVolumeKeysEnabled(enabled: boolean): void {
   native?.setVolumeKeysEnabled(enabled);
+}
+
+export function setReaderKeepScreenOn(enabled: boolean): void {
+  native?.setKeepScreenOn(enabled);
+}
+
+export function setReaderImmersive(enabled: boolean): void {
+  native?.setImmersive(enabled);
 }
 
 /** Se suscribe a las teclas de volumen mientras el lector las tiene capturadas. */

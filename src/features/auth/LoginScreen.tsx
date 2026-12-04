@@ -16,9 +16,10 @@ import { useTheme } from '@shared/theme';
 interface Props {
   onSuccess?: () => void;
   editingServer?: { id: string; baseUrl: string; email: string };
+  reason?: string;
 }
 
-export function LoginScreen({ onSuccess, editingServer }: Props) {
+export function LoginScreen({ onSuccess, editingServer, reason }: Props) {
   const { addServer, updateServer } = useAuth();
   const { colors, spacing, radii, typography } = useTheme();
   const [baseUrl, setBaseUrl] = useState(editingServer?.baseUrl ?? '');
@@ -66,13 +67,13 @@ export function LoginScreen({ onSuccess, editingServer }: Props) {
           style={[
             typography.subhead,
             {
-              color: colors.secondaryLabel,
+              color: reason ? colors.danger : colors.secondaryLabel,
               textAlign: 'center',
               marginTop: spacing.xs,
               marginBottom: spacing.xxl,
             },
           ]}>
-          Conéctate a tu servidor Komga
+          {reason ?? 'Conéctate a tu servidor Komga'}
         </Text>
 
         <View style={{ marginBottom: spacing.lg }}>
