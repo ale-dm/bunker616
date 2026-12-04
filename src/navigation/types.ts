@@ -14,6 +14,13 @@ export type RootStackParamList = {
   Reader: { bookId: string; title: string; seriesId: string };
   Search: undefined;
   AddServer: { serverId?: string; baseUrl?: string; email?: string } | undefined;
+  SettingsServers: undefined;
+  SettingsReading: undefined;
+  SettingsAppearance: undefined;
+  SettingsOffline: undefined;
+  SettingsData: undefined;
+  SettingsSecurity: undefined;
+  SettingsAbout: undefined;
 };
 
 // LibraryScreen vive dentro del Tab.Navigator pero necesita poder navegar

@@ -11,6 +11,13 @@ import { SeriesScreen } from '@features/series/SeriesScreen';
 import { ReaderScreen } from '@features/reader/ReaderScreen';
 import { SearchScreen } from '@features/search/SearchScreen';
 import { SettingsScreen } from '@features/settings/SettingsScreen';
+import { ServersScreen } from '@features/settings/ServersScreen';
+import { ReadingSettingsScreen } from '@features/settings/ReadingSettingsScreen';
+import { AppearanceSettingsScreen } from '@features/settings/AppearanceSettingsScreen';
+import { OfflineSettingsScreen } from '@features/settings/OfflineSettingsScreen';
+import { DataSettingsScreen } from '@features/settings/DataSettingsScreen';
+import { SecuritySettingsScreen } from '@features/settings/SecuritySettingsScreen';
+import { AboutSettingsScreen } from '@features/settings/AboutSettingsScreen';
 import { useTheme } from '@shared/theme';
 import { RootStackParamList, TabParamList } from './types';
 import { TabIcon } from './TabIcon';
@@ -105,6 +112,13 @@ export function RootNavigator() {
               />
             )}
           </Stack.Screen>
+          <Stack.Screen name="SettingsServers" component={ServersScreen} />
+          <Stack.Screen name="SettingsReading" component={ReadingSettingsScreen} />
+          <Stack.Screen name="SettingsAppearance" component={AppearanceSettingsScreen} />
+          <Stack.Screen name="SettingsOffline" component={OfflineSettingsScreen} />
+          <Stack.Screen name="SettingsData" component={DataSettingsScreen} />
+          <Stack.Screen name="SettingsSecurity" component={SecuritySettingsScreen} />
+          <Stack.Screen name="SettingsAbout" component={AboutSettingsScreen} />
         </Stack.Navigator>
       )}
     </NavigationContainer>
