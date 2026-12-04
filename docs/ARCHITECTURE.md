@@ -14,17 +14,27 @@ src/
     Providers.tsx       # composición de providers (gestos, safe area, theme,
                          # react-query, auth) — mantiene App.tsx trivial
   navigation/
-    RootNavigator.tsx   # Stack raíz (Tabs / Series / Reader)
+    RootNavigator.tsx   # Stack raíz (Tabs / detalle / lector / buscador)
+    TabIcon.tsx         # iconos de la barra inferior, sin librerías externas
     types.ts            # tipos de params de cada navigator
   features/
-    auth/                # login, contexto de sesión, Keychain
-    library/             # pantalla de biblioteca + grid de series
-    series/               # pantalla de detalle de serie + lista de libros
-    reader/               # lector de páginas, zoom, progreso
-    settings/             # ajustes, cerrar sesión
+    auth/               # login, sesión multi-servidor, Keychain, bloqueo biométrico
+    home/               # Inicio: sigue leyendo, raíles, recomendaciones, novedades
+    library/            # biblioteca, grid/lista, filtros, favoritos, listas, descargas
+    series/             # detalle de serie, notas, acciones sobre la serie
+    reader/             # lector paginado/webtoon, zoom, ajustes, progreso
+    search/             # búsqueda global e historial
+    collections/        # colecciones y read lists de Komga
+    offline/            # descargas, almacenamiento local y modo sin conexión
+    sync/               # cola de progreso pendiente de sincronizar
+    history/            # estadísticas y registro de lectura
+    notifications/      # avisos de números nuevos
+    network/            # comprobación del estado del servidor
+    settings/           # ajustes, copia de seguridad y gestión de servidores
   shared/
     api/                 # cliente axios + llamadas REST a Komga
-    components/          # UI genérica reutilizable (CoverImage, Badge, EmptyState)
+    components/          # UI genérica reutilizable (CoverImage, Badge, MediaRail, ...)
+    native/              # puentes nativos opcionales (notificaciones, compartir)
     theme/               # design tokens + ThemeProvider (ver docs/DESIGN.md)
     types/               # tipos de las entidades de Komga
     utils/               # utilidades sin dependencias de UI (base64, ...)
@@ -32,10 +42,11 @@ src/
 
 ## Reglas que se siguen
 
-1. **Un feature no importa los internals de otro feature.** Si `reader`
-   necesita algo de `series`, esa pieza se sube a `shared/`. Los imports entre
-   features solo deberían darse a través del `index.ts` público de cada
-   carpeta (barrel export), nunca a una ruta interna.
+1. **Las pantallas de un feature no se importan desde otro feature.** Compartir
+   `useAuth`, stores locales (`favorites`, `offlineStore`, `readerPrefs`…) o un
+   hook estable entre features es aceptable; lo que se evita es que un feature
+   dependa de la pantalla o del flujo de navegación de otro. Si una pieza es UI
+   reutilizable, se sube a `shared/`.
 2. **La lógica de negocio vive en hooks, no en componentes.** Por ejemplo,
    `features/reader/hooks/useReaderProgress.ts` encapsula la mutación de
    progreso de lectura; `ReaderScreen` solo la consume. Esto hace la lógica
@@ -69,10 +80,15 @@ solo cuando lo usen 2+ sitios" ya evita la duplicación sin la ceremonia extra.
 ```
 RootNavigator (Stack)
  ├─ Tabs (Bottom Tabs)
- │   ├─ LibraryTab → LibraryScreen
+ │   ├─ HomeTab     → HomeScreen
+ │   ├─ LibraryTab  → LibraryScreen
  │   └─ SettingsTab → SettingsScreen
- ├─ Series   (push desde LibraryScreen)
- └─ Reader   (push desde SeriesScreen, pantalla completa)
+ ├─ Search     (búsqueda global)
+ ├─ Collection (colección de Komga)
+ ├─ ReadList   (read list de Komga)
+ ├─ AddServer  (añadir/editar servidor)
+ ├─ Series     (push desde Home/Library)
+ └─ Reader     (push desde Home/Series, pantalla completa)
 ```
 
 `Series` y `Reader` viven en el Stack raíz, no dentro de los Tabs, para que

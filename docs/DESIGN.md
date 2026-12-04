@@ -15,11 +15,11 @@ navegación simple basada en pestañas.
 
 | Elemento Panels (según su web / App Store) | Cómo se tradujo aquí |
 |---|---|
-| Temas claro y oscuro | `ThemeProvider` sigue `useColorScheme()` del sistema — no hay toggle manual, como en la mayoría de apps iOS modernas |
-| Portadas como elemento central del grid | Grid de 3 columnas, `aspectRatio 2/3`, sombra sutil + esquinas redondeadas (`shared/components/CoverImage`) |
+| Temas claro y oscuro | `ThemeProvider` acepta tema del sistema, claro u oscuro desde Ajustes, con paletas equivalentes a los colores de sistema de iOS |
+| Portadas como elemento central del grid | Grid con 2–4 columnas según el ancho (`useGridColumns`), `aspectRatio 2/3`, sombra sutil + esquinas redondeadas (`shared/components/CoverImage`) |
 | Progreso de lectura por serie/libro | Badge de no-leídos sobre la portada (`shared/components/Badge`) + barra de progreso en la lista de capítulos |
-| Lector a pantalla completa con overlay | `ReaderScreen`: barras translúcidas arriba/abajo que aparecen/desaparecen al tocar el centro, con contador de página y barra de progreso |
-| Navegación simple (Library / Settings) | Bottom tabs con 2 pestañas; `Series` y `Reader` se abren a pantalla completa sobre los tabs |
+| Lector a pantalla completa con overlay | `ReaderScreen`: barras translúcidas que aparecen/desaparecen al tocar el centro, con contador de página, progreso, ajustes y grid de miniaturas |
+| Navegación simple | Bottom tabs con 3 pestañas (Inicio / Biblioteca / Ajustes); detalle, lector, búsqueda y colecciones se abren a pantalla completa sobre los tabs |
 
 ## Tokens
 

@@ -1,22 +1,56 @@
 # Bunker616
 
-Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con React Native (CLI, sin Expo). Interfaz inspirada en [Panels](https://www.panels.app/) (ver [`docs/DESIGN.md`](docs/DESIGN.md)).
+Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con React Native (CLI, sin Expo). La interfaz está inspirada en [Panels](https://www.panels.app/) y en la Home de Marvel Unlimited (ver [`docs/DESIGN.md`](docs/DESIGN.md)).
 
-## Funcionalidad (v1 / MVP)
+## Funcionalidad
 
-- Login contra un servidor Komga (URL + email + contraseña, auth HTTP Basic), credenciales guardadas de forma segura con `react-native-keychain`.
-- Navegación por pestañas: **Biblioteca** y **Ajustes**, al estilo de los lectores nativos de iOS.
-- Biblioteca: filtro por biblioteca, buscador y grid de series con portada y badge de no-leídos.
-- Series: lista de libros/capítulos con progreso de lectura.
-- Lector: paginado horizontal (`react-native-pager-view`), zoom con pinch y doble tap, zonas táctiles (izquierda/derecha para pasar página, centro para mostrar/ocultar la barra), barra de progreso y guardado automático del progreso de lectura en el servidor.
-- Tema claro/oscuro automático, siguiendo el del sistema.
+### Servidores y sesión
 
-No incluido todavía (fuera del alcance del MVP pedido): descargas offline, modo lectura RTL para manga, modo panel-a-panel, modo de doble página, ajustes de servidor múltiples.
+- Varios servidores Komga: añadir, editar, cambiar el activo y quitar.
+- Login con URL + email + contraseña (auth HTTP Basic en cada petición).
+- Credenciales guardadas con `react-native-keychain` y bloqueo opcional con biometría.
+- Detección de servidor caído y modo sin conexión para leer solo lo descargado.
 
-## Documentación
+### Inicio
 
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — estructura de carpetas, reglas de organización del código y por qué se eligieron.
-- [`docs/DESIGN.md`](docs/DESIGN.md) — sistema de diseño (colores, tipografía, espaciado) y qué se tomó de Panels como referencia.
+- Tarjeta **Sigue leyendo** con portada, progreso y botón para reanudar.
+- Raíles de **En curso**, **Terminadas recientemente**, **Siguiendo** (series favoritas con números nuevos) y recomendaciones por el género más leído.
+- Secciones propias guardadas desde los filtros de la Biblioteca.
+- Accesos rápidos por género y grid de **Añadidas recientemente**.
+- Avisos locales de números nuevos de tus favoritos al abrir la app.
+
+### Biblioteca
+
+- Pestañas por biblioteca, buscador y filtros por género/autor.
+- Favoritos, listas personalizadas, colecciones y read lists de Komga.
+- Vista de cuadrícula o lista, con columnas adaptadas al ancho de pantalla.
+- Portadas personalizadas por serie, badges de no leídos y progreso.
+- Descargas por serie o por número.
+
+### Series
+
+- Ficha con metadatos, autores, géneros, resumen y notas propias.
+- Continuar la lectura, marcar la serie como leída o sin leer y compartirla.
+- Ordenar y filtrar los números, descargar la serie completa.
+
+### Lector
+
+- Modo **paginado** o **webtoon** (scroll vertical continuo).
+- Dirección occidental o **manga RTL**, una o dos páginas, y división de páginas dobles (con bloqueo horizontal).
+- Zoom con pinch y doble toque, desplazamiento con la imagen ampliada.
+- Toque en los bordes para pasar página y en el centro para mostrar/ocultar controles.
+- Barra de progreso con salto directo, grid de miniaturas, tiempo de lectura restante y precarga de páginas.
+- Marcadores, guardar página en la galería, fondo de lectura, brillo, atenuación nocturna y modo incógnito.
+- Ajustes de lectura guardables por serie o por biblioteca.
+- Auto-siguiente número y paso de página con los botones de volumen.
+- Lectura sin conexión y cola de progreso pendiente que se sincroniza al volver la red.
+
+### Ajustes
+
+- Tema del sistema, claro u oscuro y dirección de lectura por defecto.
+- Estadísticas: páginas hoy, racha, últimos 7 días y sesiones de lectura.
+- Exportar e importar copia de seguridad de ajustes, marcadores, favoritos, listas y notas.
+- Gestión de descargas, caché de precarga y servidores.
 
 ## Stack
 
@@ -37,19 +71,25 @@ Arquitectura feature-based + capa compartida — detalle completo en [`docs/ARCH
 src/
   app/          Providers.tsx (composición de providers)
   navigation/   RootNavigator + tipos de rutas
-  features/     auth, library, series, reader, settings
-  shared/       api, components, theme, types, utils
+  features/     auth, home, library, series, reader, search, collections,
+                settings, offline, sync, history, notifications, network
+  shared/       api, components, native, theme, types, utils
 ```
 
 ## Requisitos para ejecutar
 
-- Node 18+, un JDK 17/21 y Android Studio (SDK + emulador o un dispositivo) para Android.
-- Para iOS: un Mac con Xcode (este proyecto no se puede compilar para iOS desde Linux).
+- Node 22.11+ (ver `engines` en `package.json`), un JDK 17/21 y Android Studio (SDK + emulador o un dispositivo) para Android.
+- Para iOS: un Mac con Xcode (este proyecto no se puede compilar para iOS desde Linux/Windows).
 
 ## Primeros pasos
 
 ```bash
 npm install
+
+# Calidad
+npx tsc --noEmit
+npm run lint
+npm test
 
 # Android (con un emulador corriendo o un dispositivo conectado)
 npx react-native run-android
@@ -59,13 +99,14 @@ cd ios && pod install && cd ..
 npx react-native run-ios
 ```
 
-## Releases (APK vía GitHub Actions)
+## CI y releases (GitHub Actions)
 
-Cada tag `vX.Y.Z` pusheado a `main` dispara `.github/workflows/release.yml`, que compila un APK release (`arm64-v8a`, minificado con R8) y lo adjunta automáticamente a un GitHub Release:
+- **`.github/workflows/ci.yml`** ejecuta typecheck, lint y tests en cada push o PR a `main` y `develop`.
+- **`.github/workflows/release.yml`** compila el APK release (`arm64-v8a`, minificado con R8) al pushear un tag `vX.Y.Z` y lo adjunta a un GitHub Release con notas generadas automáticamente:
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.3.0
+git push origin v0.3.0
 ```
 
 También se puede lanzar manualmente desde la pestaña Actions (`workflow_dispatch`) sin crear un tag; en ese caso el APK queda como artefacto del run, sin adjuntarse a ningún Release.
@@ -80,5 +121,5 @@ Si tu versión de Komga cambia algún endpoint (p. ej. `/api/v2/users/me`), ajus
 
 ## Flujo de trabajo (git)
 
-- `main` — rama estable.
+- `main` — rama estable; cada release se etiqueta aquí.
 - `develop` — rama de trabajo para nuevas features; se abre PR a `main` cuando está listo.
