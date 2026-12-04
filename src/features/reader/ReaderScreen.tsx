@@ -19,7 +19,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@navigation/types';
 import { useAuth } from '@features/auth/AuthContext';
 import { getAuthHeader } from '@shared/api/client';
-import { bookPageUrl, bookThumbnailUrl, getBook, getBookPages, getSeriesById, getSeriesBooks } from '@shared/api/komga';
+import { bookPageUrl, bookThumbnailUrl, getBook, getBookPages, getLibraries, getSeriesById, getSeriesBooks } from '@shared/api/komga';
 import { CoverImage } from '@shared/components';
 import { BookPage } from '@shared/types/komga';
 import {
@@ -51,7 +51,7 @@ import {
   savePreset,
 } from './readerPresets';
 import { ReaderChip } from './components/ReaderChip';
-import { Bookmark, getBookmarks, toggleBookmark } from './bookmarks';
+import { Bookmark, getBookmarks, removeBookmark, toggleBookmark } from './bookmarks';
 import { cachedPagePath, prefetchPages } from './pagePrefetch';
 import {
   FitMode,
@@ -173,12 +173,23 @@ export function ReaderScreen({ route, navigation }: Props) {
     if (!seriesSettled || prefsLoaded) {
       return;
     }
-    Promise.all([resolvePrefs(libraryId, seriesId), getPendingProgress(bookId)]).then(([prefs, pending]) => {
-      applyPrefs(prefs);
+    Promise.all([
+      resolvePrefs(libraryId, seriesId),
+      getPendingProgress(bookId),
+      getPresetStatus(libraryId, seriesId),
+      api ? getLibraries(api) : Promise.resolve([]),
+    ]).then(([prefs, pending, presetStatus, libraries]) => {
+      // En la biblioteca de manga se lee en RTL salvo que haya un preset
+      // explícito de serie o biblioteca.
+      const isMangaLibrary = libraryId
+        ? /manga/i.test(libraries.find(library => library.id === libraryId)?.name ?? '')
+        : false;
+      const autoRtl = isMangaLibrary && !presetStatus.series && !presetStatus.library;
+      applyPrefs(autoRtl ? { ...prefs, rtl: true } : prefs);
       setPendingStart(pending ? (pending.completed ? 0 : pending.page - 1) : undefined);
       setPrefsLoaded(true);
     });
-  }, [seriesSettled, libraryId, seriesId, bookId, prefsLoaded]);
+  }, [seriesSettled, libraryId, seriesId, bookId, prefsLoaded, api]);
 
   useEffect(() => {
     getPresetStatus(libraryId, seriesId).then(setPresetStatus);
@@ -402,6 +413,11 @@ export function ReaderScreen({ route, navigation }: Props) {
 
   const onToggleBookmark = async () => {
     await toggleBookmark(bookId, activeIndex);
+    setBookmarks(await getBookmarks(bookId));
+  };
+
+  const onRemoveBookmark = async (pageIndex: number) => {
+    await removeBookmark(bookId, pageIndex);
     setBookmarks(await getBookmarks(bookId));
   };
 
@@ -665,15 +681,24 @@ export function ReaderScreen({ route, navigation }: Props) {
             {bookmarks.length > 0 && (
               <ScrollView style={styles.bookmarkList}>
                 {bookmarks.map(bookmark => (
-                  <TouchableOpacity accessibilityRole="button"
-                    key={bookmark.pageIndex}
-                    style={styles.bookmarkItem}
-                    onPress={() => {
-                      setShowInfo(false);
-                      goToPage(bookmark.pageIndex);
-                    }}>
-                    <Text style={styles.bookmarkText}>★ Página {bookmark.pageIndex + 1}</Text>
-                  </TouchableOpacity>
+                  <View key={bookmark.pageIndex} style={styles.bookmarkRow}>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      style={styles.bookmarkJump}
+                      onPress={() => {
+                        setShowInfo(false);
+                        goToPage(bookmark.pageIndex);
+                      }}>
+                      <Text style={styles.bookmarkText}>★ Página {bookmark.pageIndex + 1}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel={`Borrar marcador de la página ${bookmark.pageIndex + 1}`}
+                      onPress={() => onRemoveBookmark(bookmark.pageIndex)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                      <Text style={styles.bookmarkRemove}>Borrar</Text>
+                    </TouchableOpacity>
+                  </View>
                 ))}
               </ScrollView>
             )}
@@ -907,8 +932,10 @@ const styles = StyleSheet.create({
   infoPages: { color: '#9b9ba1', fontSize: 12, marginBottom: 12 },
   offlineText: { color: '#9b9ba1', fontSize: 13, marginBottom: 12 },
   bookmarkList: { maxHeight: 120, marginBottom: 12 },
-  bookmarkItem: { paddingVertical: 8 },
+  bookmarkRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8 },
+  bookmarkJump: { flex: 1 },
   bookmarkText: { color: READER_HIGHLIGHT, fontSize: 14, fontWeight: '600' },
+  bookmarkRemove: { color: '#FF453A', fontSize: 13 },
   offlineButton: {
     borderWidth: 1,
     borderColor: READER_ACCENT,

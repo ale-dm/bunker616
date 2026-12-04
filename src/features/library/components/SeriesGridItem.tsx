@@ -20,6 +20,10 @@ export function SeriesGridItem({ series, onPress, columns = 3 }: Props) {
   }
   const hasProgress = series.booksInProgressCount > 0;
   const badgeCount = hasProgress ? series.booksInProgressCount : series.booksUnreadCount;
+  const readPercent =
+    series.booksCount > 0
+      ? Math.min(100, Math.round((series.booksReadCount / series.booksCount) * 100))
+      : 0;
 
   return (
     <TouchableOpacity accessibilityRole="button" style={[styles.card, { width: `${100 / columns - 2}%` }]} onPress={onPress} activeOpacity={0.8}>
@@ -31,6 +35,11 @@ export function SeriesGridItem({ series, onPress, columns = 3 }: Props) {
           ]}>
           <CoverImage uri={seriesCoverUri(credentials.baseUrl, series.id)} style={styles.cover} />
           <Badge count={badgeCount} tone={hasProgress ? 'progress' : 'accent'} />
+          {series.booksCount > 0 && (
+            <View style={[styles.progressTrack, { backgroundColor: 'rgba(0,0,0,0.35)' }]}>
+              <View style={[styles.progressFill, { width: `${readPercent}%`, backgroundColor: colors.progress }]} />
+            </View>
+          )}
         </View>
       </View>
       <Text
@@ -60,4 +69,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   cover: { width: '100%', height: '100%' },
+  progressTrack: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 3 },
+  progressFill: { height: '100%' },
 });

@@ -50,6 +50,15 @@ const SORT_OPTIONS: { value: SeriesSort; label: string }[] = [
   { value: 'modified', label: 'Actualizadas' },
 ];
 
+type ReadFilter = 'all' | 'UNREAD' | 'IN_PROGRESS' | 'READ';
+
+const READ_FILTERS: { value: ReadFilter; label: string }[] = [
+  { value: 'all', label: 'Todas' },
+  { value: 'UNREAD', label: 'Sin empezar' },
+  { value: 'IN_PROGRESS', label: 'En curso' },
+  { value: 'READ', label: 'Leídas' },
+];
+
 export function LibraryScreen({ navigation }: LibraryScreenProps) {
   const { api } = useAuth();
   const { colors, spacing, radii, typography } = useTheme();
@@ -58,6 +67,7 @@ export function LibraryScreen({ navigation }: LibraryScreenProps) {
   const [libraryId, setLibraryId] = useState<string | undefined>(undefined);
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SeriesSort>('title');
+  const [readFilter, setReadFilter] = useState<ReadFilter>('all');
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
@@ -91,9 +101,16 @@ export function LibraryScreen({ navigation }: LibraryScreenProps) {
 
 
   const seriesQuery = useInfiniteQuery({
-    queryKey: ['series', libraryId, search.trim(), sort],
+    queryKey: ['series', libraryId, search.trim(), sort, readFilter],
     queryFn: ({ pageParam = 0 }) =>
-      getSeries(api!, { libraryId, search: search.trim(), sort, page: pageParam, size: PAGE_SIZE }),
+      getSeries(api!, {
+        libraryId,
+        search: search.trim(),
+        sort,
+        readStatus: readFilter === 'all' ? undefined : readFilter,
+        page: pageParam,
+        size: PAGE_SIZE,
+      }),
     enabled: !!api,
     initialPageParam: 0,
     getNextPageParam: lastPage => (lastPage.last ? undefined : lastPage.number + 1),
@@ -184,6 +201,17 @@ export function LibraryScreen({ navigation }: LibraryScreenProps) {
           ))}
         </View>
       )}
+
+      <View style={[styles.libraryChips, { paddingHorizontal: spacing.lg, marginTop: spacing.xs }]}>
+        {READ_FILTERS.map(option => (
+          <Chip
+            key={option.value}
+            label={option.label}
+            active={readFilter === option.value}
+            onPress={() => setReadFilter(option.value)}
+          />
+        ))}
+      </View>
 
 
       <View

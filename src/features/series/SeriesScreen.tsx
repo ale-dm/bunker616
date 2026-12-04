@@ -234,6 +234,11 @@ export function SeriesScreen({ route, navigation }: Props) {
 
   const metadata = seriesQuery.data?.metadata;
   const statusLabel = metadata?.status ? STATUS_LABELS[metadata.status] ?? metadata.status : null;
+  const seriesReadPercent =
+    seriesQuery.data && seriesQuery.data.booksCount > 0
+      ? Math.min(100, Math.round((seriesQuery.data.booksReadCount / seriesQuery.data.booksCount) * 100))
+      : 0;
+  const nextBookIsInProgress = !!continueBook?.readProgress && !continueBook.readProgress.completed;
 
   const infoHeader = (
     <View style={{ paddingHorizontal: spacing.lg, marginBottom: spacing.lg }}>
@@ -290,6 +295,11 @@ export function SeriesScreen({ route, navigation }: Props) {
           <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: 2 }]}>
             {seriesQuery.data?.booksCount ?? 0} números
           </Text>
+          {seriesReadPercent > 0 && (
+            <Text style={[typography.footnote, { color: colors.progress, marginTop: 2 }]}>
+              {seriesQuery.data?.booksReadCount ?? 0} leídos · {seriesReadPercent}%
+            </Text>
+          )}
         </View>
       </View>
 
@@ -333,7 +343,7 @@ export function SeriesScreen({ route, navigation }: Props) {
       <View style={[styles.controlRow, { marginTop: spacing.lg }]}>
         {continueBook && (
           <Chip
-            label="Continuar"
+            label={nextBookIsInProgress ? 'Continuar' : 'Empezar'}
             onPress={() =>
               navigation.navigate('Reader', {
                 bookId: continueBook.id,
@@ -451,6 +461,7 @@ export function SeriesScreen({ route, navigation }: Props) {
           renderItem={({ item }) => (
             <BookListItem
               book={item}
+              isNext={item.id === continueBook?.id}
               onPress={() =>
                 navigation.navigate('Reader', {
                   bookId: item.id,

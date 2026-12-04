@@ -76,6 +76,7 @@ export async function getSeries(
     page?: number;
     size?: number;
     sort?: SeriesSort;
+    readStatus?: 'UNREAD' | 'IN_PROGRESS' | 'READ';
   },
 ): Promise<Page<Series>> {
   const { data } = await api.get<Page<Series>>('/api/v1/series', {
@@ -85,6 +86,7 @@ export async function getSeries(
       page: opts.page ?? 0,
       size: opts.size ?? 24,
       sort: SERIES_SORT_PARAMS[opts.sort ?? 'title'],
+      read_status: opts.readStatus,
     },
   });
   return toPage(data);
