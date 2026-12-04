@@ -10,8 +10,11 @@ export function normalizeBaseUrl(url: string): string {
   return url.trim().replace(/\/+$/, '');
 }
 
-export function createApiClient(credentials: ServerCredentials): AxiosInstance {
-  return axios.create({
+export function createApiClient(
+  credentials: ServerCredentials,
+  onUnauthorized?: () => void,
+): AxiosInstance {
+  const api = axios.create({
     baseURL: normalizeBaseUrl(credentials.baseUrl),
     headers: {
       Authorization: getAuthHeader(credentials),
@@ -19,4 +22,18 @@ export function createApiClient(credentials: ServerCredentials): AxiosInstance {
     },
     timeout: 15000,
   });
+
+  if (onUnauthorized) {
+    api.interceptors.response.use(
+      response => response,
+      error => {
+        if (error?.response?.status === 401) {
+          onUnauthorized();
+        }
+        return Promise.reject(error);
+      },
+    );
+  }
+
+  return api;
 }

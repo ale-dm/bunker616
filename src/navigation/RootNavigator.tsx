@@ -67,7 +67,7 @@ function Tabs() {
 
 
 export function RootNavigator() {
-  const { status } = useAuth();
+  const { status, sessionExpired, activeServer, acknowledgeSessionExpired } = useAuth();
   const { colors, isDark } = useTheme();
 
   const navTheme = {
@@ -87,6 +87,18 @@ export function RootNavigator() {
       <View style={{ flex: 1, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator color={colors.accent} size="large" />
       </View>
+    );
+  }
+
+  // Credenciales caducadas o usuario eliminado en Komga: pedimos la
+  // contraseña otra vez conservando URL y email del servidor.
+  if (status === 'signedIn' && sessionExpired && activeServer) {
+    return (
+      <LoginScreen
+        reason="Tu sesión ha caducado. Introduce la contraseña de nuevo."
+        editingServer={{ id: activeServer.id, baseUrl: activeServer.baseUrl, email: activeServer.email }}
+        onSuccess={acknowledgeSessionExpired}
+      />
     );
   }
 

@@ -28,6 +28,8 @@ interface AuthContextValue {
   credentials: ServerCredentials | null;
   api: AxiosInstance | null;
   error: string | null;
+  sessionExpired: boolean;
+  acknowledgeSessionExpired: () => void;
   addServer: (credentials: ServerCredentials) => Promise<void>;
   updateServer: (id: string, credentials: ServerCredentials) => Promise<void>;
   switchServer: (id: string) => Promise<void>;
@@ -63,6 +65,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [servers, setServers] = useState<ServerProfile[]>([]);
   const [activeServerId, setActiveServerId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [sessionExpired, setSessionExpired] = useState(false);
+
+  const acknowledgeSessionExpired = useCallback(() => setSessionExpired(false), []);
+  const handleUnauthorized = useCallback(() => setSessionExpired(true), []);
 
   useEffect(() => {
     (async () => {
@@ -96,6 +102,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     setActiveServerId(profile.id);
     await AsyncStorage.setItem(ACTIVE_SERVER_KEY, profile.id);
+    setSessionExpired(false);
     setStatus('signedIn');
   }, []);
 
@@ -108,10 +115,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       writeServers(next);
       return next;
     });
+    setSessionExpired(false);
   }, []);
 
   const switchServer = useCallback(async (id: string) => {
     setActiveServerId(id);
+    setSessionExpired(false);
     await AsyncStorage.setItem(ACTIVE_SERVER_KEY, id);
   }, []);
 
@@ -141,8 +150,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const api = useMemo(
-    () => (activeServer ? createApiClient(activeServer) : null),
-    [activeServer],
+    () => (activeServer ? createApiClient(activeServer, handleUnauthorized) : null),
+    [activeServer, handleUnauthorized],
   );
 
   const value: AuthContextValue = {
@@ -152,6 +161,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     credentials: activeServer,
     api,
     error,
+    sessionExpired,
+    acknowledgeSessionExpired,
     addServer,
     updateServer,
     switchServer,
