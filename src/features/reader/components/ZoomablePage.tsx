@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Dimensions, StyleSheet } from 'react-native';
+import { StyleSheet, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
@@ -7,14 +7,14 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import { PageSource } from '../types';
+import { FitMode } from '../readerPrefs';
 
-const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 const MAX_SCALE = 4;
 const DOUBLE_TAP_SCALE = 2.5;
 
 interface Props {
-  uri: string;
-  authHeader: string;
+  source: PageSource;
   onTap: (xRatio: number) => void;
   // Para el modo doble página: cada mitad ocupa menos que la pantalla
   // completa, pero el ratio que se le pasa a onTap sigue siendo relativo a
@@ -22,6 +22,8 @@ interface Props {
   width?: number;
   height?: number;
   xOffset?: number;
+  backgroundColor?: string;
+  fitMode?: FitMode;
 }
 
 function clampTranslation(
@@ -35,13 +37,17 @@ function clampTranslation(
 }
 
 export function ZoomablePage({
-  uri,
-  authHeader,
+  source,
   onTap,
-  width = SCREEN_W,
-  height = SCREEN_H,
+  width,
+  height,
   xOffset = 0,
+  backgroundColor = '#000000',
+  fitMode = 'contain',
 }: Props) {
+  const { width: SCREEN_W, height: SCREEN_H } = useWindowDimensions();
+  const pageWidth = width ?? SCREEN_W;
+  const pageHeight = height ?? SCREEN_H;
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
   const translateX = useSharedValue(0);
@@ -57,8 +63,8 @@ export function ZoomablePage({
     })
     .onEnd(() => {
       savedScale.value = scale.value;
-      translateX.value = clampTranslation(translateX.value, scale.value, width);
-      translateY.value = clampTranslation(translateY.value, scale.value, height);
+      translateX.value = clampTranslation(translateX.value, scale.value, pageWidth);
+      translateY.value = clampTranslation(translateY.value, scale.value, pageHeight);
       savedTranslateX.value = translateX.value;
       savedTranslateY.value = translateY.value;
       runOnJS(setIsZoomed)(scale.value > 1.05);
@@ -70,12 +76,12 @@ export function ZoomablePage({
       translateX.value = clampTranslation(
         savedTranslateX.value + event.translationX,
         scale.value,
-        width,
+        pageWidth,
       );
       translateY.value = clampTranslation(
         savedTranslateY.value + event.translationY,
         scale.value,
-        height,
+        pageHeight,
       );
     })
     .onEnd(() => {
@@ -115,11 +121,11 @@ export function ZoomablePage({
 
   return (
     <GestureDetector gesture={composedGesture}>
-      <Animated.View style={[styles.container, { width, height }]}>
+      <Animated.View style={[styles.container, { width: pageWidth, height: pageHeight, backgroundColor }]}>
         <Animated.Image
-          source={{ uri, headers: { Authorization: authHeader } }}
-          style={[styles.image, { width, height }, animatedStyle]}
-          resizeMode="contain"
+          source={source}
+          style={[styles.image, { width: pageWidth, height: pageHeight }, animatedStyle]}
+          resizeMode={fitMode}
         />
       </Animated.View>
     </GestureDetector>
@@ -130,7 +136,6 @@ const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#000',
   },
   image: {},
 });

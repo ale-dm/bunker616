@@ -89,11 +89,12 @@ export function buildSeriesSearchQuery(filters: SeriesSearchFilters): string {
   return parts.join(' ');
 }
 
-export type SeriesSort = 'title' | 'recent';
+export type SeriesSort = 'title' | 'recent' | 'modified';
 
 const SERIES_SORT_PARAMS: Record<SeriesSort, string> = {
   title: 'metadata.titleSort,asc',
   recent: 'createdDate,desc',
+  modified: 'lastModifiedDate,desc',
 };
 
 export async function getSeriesById(api: AxiosInstance, seriesId: string): Promise<Series> {
@@ -127,6 +128,18 @@ export async function getBooksInProgress(api: AxiosInstance, size = 10): Promise
   const { data } = await api.get<Page<Book>>('/api/v1/books', {
     params: { read_status: 'IN_PROGRESS', sort: 'readProgress.readDate,desc', size },
   });
+  return data;
+}
+
+export async function getBooksRead(api: AxiosInstance, size = 10): Promise<Page<Book>> {
+  const { data } = await api.get<Page<Book>>('/api/v1/books', {
+    params: { read_status: 'READ', sort: 'readProgress.readDate,desc', size },
+  });
+  return data;
+}
+
+export async function searchBooks(api: AxiosInstance, term: string, size = 20): Promise<Page<Book>> {
+  const { data } = await api.get<Page<Book>>('/api/v1/books', { params: { search: term, size } });
   return data;
 }
 

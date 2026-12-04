@@ -68,6 +68,7 @@ export interface Book {
   libraryId: string;
   name: string;
   number: number;
+  created?: string;
   media: {
     status: string;
     pagesCount: number;
@@ -75,6 +76,8 @@ export interface Book {
   metadata: {
     title: string;
     number: string;
+    numberSort?: number;
+    releaseDate?: string;
     summary?: string;
     authors?: Author[];
   };

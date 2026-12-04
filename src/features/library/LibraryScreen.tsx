@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { saveFilter } from './savedFilters';
+import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Modal,
   RefreshControl,
@@ -27,7 +29,10 @@ import {
   SeriesSort,
 } from '@shared/api/komga';
 import { getFavoriteIds } from './favorites';
-import { EmptyState } from '@shared/components';
+import { useGridColumns } from '@shared/utils/useGridColumns';
+import { Chip, EmptyState, ErrorState, SegmentedControl } from '@shared/components';
+import { DownloadsSection } from './components/DownloadsSection';
+import { ListsSection } from './components/ListsSection';
 import { useTheme } from '@shared/theme';
 import { Series } from '@shared/types/komga';
 import { SeriesGridItem } from './components/SeriesGridItem';
@@ -38,9 +43,18 @@ const VIEW_MODE_KEY = 'bunker616.libraryViewMode';
 
 type ViewMode = 'grid' | 'list';
 
+type LibrarySection = 'biblioteca' | 'listas' | 'descargas';
+
+const SECTION_OPTIONS: { value: LibrarySection; label: string }[] = [
+  { value: 'biblioteca', label: 'Biblioteca' },
+  { value: 'listas', label: 'Mis listas' },
+  { value: 'descargas', label: 'Descargas' },
+];
+
 const SORT_OPTIONS: { value: SeriesSort; label: string }[] = [
   { value: 'title', label: 'Título' },
   { value: 'recent', label: 'Recientes' },
+  { value: 'modified', label: 'Actualizadas' },
 ];
 
 const STATUS_OPTIONS: { value: SeriesSearchFilters['status']; label: string }[] = [
@@ -55,6 +69,7 @@ export function LibraryScreen({ navigation, route }: LibraryScreenProps) {
   const { api } = useAuth();
   const { colors, spacing, radii, typography } = useTheme();
   const insets = useSafeAreaInsets();
+  const columns = useGridColumns();
   const [libraryId, setLibraryId] = useState<string | undefined>(undefined);
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SeriesSort>('title');
@@ -62,6 +77,7 @@ export function LibraryScreen({ navigation, route }: LibraryScreenProps) {
   const [showFilters, setShowFilters] = useState(false);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
+  const [section, setSection] = useState<LibrarySection>('biblioteca');
 
   useFocusEffect(
     useCallback(() => {
@@ -76,6 +92,12 @@ export function LibraryScreen({ navigation, route }: LibraryScreenProps) {
   const [draftStatus, setDraftStatus] = useState<SeriesSearchFilters['status']>(undefined);
 
   const presetGenre = route.params?.presetGenre;
+  const presetAuthor = route.params?.presetAuthor;
+  useEffect(() => {
+    if (presetAuthor) {
+      setAuthor(presetAuthor);
+    }
+  }, [presetAuthor]);
   useEffect(() => {
     if (presetGenre) {
       setGenre(presetGenre);
@@ -131,6 +153,22 @@ export function LibraryScreen({ navigation, route }: LibraryScreenProps) {
     enabled: !!api,
   });
 
+  const libraryProgressQueries = useQueries({
+    queries: (librariesQuery.data ?? []).map(library => ({
+      queryKey: ['library-progress', library.id],
+      queryFn: async () => {
+        const page = await getSeries(api!, { libraryId: library.id, size: 500 });
+        const total = page.content.reduce((sum, series) => sum + series.booksCount, 0);
+        const read = page.content.reduce((sum, series) => sum + series.booksReadCount, 0);
+        return total > 0 ? Math.round((read / total) * 100) : 0;
+      },
+      enabled: !!api,
+    })),
+  });
+  const percentByLibrary = new Map(
+    (librariesQuery.data ?? []).map((library, index) => [library.id, libraryProgressQueries[index]?.data]),
+  );
+
   const collectionsQuery = useQuery({
     queryKey: ['collections'],
     queryFn: () => getCollections(api!),
@@ -179,12 +217,32 @@ export function LibraryScreen({ navigation, route }: LibraryScreenProps) {
   const isLoadingSeries = favoritesOnly ? favoritesQuery.isLoading && favoriteIds.length > 0 : seriesQuery.isLoading;
   const isRefetchingSeries = favoritesOnly ? favoritesQuery.isRefetching : seriesQuery.isRefetching && !seriesQuery.isFetchingNextPage;
 
+  const openSeriesFromList = (seriesId: string, seriesTitle: string) =>
+    navigation.navigate('Series', { seriesId, title: seriesTitle });
+
+  if (section !== 'biblioteca') {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
+        <View style={{ paddingHorizontal: spacing.lg }}>
+          <Text style={[typography.largeTitle, { color: colors.label, marginTop: spacing.sm }]}>Biblioteca</Text>
+          <SegmentedControl options={SECTION_OPTIONS} value={section} onChange={setSection} />
+        </View>
+        {section === 'listas' ? (
+          <ListsSection onOpenSeries={openSeriesFromList} />
+        ) : (
+          <DownloadsSection />
+        )}
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
       <View style={{ paddingHorizontal: spacing.lg }}>
         <Text style={[typography.largeTitle, { color: colors.label, marginTop: spacing.sm }]}>
           Biblioteca
         </Text>
+        <SegmentedControl options={SECTION_OPTIONS} value={section} onChange={setSection} />
 
         <View style={[styles.searchRow, { marginTop: spacing.md }]}>
           <TextInput
@@ -203,7 +261,7 @@ export function LibraryScreen({ navigation, route }: LibraryScreenProps) {
             value={search}
             onChangeText={setSearch}
           />
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button"
             onPress={openFilters}
             style={[
               styles.filterButton,
@@ -223,11 +281,11 @@ export function LibraryScreen({ navigation, route }: LibraryScreenProps) {
         transparent
         animationType="fade"
         onRequestClose={() => setShowFilters(false)}>
-        <TouchableOpacity
+        <TouchableOpacity accessibilityRole="button"
           style={styles.filtersBackdrop}
           activeOpacity={1}
           onPress={() => setShowFilters(false)}>
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button"
             activeOpacity={1}
             style={[styles.filtersSheet, { backgroundColor: colors.secondaryBackground, borderRadius: radii.lg }]}>
             <Text style={[typography.headline, { color: colors.label, marginBottom: spacing.md }]}>
@@ -268,31 +326,32 @@ export function LibraryScreen({ navigation, route }: LibraryScreenProps) {
               ESTADO
             </Text>
             <View style={styles.statusWrap}>
-              {STATUS_OPTIONS.map(option => {
-                const active = draftStatus === option.value;
-                return (
-                  <TouchableOpacity
-                    key={option.label}
-                    onPress={() => setDraftStatus(option.value)}
-                    style={[
-                      styles.chip,
-                      {
-                        borderRadius: radii.pill,
-                        backgroundColor: active ? colors.accent : colors.background,
-                        marginBottom: spacing.sm,
-                      },
-                    ]}>
-                    <Text style={{ color: active ? '#FFFFFF' : colors.label, fontSize: 13 }}>{option.label}</Text>
-                  </TouchableOpacity>
-                );
-              })}
+              {STATUS_OPTIONS.map(option => (
+                <Chip
+                  key={option.label}
+                  label={option.label}
+                  active={draftStatus === option.value}
+                  onPress={() => setDraftStatus(option.value)}
+                />
+              ))}
             </View>
 
             <View style={[styles.filtersActions, { marginTop: spacing.md }]}>
-              <TouchableOpacity onPress={clearFilters} style={styles.filtersActionButton}>
+              <TouchableOpacity accessibilityRole="button" onPress={clearFilters} style={styles.filtersActionButton}>
                 <Text style={[typography.body, { color: colors.danger }]}>Limpiar</Text>
               </TouchableOpacity>
-              <TouchableOpacity
+              {!!(draftAuthor || draftGenre || draftStatus) && (
+                <TouchableOpacity accessibilityRole="button"
+                  onPress={() => {
+                    saveFilter({ author: draftAuthor, genre: draftGenre, status: draftStatus });
+                    setShowFilters(false);
+                    Alert.alert('Sección guardada', 'Aparecerá en Inicio.');
+                  }}
+                  style={styles.filtersActionButton}>
+                  <Text style={[typography.body, { color: colors.accent, fontWeight: '600' }]}>Guardar en Inicio</Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity accessibilityRole="button"
                 onPress={applyFilters}
                 style={[styles.filtersActionButton, styles.filtersApplyButton, { backgroundColor: colors.accent, borderRadius: radii.md }]}>
                 <Text style={[typography.body, { color: '#FFFFFF', fontWeight: '600' }]}>Aplicar</Text>
@@ -310,28 +369,17 @@ export function LibraryScreen({ navigation, route }: LibraryScreenProps) {
           contentContainerStyle={{ paddingHorizontal: spacing.lg }}
           data={[{ id: undefined, name: 'Todas' }, ...librariesQuery.data]}
           keyExtractor={item => item.id ?? 'all'}
-          renderItem={({ item }) => {
-            const active = libraryId === item.id;
-            return (
-              <TouchableOpacity
-                style={[
-                  styles.chip,
-                  {
-                    borderRadius: radii.pill,
-                    backgroundColor: active ? colors.accent : colors.secondaryBackground,
-                  },
-                ]}
-                onPress={() => setLibraryId(item.id)}>
-                <Text
-                  style={[
-                    typography.subhead,
-                    { color: active ? '#FFFFFF' : colors.label, fontWeight: active ? '600' : '400' },
-                  ]}>
-                  {item.name}
-                </Text>
-              </TouchableOpacity>
-            );
-          }}
+          renderItem={({ item }) => (
+            <Chip
+              label={
+                item.id && percentByLibrary.get(item.id) !== undefined
+                  ? `${item.name} · ${percentByLibrary.get(item.id)}%`
+                  : item.name
+              }
+              active={libraryId === item.id}
+              onPress={() => setLibraryId(item.id)}
+            />
+          )}
         />
       )}
 
@@ -344,7 +392,7 @@ export function LibraryScreen({ navigation, route }: LibraryScreenProps) {
           data={collectionsQuery.data.content}
           keyExtractor={item => item.id}
           renderItem={({ item }) => (
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               style={[
                 styles.collectionCard,
                 { backgroundColor: colors.secondaryBackground, borderRadius: radii.md },
@@ -370,7 +418,7 @@ export function LibraryScreen({ navigation, route }: LibraryScreenProps) {
           data={readListsQuery.data.content}
           keyExtractor={item => item.id}
           renderItem={({ item }) => (
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               style={[
                 styles.collectionCard,
                 { backgroundColor: colors.secondaryBackground, borderRadius: radii.md },
@@ -399,7 +447,7 @@ export function LibraryScreen({ navigation, route }: LibraryScreenProps) {
           {SORT_OPTIONS.map(option => {
             const active = sort === option.value;
             return (
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 key={option.value}
                 onPress={() => setSort(option.value)}
                 style={{ marginRight: spacing.md }}>
@@ -417,13 +465,20 @@ export function LibraryScreen({ navigation, route }: LibraryScreenProps) {
         <View style={styles.sortRow}>
           <TouchableOpacity
             onPress={() => setFavoritesOnly(v => !v)}
+            accessibilityRole="button"
+            accessibilityLabel={favoritesOnly ? 'Mostrar todas las series' : 'Mostrar solo favoritas'}
+            accessibilityState={{ selected: favoritesOnly }}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             style={{ marginRight: spacing.md }}>
             <Text style={{ fontSize: 16, color: favoritesOnly ? colors.progress : colors.secondaryLabel }}>
               {favoritesOnly ? '★' : '☆'}
             </Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={toggleViewMode} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <TouchableOpacity
+            onPress={toggleViewMode}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel={viewMode === 'grid' ? 'Ver en lista' : 'Ver en cuadrícula'}>
             <Text style={[typography.footnote, { color: colors.accent, fontWeight: '600' }]}>
               {viewMode === 'grid' ? 'Ver en lista' : 'Ver en grid'}
             </Text>
@@ -438,7 +493,7 @@ export function LibraryScreen({ navigation, route }: LibraryScreenProps) {
           key={viewMode}
           data={series}
           keyExtractor={item => item.id}
-          numColumns={viewMode === 'grid' ? 3 : 1}
+          numColumns={viewMode === 'grid' ? columns : 1}
           columnWrapperStyle={viewMode === 'grid' ? styles.row : undefined}
           contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.xl }}
           ItemSeparatorComponent={
@@ -462,15 +517,19 @@ export function LibraryScreen({ navigation, route }: LibraryScreenProps) {
                 title: item.metadata.title || item.name,
               });
             return viewMode === 'grid' ? (
-              <SeriesGridItem series={item} onPress={onPress} />
+              <SeriesGridItem series={item} onPress={onPress} columns={columns} />
             ) : (
               <SeriesListItem series={item} onPress={onPress} />
             );
           }}
           ListEmptyComponent={
-            <EmptyState
-              message={favoritesOnly ? 'Todavía no tienes series favoritas.' : 'No se encontraron series.'}
-            />
+            !favoritesOnly && seriesQuery.isError ? (
+              <ErrorState onRetry={() => seriesQuery.refetch()} />
+            ) : (
+              <EmptyState
+                message={favoritesOnly ? 'Todavía no tienes series favoritas.' : 'No se encontraron series.'}
+              />
+            )
           }
           ListFooterComponent={
             !favoritesOnly && seriesQuery.isFetchingNextPage ? <ActivityIndicator color={colors.accent} /> : undefined

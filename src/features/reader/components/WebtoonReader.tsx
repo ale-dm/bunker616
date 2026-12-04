@@ -1,10 +1,9 @@
 import React, { forwardRef, useImperativeHandle, useRef } from 'react';
-import { Dimensions, FlatList, Image, TouchableOpacity } from 'react-native';
+import { FlatList, Image, TouchableOpacity, useWindowDimensions } from 'react-native';
 import type { ListViewToken as ViewToken } from '@react-native/virtualized-lists';
-import { bookPageUrl } from '@shared/api/komga';
 import { BookPage } from '@shared/types/komga';
+import { PageSource } from '../types';
 
-const { width: SCREEN_W } = Dimensions.get('window');
 const FALLBACK_ASPECT = 1.4; // alto/ancho típico de una página de cómic
 
 export interface WebtoonReaderRef {
@@ -13,18 +12,18 @@ export interface WebtoonReaderRef {
 
 interface Props {
   pages: BookPage[];
-  baseUrl: string;
-  bookId: string;
-  authHeader: string;
+  getPageSource: (page: BookPage) => PageSource;
+  backgroundColor: string;
   initialPageIndex: number;
   onPageIndexChange: (pageIndex: number) => void;
   onTapCenter: () => void;
 }
 
 export const WebtoonReader = forwardRef<WebtoonReaderRef, Props>(function WebtoonReaderImpl(
-  { pages, baseUrl, bookId, authHeader, initialPageIndex, onPageIndexChange, onTapCenter },
+  { pages, getPageSource, backgroundColor, initialPageIndex, onPageIndexChange, onTapCenter },
   ref,
 ) {
+  const { width: SCREEN_W } = useWindowDimensions();
   const listRef = useRef<FlatList<BookPage>>(null);
 
   useImperativeHandle(ref, () => ({
@@ -62,13 +61,10 @@ export const WebtoonReader = forwardRef<WebtoonReaderRef, Props>(function Webtoo
       renderItem={({ item }) => {
         const aspect = item.width && item.height ? item.height / item.width : FALLBACK_ASPECT;
         return (
-          <TouchableOpacity activeOpacity={1} onPress={onTapCenter}>
+          <TouchableOpacity accessibilityRole="button" activeOpacity={1} onPress={onTapCenter}>
             <Image
-              source={{
-                uri: bookPageUrl(baseUrl, bookId, item.number),
-                headers: { Authorization: authHeader },
-              }}
-              style={{ width: SCREEN_W, height: SCREEN_W * aspect, backgroundColor: '#000' }}
+              source={getPageSource(item)}
+              style={{ width: SCREEN_W, height: SCREEN_W * aspect, backgroundColor }}
               resizeMode="contain"
             />
           </TouchableOpacity>

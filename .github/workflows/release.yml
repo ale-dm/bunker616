@@ -6,6 +6,11 @@ on:
       - "v*.*.*"
   workflow_dispatch: {}
 
+# Sin esto el GITHUB_TOKEN es de solo lectura y no puede crear/actualizar
+# el Release ni subir el APK ("Resource not accessible by integration").
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,7 +21,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Install JS dependencies
@@ -91,6 +96,4 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: android/app/build/outputs/apk/release/app-release.apk
-          # generate_release_notes necesita un permiso de la API que esta
-          # instalación de la GitHub App no tiene ("Resource not accessible
-          # by integration"), igual que pasa con la creación de tags/releases.
+          generate_release_notes: true

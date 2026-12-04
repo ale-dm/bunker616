@@ -1,13 +1,30 @@
-import React, { useEffect, useState } from 'react';
+import { hasCustomCover, pickCustomCover, removeCustomCover, seriesCoverUri } from '@features/library/coverStore';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  RefreshControl,
+  Share,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@navigation/types';
 import { useAuth } from '@features/auth/AuthContext';
-import { getSeriesBooks, getSeriesById, seriesThumbnailUrl, updateReadProgress } from '@shared/api/komga';
+import { getBookPages, getSeriesBooks, getSeriesById, updateReadProgress } from '@shared/api/komga';
+import { getAuthHeader } from '@shared/api/client';
+import { downloadBook, getOfflineRecords } from '@features/offline/offlineStore';
+import { markSeriesSeen } from '@features/library/seriesSeen';
+import { getSeriesNote, setSeriesNote } from './seriesNotes';
+import { CustomListsModal } from '@features/library/components/CustomListsModal';
 import { getFavoriteIds, toggleFavorite } from '@features/library/favorites';
-import { CoverImage } from '@shared/components';
+import { Chip, CoverImage, EmptyState, ErrorState } from '@shared/components';
 import { useTheme } from '@shared/theme';
 import { BookListItem } from './components/BookListItem';
 
@@ -20,6 +37,18 @@ const STATUS_LABELS: Record<string, string> = {
   ABANDONED: 'Abandonada',
 };
 
+const SORT_OPTIONS: { value: 'number' | 'date'; label: string }[] = [
+  { value: 'number', label: 'Por número' },
+  { value: 'date', label: 'Por fecha' },
+];
+
+const STATUS_FILTERS: { value: 'all' | 'unread' | 'inProgress' | 'read'; label: string }[] = [
+  { value: 'all', label: 'Todos' },
+  { value: 'unread', label: 'Sin leer' },
+  { value: 'inProgress', label: 'En progreso' },
+  { value: 'read', label: 'Leídos' },
+];
+
 export function SeriesScreen({ route, navigation }: Props) {
   const { seriesId, title } = route.params;
   const { api, credentials } = useAuth();
@@ -28,10 +57,53 @@ export function SeriesScreen({ route, navigation }: Props) {
   const queryClient = useQueryClient();
   const [isFavorite, setIsFavorite] = useState(false);
   const [summaryExpanded, setSummaryExpanded] = useState(false);
+  const [sortMode, setSortMode] = useState<'number' | 'date'>('number');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'unread' | 'inProgress' | 'read'>('all');
+  const [note, setNote] = useState('');
+  const [showLists, setShowLists] = useState(false);
+  const [, setCoverVersion] = useState(0);
+
+  const onChangeCover = async () => {
+    try {
+      if (await pickCustomCover(seriesId)) {
+        setCoverVersion(v => v + 1);
+      }
+    } catch (error) {
+      Alert.alert('No se pudo cambiar la portada', error instanceof Error ? error.message : 'Error desconocido');
+    }
+  };
+
+  const onRemoveCover = async () => {
+    await removeCustomCover(seriesId);
+    setCoverVersion(v => v + 1);
+  };
+  const [seriesDownload, setSeriesDownload] = useState<{ done: number; total: number } | null>(null);
+  const cancelDownloadRef = useRef(false);
 
   useEffect(() => {
     getFavoriteIds().then(ids => setIsFavorite(ids.includes(seriesId)));
   }, [seriesId]);
+
+  useEffect(() => () => {
+    markSeriesSeen(seriesId);
+  }, [seriesId]);
+
+  const noteRef = useRef('');
+  useEffect(() => {
+    getSeriesNote(seriesId).then(saved => {
+      noteRef.current = saved;
+      setNote(saved);
+    });
+    return () => {
+      setSeriesNote(seriesId, noteRef.current);
+    };
+  }, [seriesId]);
+
+  const onShare = () => {
+    const name = seriesQuery.data?.metadata.title || title;
+    const summary = seriesQuery.data?.metadata.summary;
+    Share.share({ title: name, message: summary ? `${name}\n\n${summary}` : name }).catch(() => undefined);
+  };
 
   const onToggleFavorite = async () => {
     const ids = await toggleFavorite(seriesId);
@@ -48,9 +120,73 @@ export function SeriesScreen({ route, navigation }: Props) {
 
   const booksQuery = useQuery({
     queryKey: booksQueryKey,
-    queryFn: () => getSeriesBooks(api!, seriesId),
+    queryFn: () => getSeriesBooks(api!, seriesId, 0, 500),
     enabled: !!api,
   });
+
+  const continueBook =
+    booksQuery.data?.content.find(book => book.readProgress && !book.readProgress.completed) ??
+    booksQuery.data?.content.find(book => !book.readProgress?.completed);
+
+  const authors = useMemo(() => {
+    const names = new Set<string>();
+    booksQuery.data?.content.forEach(book => book.metadata.authors?.forEach(author => names.add(author.name)));
+    return [...names].sort((a, b) => a.localeCompare(b));
+  }, [booksQuery.data]);
+
+  const visibleBooks = useMemo(() => {
+    const books = booksQuery.data?.content ?? [];
+    const filtered = books.filter(book => {
+      const progress = book.readProgress;
+      switch (statusFilter) {
+        case 'unread':
+          return !progress;
+        case 'inProgress':
+          return !!progress && !progress.completed;
+        case 'read':
+          return !!progress?.completed;
+        default:
+          return true;
+      }
+    });
+    if (sortMode === 'date') {
+      return [...filtered].sort((a, b) => (a.metadata.releaseDate ?? '').localeCompare(b.metadata.releaseDate ?? ''));
+    }
+    return filtered;
+  }, [booksQuery.data, sortMode, statusFilter]);
+
+  const downloadSeries = async () => {
+    if (!api || !credentials || !booksQuery.data) {
+      return;
+    }
+    const authHeader = getAuthHeader(credentials);
+    const downloaded = new Set((await getOfflineRecords()).map(record => record.bookId));
+    const pending = booksQuery.data.content.filter(book => !downloaded.has(book.id));
+    cancelDownloadRef.current = false;
+    setSeriesDownload({ done: 0, total: pending.length });
+    try {
+      for (let index = 0; index < pending.length; index++) {
+        if (cancelDownloadRef.current) {
+          break;
+        }
+        const book = pending[index];
+        const pages = await getBookPages(api, book.id);
+        await downloadBook({
+          baseUrl: credentials.baseUrl,
+          authHeader,
+          bookId: book.id,
+          seriesId,
+          title: book.metadata.title || book.name,
+          pages,
+        });
+        setSeriesDownload({ done: index + 1, total: pending.length });
+      }
+    } catch (error) {
+      Alert.alert('Descarga fallida', error instanceof Error ? error.message : 'Revisa la conexión e inténtalo de nuevo.');
+    } finally {
+      setSeriesDownload(null);
+    }
+  };
 
   const toggleReadMutation = useMutation({
     mutationFn: ({
@@ -65,6 +201,44 @@ export function SeriesScreen({ route, navigation }: Props) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: booksQueryKey }),
   });
 
+  const [seriesMarking, setSeriesMarking] = useState<{ done: number; total: number } | null>(null);
+
+  const markWholeSeries = async (completed: boolean) => {
+    if (!api || !booksQuery.data) {
+      return;
+    }
+    const books = booksQuery.data.content.filter(book => !!book.readProgress?.completed !== completed);
+    setSeriesMarking({ done: 0, total: books.length });
+    try {
+      for (let start = 0; start < books.length; start += 5) {
+        const batch = books.slice(start, start + 5);
+        await Promise.all(
+          batch.map(book =>
+            updateReadProgress(api, book.id, { page: completed ? book.media.pagesCount : 0, completed }),
+          ),
+        );
+        setSeriesMarking({ done: Math.min(start + 5, books.length), total: books.length });
+      }
+      await queryClient.invalidateQueries({ queryKey: booksQueryKey });
+    } catch (error) {
+      Alert.alert('No se pudo actualizar', error instanceof Error ? error.message : 'Revisa la conexión.');
+      queryClient.invalidateQueries({ queryKey: booksQueryKey });
+    } finally {
+      setSeriesMarking(null);
+    }
+  };
+
+  const confirmMarkWholeSeries = (completed: boolean) => {
+    Alert.alert(
+      completed ? 'Marcar serie como leída' : 'Marcar serie como no leída',
+      completed ? '¿Marcar todos los números como leídos?' : '¿Quitar el progreso de todos los números?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Aceptar', onPress: () => markWholeSeries(completed) },
+      ],
+    );
+  };
+
   const metadata = seriesQuery.data?.metadata;
   const statusLabel = metadata?.status ? STATUS_LABELS[metadata.status] ?? metadata.status : null;
 
@@ -73,7 +247,7 @@ export function SeriesScreen({ route, navigation }: Props) {
       <View style={styles.topRow}>
         {credentials && (
           <View style={[styles.cover, { borderRadius: radii.md, backgroundColor: colors.tertiaryBackground }]}>
-            <CoverImage uri={seriesThumbnailUrl(credentials.baseUrl, seriesId)} style={styles.coverImage} />
+            <CoverImage uri={seriesCoverUri(credentials.baseUrl, seriesId)} style={styles.coverImage} />
           </View>
         )}
         <View style={[styles.infoColumn, { marginLeft: spacing.md }]}>
@@ -82,7 +256,18 @@ export function SeriesScreen({ route, navigation }: Props) {
               {metadata?.title || title}
             </Text>
             <TouchableOpacity
+              onPress={onShare}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel="Compartir serie"
+              style={{ marginLeft: spacing.sm }}>
+              <Text style={{ fontSize: 20, color: colors.accent }}>⇪</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
               onPress={onToggleFavorite}
+              accessibilityRole="button"
+              accessibilityLabel={isFavorite ? 'Quitar de favoritos' : 'Añadir a favoritos'}
+              accessibilityState={{ selected: isFavorite }}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               style={{ marginLeft: spacing.sm }}>
               <Text style={{ fontSize: 22, color: isFavorite ? colors.progress : colors.secondaryLabel }}>
@@ -119,8 +304,25 @@ export function SeriesScreen({ route, navigation }: Props) {
         </View>
       )}
 
+      {authors.length > 0 && (
+        <View style={{ marginTop: spacing.lg }}>
+          <Text style={[typography.caption, styles.groupTitle, { color: colors.secondaryLabel }]}>AUTORES</Text>
+          <View style={styles.controlRow}>
+            {authors.map(name => (
+              <Chip
+                key={name}
+                label={name}
+                onPress={() =>
+                  navigation.navigate('Tabs', { screen: 'LibraryTab', params: { presetAuthor: name } })
+                }
+              />
+            ))}
+          </View>
+        </View>
+      )}
+
       {!!metadata?.summary && (
-        <TouchableOpacity onPress={() => setSummaryExpanded(v => !v)} style={{ marginTop: spacing.md }}>
+        <TouchableOpacity accessibilityRole="button" onPress={() => setSummaryExpanded(v => !v)} style={{ marginTop: spacing.md }}>
           <Text
             style={[typography.subhead, { color: colors.label, lineHeight: 20 }]}
             numberOfLines={summaryExpanded ? undefined : 4}>
@@ -131,6 +333,92 @@ export function SeriesScreen({ route, navigation }: Props) {
           </Text>
         </TouchableOpacity>
       )}
+
+      <View style={{ marginTop: spacing.lg }}>
+        <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.xs }]}>NOTAS</Text>
+        <TextInput
+          multiline
+          value={note}
+          onChangeText={text => {
+            noteRef.current = text;
+            setNote(text);
+          }}
+          onBlur={() => setSeriesNote(seriesId, noteRef.current)}
+          placeholder="Escribe una nota sobre esta serie…"
+          placeholderTextColor={colors.tertiaryLabel}
+          style={[
+            typography.body,
+            styles.noteInput,
+            { backgroundColor: colors.secondaryBackground, borderRadius: radii.md, color: colors.label },
+          ]}
+        />
+      </View>
+
+      <Text style={[typography.caption, styles.groupTitle, { color: colors.secondaryLabel, marginTop: spacing.lg }]}>
+        ORDEN Y FILTRO
+      </Text>
+      <View style={styles.controlRow}>
+        {SORT_OPTIONS.map(option => (
+          <Chip
+            key={option.value}
+            label={option.label}
+            active={sortMode === option.value}
+            onPress={() => setSortMode(option.value)}
+          />
+        ))}
+      </View>
+      <View style={styles.controlRow}>
+        {STATUS_FILTERS.map(option => (
+          <Chip
+            key={option.value}
+            label={option.label}
+            active={statusFilter === option.value}
+            onPress={() => setStatusFilter(option.value)}
+          />
+        ))}
+      </View>
+
+      <Text style={[typography.caption, styles.groupTitle, { color: colors.secondaryLabel, marginTop: spacing.md }]}>
+        LECTURA
+      </Text>
+      <View style={styles.controlRow}>
+        {continueBook && (
+          <Chip
+            label="Continuar"
+            onPress={() =>
+              navigation.navigate('Reader', {
+                bookId: continueBook.id,
+                title: continueBook.metadata.title || continueBook.name,
+                seriesId,
+              })
+            }
+          />
+        )}
+        <Chip
+          label={seriesMarking ? `Marcando ${seriesMarking.done}/${seriesMarking.total}…` : 'Marcar serie leída'}
+          onPress={() => confirmMarkWholeSeries(true)}
+        />
+        <Chip label="Marcar sin leer" onPress={() => confirmMarkWholeSeries(false)} />
+      </View>
+
+      <Text style={[typography.caption, styles.groupTitle, { color: colors.secondaryLabel, marginTop: spacing.md }]}>
+        COLECCIÓN Y SIN CONEXIÓN
+      </Text>
+      <View style={styles.controlRow}>
+        <Chip label="Añadir a lista" onPress={() => setShowLists(true)} />
+        <Chip label="Cambiar portada" onPress={onChangeCover} />
+        {hasCustomCover(seriesId) && <Chip label="Quitar portada" onPress={onRemoveCover} />}
+        {seriesDownload ? (
+          <Chip
+            label={`Descargando ${seriesDownload.done}/${seriesDownload.total} · Cancelar`}
+            onPress={() => {
+              cancelDownloadRef.current = true;
+            }}
+          />
+        ) : (
+          <Chip label="Descargar serie" onPress={downloadSeries} />
+        )}
+      </View>
     </View>
   );
 
@@ -140,10 +428,17 @@ export function SeriesScreen({ route, navigation }: Props) {
         <ActivityIndicator style={styles.loader} color={colors.accent} />
       ) : (
         <FlatList
-          data={booksQuery.data?.content ?? []}
+          data={visibleBooks}
           keyExtractor={item => item.id}
           contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.xl, paddingTop: spacing.sm }}
           ListHeaderComponent={infoHeader}
+          ListEmptyComponent={
+            booksQuery.isError ? (
+              <ErrorState onRetry={() => booksQuery.refetch()} />
+            ) : (
+              <EmptyState message="Esta serie no tiene números." />
+            )
+          }
           refreshControl={
             <RefreshControl
               refreshing={booksQuery.isRefetching}
@@ -178,6 +473,7 @@ export function SeriesScreen({ route, navigation }: Props) {
           )}
         />
       )}
+      <CustomListsModal visible={showLists} onClose={() => setShowLists(false)} seriesId={seriesId} />
     </View>
   );
 }
@@ -192,4 +488,8 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'flex-start' },
   genreWrap: { flexDirection: 'row', flexWrap: 'wrap' },
   genreChip: { paddingHorizontal: 10, paddingVertical: 4, marginRight: 6, marginBottom: 6 },
+  controlRow: { flexDirection: 'row', flexWrap: 'wrap' },
+  groupTitle: { textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 },
+  noteInput: { minHeight: 70, padding: 12, textAlignVertical: 'top' },
+  controlChip: { paddingHorizontal: 12, paddingVertical: 6, marginRight: 8, marginBottom: 4 },
 });
