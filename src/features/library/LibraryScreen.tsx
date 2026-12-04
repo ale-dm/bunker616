@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   ActivityIndicator,
@@ -89,21 +89,6 @@ export function LibraryScreen({ navigation }: LibraryScreenProps) {
     enabled: !!api,
   });
 
-  const libraryProgressQueries = useQueries({
-    queries: (librariesQuery.data ?? []).map(library => ({
-      queryKey: ['library-progress', library.id],
-      queryFn: async () => {
-        const page = await getSeries(api!, { libraryId: library.id, size: 500 });
-        const total = page.content.reduce((sum, series) => sum + series.booksCount, 0);
-        const read = page.content.reduce((sum, series) => sum + series.booksReadCount, 0);
-        return total > 0 ? Math.round((read / total) * 100) : 0;
-      },
-      enabled: !!api,
-    })),
-  });
-  const percentByLibrary = new Map(
-    (librariesQuery.data ?? []).map((library, index) => [library.id, libraryProgressQueries[index]?.data]),
-  );
 
   const seriesQuery = useInfiniteQuery({
     queryKey: ['series', libraryId, search.trim(), sort],
@@ -188,25 +173,16 @@ export function LibraryScreen({ navigation }: LibraryScreenProps) {
 
 
       {librariesQuery.data && librariesQuery.data.length > 0 && (
-        <FlatList
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={{ flexGrow: 0, marginTop: spacing.md }}
-          contentContainerStyle={{ paddingHorizontal: spacing.lg }}
-          data={[{ id: undefined, name: 'Todas' }, ...librariesQuery.data]}
-          keyExtractor={item => item.id ?? 'all'}
-          renderItem={({ item }) => (
+        <View style={[styles.libraryChips, { paddingHorizontal: spacing.lg, marginTop: spacing.md }]}>
+          {[{ id: undefined, name: 'Todas' }, ...librariesQuery.data].map(item => (
             <Chip
-              label={
-                item.id && percentByLibrary.get(item.id) !== undefined
-                  ? `${item.name} · ${percentByLibrary.get(item.id)}%`
-                  : item.name
-              }
+              key={item.id ?? 'all'}
+              label={item.name}
               active={libraryId === item.id}
               onPress={() => setLibraryId(item.id)}
             />
-          )}
-        />
+          ))}
+        </View>
       )}
 
 
@@ -320,6 +296,7 @@ const styles = StyleSheet.create({
   searchRow: { flexDirection: 'row', alignItems: 'center' },
   search: { paddingHorizontal: 14, paddingVertical: 10 },
   sortRow: { flexDirection: 'row', alignItems: 'center' },
+  libraryChips: { flexDirection: 'row', flexWrap: 'wrap' },
   row: { justifyContent: 'space-between' },
   loader: { marginTop: 40 },
 });

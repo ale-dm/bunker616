@@ -336,7 +336,7 @@ export function SettingsScreen({ navigation }: SettingsScreenProps) {
             </Text>
             {sessionStats && (
               <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: spacing.xs }]}>
-                {sessionStats.sessions} sesiones · {sessionStats.totalMinutes} min · {sessionStats.rereadBooks}{' '}
+                {sessionStats.sessions} {sessionStats.sessions === 1 ? 'sesión' : 'sesiones'} · {sessionStats.totalMinutes} min · {sessionStats.rereadBooks}{' '}
                 {sessionStats.rereadBooks === 1 ? 'número releído' : 'números releídos'}
               </Text>
             )}

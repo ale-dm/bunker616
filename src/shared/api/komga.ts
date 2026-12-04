@@ -1,6 +1,21 @@
 import { AxiosInstance } from 'axios';
 import { Book, BookPage, Library, Page, Series, UserInfo } from '../types/komga';
 
+// Komga siempre devuelve `content`, pero una respuesta vacía o un proxy
+// intermedio pueden dejar el campo sin definir. Normalizamos aquí para que
+// las pantallas no tengan que defenderse de ello.
+function toPage<T>(data: Page<T> | null | undefined): Page<T> {
+  return {
+    content: data?.content ?? [],
+    totalPages: data?.totalPages ?? 0,
+    totalElements: data?.totalElements ?? 0,
+    number: data?.number ?? 0,
+    size: data?.size ?? 0,
+    first: data?.first ?? true,
+    last: data?.last ?? true,
+  };
+}
+
 export async function getCurrentUser(api: AxiosInstance): Promise<UserInfo> {
   const { data } = await api.get<UserInfo>('/api/v2/users/me');
   return data;
@@ -8,7 +23,7 @@ export async function getCurrentUser(api: AxiosInstance): Promise<UserInfo> {
 
 export async function getLibraries(api: AxiosInstance): Promise<Library[]> {
   const { data } = await api.get<Library[]>('/api/v1/libraries');
-  return data;
+  return data ?? [];
 }
 
 // Komga soporta filtros de campo dentro del propio parámetro `search`
@@ -72,26 +87,26 @@ export async function getSeries(
       sort: SERIES_SORT_PARAMS[opts.sort ?? 'title'],
     },
   });
-  return data;
+  return toPage(data);
 }
 
 export async function getBooksInProgress(api: AxiosInstance, size = 10): Promise<Page<Book>> {
   const { data } = await api.get<Page<Book>>('/api/v1/books', {
     params: { read_status: 'IN_PROGRESS', sort: 'readProgress.readDate,desc', size },
   });
-  return data;
+  return toPage(data);
 }
 
 export async function getBooksRead(api: AxiosInstance, size = 10): Promise<Page<Book>> {
   const { data } = await api.get<Page<Book>>('/api/v1/books', {
     params: { read_status: 'READ', sort: 'readProgress.readDate,desc', size },
   });
-  return data;
+  return toPage(data);
 }
 
 export async function searchBooks(api: AxiosInstance, term: string, size = 20): Promise<Page<Book>> {
   const { data } = await api.get<Page<Book>>('/api/v1/books', { params: { search: term, size } });
-  return data;
+  return toPage(data);
 }
 
 export async function getBook(
@@ -112,7 +127,7 @@ export async function getSeriesBooks(
     `/api/v1/series/${seriesId}/books`,
     { params: { page, size, sort: 'metadata.numberSort,asc' } },
   );
-  return data;
+  return toPage(data);
 }
 
 export async function getBookPages(
@@ -122,7 +137,7 @@ export async function getBookPages(
   const { data } = await api.get<BookPage[]>(
     `/api/v1/books/${bookId}/pages`,
   );
-  return data;
+  return data ?? [];
 }
 
 export async function updateReadProgress(

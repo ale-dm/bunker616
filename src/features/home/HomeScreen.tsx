@@ -64,7 +64,9 @@ function OnlineHome({ navigation }: HomeScreenProps) {
           const [series, books] = await Promise.all([getSeriesById(api!, id), getSeriesBooks(api!, id, 0, 500)]);
           const since = lastSeen[id] ? Date.parse(lastSeen[id]) : undefined;
           const newCount =
-            since === undefined ? 0 : books.content.filter(b => b.created && Date.parse(b.created) > since).length;
+            since === undefined
+              ? 0
+              : (books.content ?? []).filter(b => b.created && Date.parse(b.created) > since).length;
           return { series, newCount };
         }),
       );
@@ -88,7 +90,7 @@ function OnlineHome({ navigation }: HomeScreenProps) {
   const heroTotal = heroItem?.media.pagesCount ?? 0;
   const heroPage = heroItem?.readProgress?.page ?? 0;
   const heroRatio = heroTotal > 0 ? Math.min(1, heroPage / heroTotal) : 0;
-  const hasRecent = (recentQuery.data?.content.length ?? 0) > 0;
+  const hasRecent = (recentQuery.data?.content?.length ?? 0) > 0;
   const baseUrl = credentials?.baseUrl ?? '';
 
   const openReader = (book: { id: string; seriesId: string; metadata: { title?: string }; name: string }) =>

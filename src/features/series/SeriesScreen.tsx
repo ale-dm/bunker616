@@ -237,6 +237,14 @@ export function SeriesScreen({ route, navigation }: Props) {
 
   const infoHeader = (
     <View style={{ paddingHorizontal: spacing.lg, marginBottom: spacing.lg }}>
+      <TouchableOpacity
+        accessibilityRole="button"
+        onPress={() => navigation.goBack()}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        style={{ marginTop: spacing.sm, marginBottom: spacing.md }}>
+        <Text style={[typography.body, { color: colors.accent }]}>‹ Volver</Text>
+      </TouchableOpacity>
+
       <View style={styles.topRow}>
         {credentials && (
           <View style={[styles.cover, { borderRadius: radii.md, backgroundColor: colors.tertiaryBackground }]}>
