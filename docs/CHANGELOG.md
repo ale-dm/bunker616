@@ -2,6 +2,13 @@
 
 Cambios por fecha, lo más nuevo arriba. Lo publicado en cada versión está en las [Releases](https://github.com/ale-dm/bunker616/releases).
 
+## 2026-12-23 (zonas de toque en el lector)
+
+- Nuevo ajuste global de lectura «Bordes» con tres disposiciones: «Normal» (la de siempre y predeterminada), «Invertida» (intercambia lo que hace cada borde, también en manga RTL) y «Ambos avanzan» (los dos bordes pasan a la página siguiente). El centro sigue mostrando u ocultando los controles.
+- Solo afecta al modo paginado (incluye doble página y división de dobles); en webtoon tocar en cualquier zona sigue mostrando u ocultando los controles sin cambios. Zoom, gestos de deslizar y botones de volumen no cambian.
+- Se guarda en `bunker616.readerTapZones` (añadida a la copia de seguridad), no forma parte de los presets por serie o biblioteca y un valor desconocido o corrupto vuelve a «Normal».
+- Tests nuevos en `__tests__/localStores.test.ts`; `nice -n 19 npm run check -- --maxWorkers=2` en verde.
+
 ## 2026-12-23 (descargas automáticas por serie)
 
 - Nueva opción por serie «Descargar solos los siguientes números», apagada por defecto: mantiene descargados los N números sin leer posteriores al último leído o en curso (Komga y progreso local pendiente); si no hay ninguno leído ni en curso empieza por los primeros y si después del último no queda ninguno no descarga nada. Respeta especiales y números en curso.

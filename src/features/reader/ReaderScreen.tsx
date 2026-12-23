@@ -53,6 +53,7 @@ import {
   savePreset,
 } from './readerPresets';
 import { ReaderChip } from './components/ReaderChip';
+import { getTapZones, setTapZones as saveTapZones, TapZones } from './tapZones';
 import { Bookmark, getBookmarks, removeBookmark, toggleBookmark } from './bookmarks';
 import { cachedPagePath, prefetchPages } from './pagePrefetch';
 import {
@@ -111,6 +112,7 @@ export function ReaderScreen({ route, navigation }: Props) {
   const [pendingStart, setPendingStart] = useState<number | undefined>(undefined);
   const [presetStatus, setPresetStatus] = useState({ series: false, library: false });
   const [doublePage, setDoublePage] = useState(false);
+  const [tapZones, setTapZonesState] = useState<TapZones>('normal');
   const [readerMode, setReaderMode] = useState<ReaderMode>('paged');
   const [saving, setSaving] = useState(false);
   const [showGestureHints, setShowGestureHints] = useState(false);
@@ -180,7 +182,8 @@ export function ReaderScreen({ route, navigation }: Props) {
       getPendingProgress(bookId),
       getPresetStatus(libraryId, seriesId),
       api ? getLibraries(api) : Promise.resolve([]),
-    ]).then(([prefs, pending, presetStatus, libraries]) => {
+      getTapZones(),
+    ]).then(([prefs, pending, presetStatus, libraries, storedTapZones]) => {
       // En la biblioteca de manga se lee en RTL salvo que haya un preset
       // explícito de serie o biblioteca.
       const isMangaLibrary = libraryId
@@ -188,6 +191,7 @@ export function ReaderScreen({ route, navigation }: Props) {
         : false;
       const autoRtl = isMangaLibrary && !presetStatus.series && !presetStatus.library;
       applyPrefs(autoRtl ? { ...prefs, rtl: true } : prefs);
+      setTapZonesState(storedTapZones);
       setPendingStart(pending ? (pending.completed ? 0 : pending.page - 1) : undefined);
       setPrefsLoaded(true);
     });
@@ -247,6 +251,10 @@ export function ReaderScreen({ route, navigation }: Props) {
   const selectBackground = (next: ReaderBackground) => {
     setBackground(next);
     setReaderBackground(next);
+  };
+  const selectTapZones = (next: TapZones) => {
+    setTapZonesState(next);
+    saveTapZones(next);
   };
   const backgroundColor = READER_BACKGROUND_COLORS[background];
 
@@ -521,6 +529,7 @@ export function ReaderScreen({ route, navigation }: Props) {
           splitSpreads={splitSpreads}
           backgroundColor={backgroundColor}
           fitMode={fitMode}
+          tapZones={tapZones}
           initialPageIndex={initialIndex}
           onPageIndexChange={handlePageIndexChange}
           onTapCenter={() => setShowOverlay(v => !v)}
@@ -769,6 +778,25 @@ export function ReaderScreen({ route, navigation }: Props) {
                   <View style={styles.settingsChips}>
                     <ReaderChip label="Occidental" active={!rtl} onPress={() => setRtl(false)} />
                     <ReaderChip label="Manga (RTL)" active={rtl} onPress={() => setRtl(true)} />
+                  </View>
+
+                  <Text style={styles.settingsGroup}>BORDES</Text>
+                  <View style={styles.settingsChips}>
+                    <ReaderChip
+                      label="Normal"
+                      active={tapZones === 'normal'}
+                      onPress={() => selectTapZones('normal')}
+                    />
+                    <ReaderChip
+                      label="Invertida"
+                      active={tapZones === 'inverted'}
+                      onPress={() => selectTapZones('inverted')}
+                    />
+                    <ReaderChip
+                      label="Ambos avanzan"
+                      active={tapZones === 'bothAdvance'}
+                      onPress={() => selectTapZones('bothAdvance')}
+                    />
                   </View>
 
                   <Text style={styles.settingsGroup}>PÁGINAS</Text>

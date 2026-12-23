@@ -14,6 +14,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import { dayKey, getReadStats } from '../src/features/history/readingLog';
+import type { EdgeTapAction, TapZones } from '../src/features/reader/tapZones';
 import { getBookmarks, toggleBookmark } from '../src/features/reader/bookmarks';
 import { createCustomList, getCustomLists, toggleSeriesInList } from '../src/features/library/customLists';
 
@@ -106,6 +107,44 @@ describe('reader presets', () => {
     const otherSeries = await resolvePrefs('lib-1', 'series-2');
     expect(otherSeries.rtl).toBe(true);
     expect(otherSeries.doublePage).toBe(false);
+  });
+});
+
+describe('tap zones', () => {
+  const { getTapZones, setTapZones, resolveEdgeTap, TAP_ZONES_KEY } = require('../src/features/reader/tapZones');
+
+  it('defaults to normal when nothing or an unknown or corrupt value is stored', async () => {
+    expect(await getTapZones()).toBe('normal');
+    mockStore.set(TAP_ZONES_KEY, 'desconocida');
+    expect(await getTapZones()).toBe('normal');
+    mockStore.set(TAP_ZONES_KEY, '{roto');
+    expect(await getTapZones()).toBe('normal');
+  });
+
+  it('saves and reads each disposition', async () => {
+    await setTapZones('inverted');
+    expect(await getTapZones()).toBe('inverted');
+    await setTapZones('bothAdvance');
+    expect(await getTapZones()).toBe('bothAdvance');
+    await setTapZones('normal');
+    expect(await getTapZones()).toBe('normal');
+  });
+
+  it('resolves each edge for every disposition and reading direction', () => {
+    const cases: [TapZones, boolean, EdgeTapAction, EdgeTapAction][] = [
+      // disposición, rtl, borde izquierdo, borde derecho
+      ['normal', false, 'previous', 'next'],
+      ['normal', true, 'next', 'previous'],
+      ['inverted', false, 'next', 'previous'],
+      ['inverted', true, 'previous', 'next'],
+      ['bothAdvance', false, 'next', 'next'],
+      ['bothAdvance', true, 'next', 'next'],
+    ];
+    for (const [tapZones, rtl, left, right] of cases) {
+      expect(resolveEdgeTap(0.1, rtl, tapZones)).toBe(left);
+      expect(resolveEdgeTap(0.9, rtl, tapZones)).toBe(right);
+      expect(resolveEdgeTap(0.5, rtl, tapZones)).toBe('center');
+    }
   });
 });
 
