@@ -2,6 +2,17 @@
 
 Cambios por fecha, lo más nuevo arriba. Lo publicado en cada versión está en las [Releases](https://github.com/ale-dm/bunker616/releases).
 
+## 2026-12-23 (descargas automáticas por serie)
+
+- Nueva opción por serie «Descargar solos los siguientes números», apagada por defecto: mantiene descargados los N números sin leer posteriores al último leído o en curso (Komga y progreso local pendiente); si no hay ninguno leído ni en curso empieza por los primeros y si después del último no queda ninguno no descarga nada. Respeta especiales y números en curso.
+- Solo borra los ya leídos que descargó ella y únicamente cuando el siguiente de la serie también está terminado, conservando el último leído; no borra números sin leer al bajar N o desmarcar uno, ni descargas manuales o antiguas, ni el número abierto en el lector (registrado por el lector para todos los disparos).
+- Ajustes de descarga automática en Sin conexión y descargas: cuántos números mantener (3 por defecto, de 1 a 10) y descargar solo por wifi (red no medida) por defecto, con opción de cualquier red. Las descargas manuales no se ven afectadas y la red se comprueba antes de cada número.
+- Tipo de red comprobado en Kotlin (`AppNative`) con el permiso `ACCESS_NETWORK_STATE`; si no se puede saber (iOS o módulo ausente) con «solo wifi» no se descarga. En este entorno no se ha compilado Android.
+- Se ejecuta con la app en uso (al abrir o volver, al recuperar el servidor, al abrir o activar la serie y al terminar un número); si llega un aviso mientras descarga, vuelve a planificar al acabar. Sin servicio en segundo plano.
+- Las modificaciones del índice de descargas se serializan para no perder registros y una descarga automática nunca pisa ni borra una manual, aunque estuviera en cola detrás.
+- Ajustes nuevos incluidos en la copia de seguridad; las descargas no se exportan y los registros existentes sin marca siguen siendo manuales.
+- Tests nuevos en `__tests__/autoDownload.test.ts`; `nice -n 19 npm run check -- --maxWorkers=2` en verde.
+
 ## 2026-12-23 («A continuación» en Inicio)
 
 - Nuevo raíl «A continuación» en Inicio con el On Deck de Komga: tras terminar un número propone el siguiente de la serie. Si la petición falla o viene vacía, no se muestra y el resto de Inicio sigue igual.

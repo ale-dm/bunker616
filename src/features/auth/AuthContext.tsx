@@ -25,7 +25,7 @@ interface AuthContextValue {
   status: AuthStatus;
   servers: ServerProfile[];
   activeServer: ServerProfile | null;
-  credentials: ServerCredentials | null;
+  credentials: ServerProfile | null;
   api: AxiosInstance | null;
   error: string | null;
   sessionExpired: boolean;
