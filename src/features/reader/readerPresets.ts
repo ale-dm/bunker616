@@ -1,12 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getDefaultReadingDirection } from './readingDirection';
 import { getReaderBackground, ReaderBackground } from './readerBackground';
-import { FitMode, getFitMode } from './readerPrefs';
+import { FitMode, getFitMode, PageLayout } from './readerPrefs';
 
 export interface ReaderPrefs {
   readerMode: 'paged' | 'webtoon';
   rtl: boolean;
-  doublePage: boolean;
+  pageLayout: PageLayout;
   fitMode: FitMode;
   background: ReaderBackground;
 }
@@ -20,9 +20,48 @@ interface PresetStore {
 
 const KEY = 'bunker616.readerPresets';
 
+function normalizePageLayout(value: unknown): PageLayout | undefined {
+  return value === 'single' || value === 'double' || value === 'auto' ? value : undefined;
+}
+
+// Los presets antiguos guardaban doublePage como booleano. Se leen igual:
+// true = 2 páginas y false = 1 página.
+function normalizeOverrides(raw: unknown): Overrides {
+  if (!raw || typeof raw !== 'object') {
+    return {};
+  }
+  const { doublePage, ...rest } = raw as Record<string, unknown>;
+  const override = { ...rest } as Overrides;
+  const layout = normalizePageLayout(rest.pageLayout);
+  if (layout) {
+    override.pageLayout = layout;
+  } else if (typeof doublePage === 'boolean') {
+    override.pageLayout = doublePage ? 'double' : 'single';
+  } else {
+    delete override.pageLayout;
+  }
+  return override;
+}
+
+function normalizeRecord(raw: unknown): Record<string, Overrides> {
+  if (!raw || typeof raw !== 'object') {
+    return {};
+  }
+  return Object.fromEntries(
+    Object.entries(raw).map(([id, overrides]) => [id, normalizeOverrides(overrides)]),
+  );
+}
+
 async function readStore(): Promise<PresetStore> {
   const raw = await AsyncStorage.getItem(KEY);
-  return raw ? JSON.parse(raw) : { libraries: {}, series: {} };
+  if (!raw) {
+    return { libraries: {}, series: {} };
+  }
+  const parsed = JSON.parse(raw);
+  return {
+    libraries: normalizeRecord(parsed?.libraries),
+    series: normalizeRecord(parsed?.series),
+  };
 }
 
 async function writeStore(store: PresetStore) {
@@ -35,7 +74,7 @@ export async function getGlobalPrefs(): Promise<ReaderPrefs> {
     getReaderBackground(),
     getFitMode(),
   ]);
-  return { readerMode: 'paged', rtl: direction === 'rtl', doublePage: false, fitMode, background };
+  return { readerMode: 'paged', rtl: direction === 'rtl', pageLayout: 'single', fitMode, background };
 }
 
 // Orden de prioridad: serie > biblioteca > ajustes globales.

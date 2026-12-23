@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export type FitMode = 'contain' | 'cover';
+export type PageLayout = 'single' | 'double' | 'auto';
 
 const FIT_KEY = 'bunker616.readerFit';
 const NIGHT_KEY = 'bunker616.nightDimming';
