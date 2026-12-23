@@ -5,6 +5,7 @@ Cambios por fecha, lo más nuevo arriba. Lo publicado en cada versión está en 
 ## 2026-12-23 (APK de prueba más rápido)
 
 - Cada cambio que entra en `developer` compila solo su APK de prueba, y se reutiliza lo ya compilado (ccache y caché de Gradle).
+- Los APK de prueba se identifican en Ajustes y en el nombre del fichero (`0.4.1-prueba.13`) y se descargan sin zip.
 
 ## 2026-12-23 (zonas de toque en el lector)
 
