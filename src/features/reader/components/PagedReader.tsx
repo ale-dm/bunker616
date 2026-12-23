@@ -11,6 +11,7 @@ import { BookPage } from '@shared/types/komga';
 import { buildReadingGroups, findSlotGroupIndex, PageSlot } from '../pageGroups';
 import { PageSource } from '../types';
 import { FitMode } from '../readerPrefs';
+import { resolveEdgeTap, TapZones } from '../tapZones';
 import { ZoomablePage } from './ZoomablePage';
 
 
@@ -28,6 +29,7 @@ interface Props {
   splitSpreads: boolean;
   backgroundColor: string;
   fitMode: FitMode;
+  tapZones: TapZones;
   initialPageIndex: number;
   onPageIndexChange: (pageIndex: number) => void;
   onTapCenter: () => void;
@@ -42,6 +44,7 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
     splitSpreads,
     backgroundColor,
     fitMode,
+    tapZones,
     initialPageIndex,
     onPageIndexChange,
     onTapCenter,
@@ -99,10 +102,11 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
   };
 
   const handleTap = (xRatio: number) => {
-    if (xRatio < 0.3) {
-      goToGroupReadingIndex(rtl ? activeGroupReadingIndex + 1 : activeGroupReadingIndex - 1);
-    } else if (xRatio > 0.7) {
-      goToGroupReadingIndex(rtl ? activeGroupReadingIndex - 1 : activeGroupReadingIndex + 1);
+    const action = resolveEdgeTap(xRatio, rtl, tapZones);
+    if (action === 'next') {
+      goToGroupReadingIndex(activeGroupReadingIndex + 1);
+    } else if (action === 'previous') {
+      goToGroupReadingIndex(activeGroupReadingIndex - 1);
     } else {
       onTapCenter();
     }
