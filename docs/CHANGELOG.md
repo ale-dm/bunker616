@@ -2,6 +2,14 @@
 
 Cambios por fecha, lo más nuevo arriba. Lo publicado en cada versión está en las [Releases](https://github.com/ale-dm/bunker616/releases).
 
+## 2026-12-23 (portadas sin parpadeos)
+
+- El componente compartido `CoverImage` pinta desde el principio el hueco de cada portada con su tamaño final y el color `tertiaryBackground` del tema, también si la portada está vacía o aún no hay credenciales. Las pantallas de Inicio, Biblioteca, Serie y el resto que lo usan ya no saltan ni colapsan al cargar las imágenes.
+- Las portadas nuevas entran con un fundido corto de 180 ms hecho con Reanimated en el hilo de UI, sin re-renderizados extra por celda; se desactiva el fundido nativo de Android (`fadeDuration={0}`) para que no se duplique.
+- Las portadas que ya estaban cargadas se muestran al momento y sin fundido, incluido volver a una pantalla, reciclar celdas de listas o cambiar la portada de una celda reciclada (la imagen nueva se monta con una clave por URL para no ver la anterior). Si el aviso de carga llega casi al instante (ya estaba en la caché nativa) tampoco hay fundido.
+- Con las animaciones reducidas o desactivadas en Android no hay fundido. Si la portada falla o no hay conexión queda el color liso; las portadas locales de descargas y personalizadas (`file://`) siguen funcionando igual.
+- Tests nuevos en `__tests__/coverImage.test.tsx`; `nice -n 19 npm run check -- --maxWorkers=2` en verde: tipos, lint sin errores (quedan avisos antiguos) y 86 tests.
+
 ## 2026-12-23 (páginas automáticas al girar)
 
 - Nueva opción «Automático» en las páginas del lector, junto a «1 página» y «2 páginas»: en vertical muestra una página y en horizontal dos, según las dimensiones de la ventana (vale en móvil, tableta y pantalla dividida). No bloquea la orientación; al girar conserva la página (y la mitad si era una página apaisada dividida) sin registrar progreso ni marcar páginas como leídas por el cambio de disposición.
