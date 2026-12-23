@@ -2,6 +2,10 @@
 
 Cambios por fecha, lo más nuevo arriba. Lo publicado en cada versión está en las [Releases](https://github.com/ale-dm/bunker616/releases).
 
+## 2026-12-23 (referencia del rediseño)
+
+- `docs/diseno/REDISENO.md`: colores, letra, piezas, textos y pantallas del rediseño, con sus imágenes. Es la referencia de sus issues (#125). Solo documentación.
+
 ## 2026-12-23 (portadas sin parpadeos)
 
 - El componente compartido `CoverImage` pinta desde el principio el hueco de cada portada con su tamaño final y el color `tertiaryBackground` del tema, también si la portada está vacía o aún no hay credenciales. Las pantallas de Inicio, Biblioteca, Serie y el resto que lo usan ya no saltan ni colapsan al cargar las imágenes.
