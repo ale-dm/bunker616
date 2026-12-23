@@ -1,24 +1,47 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@navigation/types';
 import { deleteOfflineBook, formatBytes } from '@features/offline/offlineStore';
 import { getOfflineMode, setOfflineMode } from '@features/offline/offlineMode';
+import {
+  getAutoDownloadCount,
+  getAutoDownloadWifiOnly,
+  MAX_AUTO_DOWNLOAD_COUNT,
+  MIN_AUTO_DOWNLOAD_COUNT,
+  setAutoDownloadCount,
+  setAutoDownloadWifiOnly,
+} from '@features/offline/autoDownloadPrefs';
 import { useOfflineRecords } from '@features/offline/useOfflineBook';
 import { useTheme } from '@shared/theme';
-import { SettingsCard, SettingsPage, SectionLabel, SwitchRow } from './components/SettingsUI';
+import { SettingsCard, SettingsPage, SettingsRow, SectionLabel, SwitchRow } from './components/SettingsUI';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SettingsOffline'>;
 
 export function OfflineSettingsScreen({ navigation }: Props) {
   const { colors, spacing, typography } = useTheme();
   const [offlineMode, setOfflineModeState] = useState(false);
+  const [autoCount, setAutoCount] = useState(3);
+  const [wifiOnly, setWifiOnly] = useState(true);
   const records = useOfflineRecords();
   const bytes = records.reduce((sum, record) => sum + record.bytes, 0);
 
   useEffect(() => {
     getOfflineMode().then(setOfflineModeState);
+    getAutoDownloadCount().then(setAutoCount);
+    getAutoDownloadWifiOnly().then(setWifiOnly);
   }, []);
+
+  const changeAutoCount = (delta: number) => {
+    const next = Math.min(MAX_AUTO_DOWNLOAD_COUNT, Math.max(MIN_AUTO_DOWNLOAD_COUNT, autoCount + delta));
+    setAutoCount(next);
+    setAutoDownloadCount(next);
+  };
+
+  const onToggleWifiOnly = (value: boolean) => {
+    setWifiOnly(value);
+    setAutoDownloadWifiOnly(value);
+  };
 
   const onToggleOfflineMode = (value: boolean) => {
     setOfflineModeState(value);
@@ -40,6 +63,57 @@ export function OfflineSettingsScreen({ navigation }: Props) {
         value={offlineMode}
         onValueChange={onToggleOfflineMode}
       />
+
+      <SectionLabel>DESCARGA AUTOMÁTICA</SectionLabel>
+      <SettingsCard>
+        <SettingsRow>
+          <Text style={[typography.body, styles.autoLabel, { color: colors.label }]}>
+            Números sin leer por delante
+          </Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Quitar un número"
+            disabled={autoCount <= MIN_AUTO_DOWNLOAD_COUNT}
+            onPress={() => changeAutoCount(-1)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            style={{ paddingHorizontal: spacing.sm }}>
+            <Text
+              style={[
+                typography.title,
+                { color: autoCount <= MIN_AUTO_DOWNLOAD_COUNT ? colors.tertiaryLabel : colors.accent },
+              ]}>
+              −
+            </Text>
+          </TouchableOpacity>
+          <Text accessibilityLabel={`${autoCount} números`} style={[typography.body, styles.autoCount, { color: colors.label }]}>
+            {autoCount}
+          </Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Añadir un número"
+            disabled={autoCount >= MAX_AUTO_DOWNLOAD_COUNT}
+            onPress={() => changeAutoCount(1)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            style={{ paddingHorizontal: spacing.sm }}>
+            <Text
+              style={[
+                typography.title,
+                { color: autoCount >= MAX_AUTO_DOWNLOAD_COUNT ? colors.tertiaryLabel : colors.accent },
+              ]}>
+              +
+            </Text>
+          </TouchableOpacity>
+        </SettingsRow>
+      </SettingsCard>
+      <SwitchRow
+        label="Descargar solo con wifi"
+        accessibilityLabel="Descargar automáticamente solo con wifi"
+        value={wifiOnly}
+        onValueChange={onToggleWifiOnly}
+      />
+      <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.sm }]}>
+        Se activa serie por serie desde sus opciones. Las descargas manuales no se ven afectadas.
+      </Text>
 
       <SectionLabel>{`DESCARGAS · ${formatBytes(bytes)}`}</SectionLabel>
       <SettingsCard>
@@ -75,3 +149,8 @@ export function OfflineSettingsScreen({ navigation }: Props) {
     </SettingsPage>
   );
 }
+
+const styles = StyleSheet.create({
+  autoLabel: { flex: 1, marginRight: 8 },
+  autoCount: { minWidth: 20, textAlign: 'center' },
+});

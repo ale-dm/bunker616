@@ -30,6 +30,7 @@ import {
   localPagePath,
   localPageUri,
 } from '@features/offline/offlineStore';
+import { syncSeriesAutoDownloads } from '@features/offline/autoDownload';
 import { useOfflineBook } from '@features/offline/useOfflineBook';
 import { savePageToGallery } from '@features/offline/gallery';
 import { PagedReader, PagedReaderRef } from './components/PagedReader';
@@ -261,7 +262,13 @@ export function ReaderScreen({ route, navigation }: Props) {
   });
 
   const pages: BookPage[] = pagesQuery.data ?? record?.pages ?? [];
-  const { reportPage } = useReaderProgress(api, bookId, pages.length);
+  const reportBookCompleted = () => {
+    if (!api || !credentials) {
+      return;
+    }
+    syncSeriesAutoDownloads({ api, credentials, seriesId, openBookId: bookId }).catch(() => undefined);
+  };
+  const { reportPage } = useReaderProgress(api, bookId, pages.length, reportBookCompleted);
 
   useEffect(() => {
     if (api) {
@@ -480,6 +487,7 @@ export function ReaderScreen({ route, navigation }: Props) {
       authHeader,
       bookId,
       seriesId,
+      serverId: credentials.id,
       title: bookTitle,
       pages: pagesQuery.data,
     }).catch(error =>

@@ -14,6 +14,9 @@ export const BACKUP_KEYS = [
   'bunker616.readLog',
   'bunker616.seriesNotes',
   'bunker616.customLists',
+  'bunker616.autoDownloadCount',
+  'bunker616.autoDownloadWifiOnly',
+  'bunker616.autoDownloadSeries',
 ];
 
 export async function exportBackup(): Promise<string> {

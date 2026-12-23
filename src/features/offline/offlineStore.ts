@@ -13,6 +13,11 @@ const PAGE_ATTEMPTS = 3;
 export interface OfflineBookRecord {
   bookId: string;
   seriesId?: string;
+  // Servidor del que salió la descarga y, si la hizo la app sola, la marca
+  // para poder limpiarla después. Las descargas manuales o antiguas (sin
+  // marca) nunca se borran automáticamente.
+  serverId?: string;
+  autoDownloaded?: boolean;
   title: string;
   pages: BookPage[];
   bytes: number;
@@ -127,17 +132,42 @@ interface DownloadParams {
   authHeader: string;
   bookId: string;
   seriesId: string;
+  serverId?: string;
+  autoDownloaded?: boolean;
   title: string;
   pages: BookPage[];
 }
 
+const activeDownloads = new Map<string, number>();
+
+export function isDownloadActive(bookId: string): boolean {
+  return (activeDownloads.get(bookId) ?? 0) > 0;
+}
+
 export function downloadBook(params: DownloadParams): Promise<void> {
-  const task = queue.then(() => runDownload(params));
+  activeDownloads.set(params.bookId, (activeDownloads.get(params.bookId) ?? 0) + 1);
+  const task = queue.then(() => runDownload(params)).finally(() => {
+    const remaining = (activeDownloads.get(params.bookId) ?? 1) - 1;
+    if (remaining <= 0) {
+      activeDownloads.delete(params.bookId);
+    } else {
+      activeDownloads.set(params.bookId, remaining);
+    }
+  });
   queue = task.catch(() => undefined);
   return task;
 }
 
-async function runDownload({ baseUrl, authHeader, bookId, seriesId, title, pages }: DownloadParams) {
+async function runDownload({
+  baseUrl,
+  authHeader,
+  bookId,
+  seriesId,
+  serverId,
+  autoDownloaded,
+  title,
+  pages,
+}: DownloadParams) {
   const dir = bookDir(bookId);
   await RNBlobUtil.fs.mkdir(dir).catch(() => undefined);
   progressByBook.set(bookId, { done: 0, total: pages.length });
@@ -156,7 +186,16 @@ async function runDownload({ baseUrl, authHeader, bookId, seriesId, title, pages
       bytes += stat.size;
     }
 
-    await saveRecord({ bookId, seriesId, title, pages, bytes, downloadedAt: Date.now() });
+    await saveRecord({
+      bookId,
+      seriesId,
+      serverId,
+      autoDownloaded: autoDownloaded === true,
+      title,
+      pages,
+      bytes,
+      downloadedAt: Date.now(),
+    });
   } catch (error) {
     await RNBlobUtil.fs.unlink(dir).catch(() => undefined);
     throw error;
@@ -169,6 +208,19 @@ async function runDownload({ baseUrl, authHeader, bookId, seriesId, title, pages
 export async function deleteOfflineBook(bookId: string) {
   await RNBlobUtil.fs.unlink(bookDir(bookId)).catch(() => undefined);
   const records = (await getOfflineRecords()).filter(r => r.bookId !== bookId);
+  await AsyncStorage.setItem(RECORDS_KEY, JSON.stringify(records));
+  notify();
+}
+
+// Si el usuario descarga a mano un número que había descargado la app sola,
+// pasa a manual y ya no se borra automáticamente.
+export async function markDownloadManual(bookId: string) {
+  const records = await getOfflineRecords();
+  const index = records.findIndex(record => record.bookId === bookId);
+  if (index < 0 || !records[index].autoDownloaded) {
+    return;
+  }
+  records[index] = { ...records[index], autoDownloaded: false };
   await AsyncStorage.setItem(RECORDS_KEY, JSON.stringify(records));
   notify();
 }

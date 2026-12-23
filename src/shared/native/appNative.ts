@@ -6,6 +6,7 @@ interface AppNativeModule {
   setKeepScreenOn(enabled: boolean): void;
   setImmersive(enabled: boolean): void;
   showNotification(id: number, title: string, body: string): void;
+  isUnmeteredNetwork(): Promise<boolean>;
 }
 
 // Solo existe en Android; en otras plataformas (o si el módulo no se ha
@@ -39,6 +40,22 @@ export function onVolumeKey(handler: (direction: 'up' | 'down') => void): () => 
 
 export function showLocalNotification(id: number, title: string, body: string): void {
   native?.showNotification(id, title, body);
+}
+
+/**
+ * true solo si hay conexión por una red no medida (wifi, ethernet…). Devuelve
+ * null si no se puede saber (iOS, módulo ausente o error): con «solo wifi» no
+ * se descargará nada en ese caso.
+ */
+export async function isUnmeteredNetwork(): Promise<boolean | null> {
+  if (!native?.isUnmeteredNetwork) {
+    return null;
+  }
+  try {
+    return await native.isUnmeteredNetwork();
+  } catch {
+    return null;
+  }
 }
 
 /**

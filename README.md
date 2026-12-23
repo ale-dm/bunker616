@@ -31,6 +31,7 @@ Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con Re
 - Ficha con metadatos, autores, géneros, resumen y notas propias.
 - Continuar la lectura, marcar la serie como leída o sin leer y compartirla.
 - Filtrar los números por estado y descargar la serie completa.
+- Descargas automáticas por serie: mantiene descargados los siguientes números sin leer y borra los ya leídos que descargó ella.
 
 ### Lector
 
@@ -49,7 +50,7 @@ Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con Re
 - Tema del sistema, claro u oscuro y dirección de lectura por defecto.
 - Estadísticas: páginas hoy, racha, últimos 7 días y sesiones de lectura.
 - Exportar e importar copia de seguridad de ajustes, marcadores, favoritos, listas y notas.
-- Gestión de descargas, caché de precarga y servidores.
+- Gestión de descargas, descarga automática (cuántos números y solo wifi), caché de precarga y servidores.
 
 ## Stack
 
