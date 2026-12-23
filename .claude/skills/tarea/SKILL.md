@@ -8,7 +8,7 @@ Aplica «Si eres Claude» de `AGENTS.md`. Pedir la tarea autoriza la issue, la r
 
 ## 0. Sin número ni descripción
 
-Mira las issues y PR abiertas (`gh issue list`, `gh pr list`). Propón hasta tres tareas con tu recomendación y espera a que elija.
+Mira `docs/SIGUIENTES_PASOS.md` y las issues y PR abiertas (`gh issue list`, `gh pr list`). Propón hasta tres tareas con tu recomendación y espera a que elija.
 
 ## 1. Entender
 

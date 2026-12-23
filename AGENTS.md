@@ -41,10 +41,14 @@ Viven en `.claude/skills/` y las leen Claude Code y OpenCode. Quien hace el trab
 | Lector: páginas, gestos, zoom, ajustes de lectura | `lector` |
 | API de Komga, sesión, datos guardados, descargas, progreso, copia de seguridad | `datos-offline` |
 | Kotlin, permisos, Gradle y dependencias con código nativo | `android-nativo` |
+| Pruebas manuales pendientes (solo Claude) | `probar` |
+| Documentación (y al cerrar cualquier cambio) | `docs-proyecto` |
 | Rama, commit y PR | `git-pr` |
 
 ## Dónde mirar
 
+- `docs/SIGUIENTES_PASOS.md`: estado, prioridades y decisiones abiertas. `docs/planificacion/`: errores, deuda técnica y tareas a mano.
+- `docs/CHANGELOG.md`: qué ha cambiado.
 - `docs/ARCHITECTURE.md`: estructura, reglas entre carpetas y navegación. `docs/DESIGN.md`: diseño y tema.
 - `README.md`: qué hace la app. `CONTRIBUTING.md`: ramas, PR y versiones.
 

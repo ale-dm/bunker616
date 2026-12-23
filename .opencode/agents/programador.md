@@ -33,6 +33,7 @@ permission:
     'tarea': deny
     'fallo': deny
     'idea': deny
+    'probar': deny
     'release': deny
 ---
 
