@@ -14,7 +14,7 @@ Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con Re
 ### Inicio
 
 - Tarjeta **Sigue leyendo** con portada, progreso y botón para reanudar.
-- Raíles de **En curso**, **Siguiendo** (series favoritas con números nuevos) y **Terminadas recientemente**.
+- Raíles de **En curso**, **A continuación** (el siguiente número pendiente de cada serie empezada, con el On Deck de Komga), **Siguiendo** (series favoritas con números nuevos) y **Terminadas recientemente**.
 - Grid de **Añadidas recientemente**.
 - Avisos locales de números nuevos de tus favoritos al abrir la app.
 
