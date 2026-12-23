@@ -106,6 +106,14 @@ export async function getBooksRead(api: AxiosInstance, size = 10): Promise<Page<
   return toPage(data);
 }
 
+// Primera lectura pendiente de las series que ya se han empezado (On Deck de Komga).
+export async function getOnDeck(api: AxiosInstance, size = 10): Promise<Page<Book>> {
+  const { data } = await api.get<Page<Book>>('/api/v1/books/ondeck', {
+    params: { page: 0, size },
+  });
+  return toPage(data);
+}
+
 export async function searchBooks(api: AxiosInstance, term: string, size = 20): Promise<Page<Book>> {
   const { data } = await api.get<Page<Book>>('/api/v1/books', { params: { search: term, size } });
   return toPage(data);
