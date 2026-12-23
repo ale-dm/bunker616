@@ -2,6 +2,10 @@
 
 Cambios por fecha, lo más nuevo arriba. Lo publicado en cada versión está en las [Releases](https://github.com/ale-dm/bunker616/releases).
 
+## 2026-12-23 (APK de prueba más rápido)
+
+- Cada cambio que entra en `developer` compila solo su APK de prueba, y se reutiliza lo ya compilado (ccache y caché de Gradle).
+
 ## 2026-12-23 (zonas de toque en el lector)
 
 - Nuevo ajuste global de lectura «Bordes» con tres disposiciones: «Normal» (la de siempre y predeterminada), «Invertida» (intercambia lo que hace cada borde, también en manga RTL) y «Ambos avanzan» (los dos bordes pasan a la página siguiente). El centro sigue mostrando u ocultando los controles.
