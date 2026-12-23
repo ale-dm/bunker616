@@ -1,5 +1,7 @@
 # Sistema de diseño
 
+> Hay un rediseño en marcha: el destino está en [diseno/REDISENO.md](diseno/REDISENO.md). Este documento describe lo que la app tiene hoy.
+
 La interfaz está inspirada en **[Panels](https://www.panels.app/)**, uno de
 los lectores de Komga/Kavita más usados en iOS/Mac. No hay forma de replicar
 su interfaz al píxel sin acceso a la app o a sus capturas reales (su web es
