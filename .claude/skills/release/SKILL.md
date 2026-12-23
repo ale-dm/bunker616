@@ -8,7 +8,7 @@ argument-hint: '[prueba | X.Y.Z]'
 
 1. Lo que hay en `developer` ya se compila solo al mezclarlo: usa esa ejecución. Para otra rama, o si no hay ninguna, `gh workflow run release.yml --ref <rama>`.
 2. Busca el número con `gh run list --workflow release.yml --limit 1` y espera con `gh run watch <id> --exit-status`.
-3. Da el enlace de la ejecución: el APK está abajo, en «Artifacts», como `bunker616-release-apk` (hay que tener sesión en GitHub y descomprimirlo). Se instala encima de la versión que haya, sin perder datos.
+3. Da el enlace de la ejecución: el APK está abajo, en «Artifacts», como `bunker616-X.Y.Z-prueba.N.apk`, sin zip (hay que tener sesión en GitHub). Ajustes enseña ese mismo número. Se instala encima de la versión que haya, sin perder datos.
 4. Di qué probar, en una lista corta: lo que cambia desde la última versión y lo que se podría haber roto.
 
 ## Publicar una versión
