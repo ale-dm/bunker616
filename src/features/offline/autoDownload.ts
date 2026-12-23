@@ -17,6 +17,7 @@ import {
   getEnabledSeriesForServer,
   isSeriesAutoDownloadEnabled,
 } from './autoDownloadPrefs';
+import { getOpenBookId } from './openBook';
 
 interface EffectiveProgress {
   completed: boolean;
@@ -46,12 +47,13 @@ export interface AutoDownloadPlan {
  * pueden borrar. Función pura para poder probarla sin red ni almacenamiento.
  *
  * El orden de `books` es el de la serie (incluidos especiales). Se mantienen
- * descargados los primeros `count` números sin leer de verdad (sin progreso ni
- * pendiente local; los que están en curso no cuentan como «por delante» y se
- * protegen). Solo se borran registros marcados como automáticos del mismo
- * servidor y serie: se conserva el último leído y un leído solo se borra
- * cuando el siguiente de la serie también está terminado. Se protegen también
- * el número abierto en el lector y los que están en curso.
+ * descargados los primeros `count` números sin leer posteriores al último
+ * número leído o en curso (por Komga o por la cola local pendiente); si no hay
+ * ninguno leído ni en curso, los primeros. Solo se borran registros marcados
+ * como automáticos del mismo servidor y serie, y solo si ya están leídos: se
+ * conserva el último leído y un leído se borra cuando el siguiente de la serie
+ * también está terminado. Nunca se borran números sin leer, el número abierto
+ * en el lector ni los que están en curso.
  */
 export function planAutoDownloads(params: {
   books: Book[];
@@ -60,20 +62,27 @@ export function planAutoDownloads(params: {
   count: number;
   seriesId: string;
   serverId: string;
-  openBookId?: string;
+  openBookId?: string | null;
 }): AutoDownloadPlan {
   const { books, pending, records, count, seriesId, serverId, openBookId } = params;
   const downloadedIds = new Set(records.map(record => record.bookId));
   const progressById = new Map(books.map(book => [book.id, effectiveProgress(book, pending)]));
   const isCompleted = (book: Book | undefined) => (book ? progressById.get(book.id)?.completed === true : false);
 
-  const unread = books.filter(book => {
+  let lastProgressIndex = -1;
+  books.forEach((book, index) => {
+    const progress = progressById.get(book.id);
+    if (progress?.completed || progress?.inProgress) {
+      lastProgressIndex = index;
+    }
+  });
+  const candidates = lastProgressIndex >= 0 ? books.slice(lastProgressIndex + 1) : books;
+  const unread = candidates.filter(book => {
     const progress = progressById.get(book.id);
     return !progress?.completed && !progress?.inProgress;
   });
   const target = unread.slice(0, Math.max(0, count));
   const targetIds = target.map(book => book.id);
-  const targetSet = new Set(targetIds);
   const toDownload = target.filter(book => !downloadedIds.has(book.id));
 
   const bookIndexById = new Map(books.map((book, index) => [book.id, index]));
@@ -93,15 +102,12 @@ export function planAutoDownloads(params: {
     }
     const book = books[index];
     const progress = progressById.get(book.id);
-    if (!progress) {
+    if (!progress || !progress.completed) {
+      // Solo se borran los ya leídos.
       continue;
     }
-    if (progress.completed) {
-      const next = books[index + 1];
-      if (next && isCompleted(next)) {
-        toDelete.push(record.bookId);
-      }
-    } else if (!targetSet.has(book.id) && !progress.inProgress) {
+    const next = books[index + 1];
+    if (next && isCompleted(next)) {
       toDelete.push(record.bookId);
     }
   }
@@ -110,6 +116,11 @@ export function planAutoDownloads(params: {
 }
 
 const inFlight = new Map<string, Promise<void>>();
+const rerunRequested = new Set<string>();
+const latestParams = new Map<
+  string,
+  { api: AxiosInstance; credentials: ServerProfile; seriesId: string; openBookId?: string }
+>();
 
 export function syncSeriesAutoDownloads(params: {
   api: AxiosInstance;
@@ -118,13 +129,26 @@ export function syncSeriesAutoDownloads(params: {
   openBookId?: string;
 }): Promise<void> {
   const key = `${params.credentials.id}:${params.seriesId}`;
+  latestParams.set(key, params);
   const existing = inFlight.get(key);
   if (existing) {
+    // Llegó otro aviso mientras esta serie se estaba sincronizando: al acabar
+    // hay que volver a planificar en vez de perderlo.
+    rerunRequested.add(key);
     return existing;
   }
-  const task = runSeriesSync(params).finally(() => {
-    inFlight.delete(key);
-  });
+  const task = (async () => {
+    try {
+      do {
+        rerunRequested.delete(key);
+        await runSeriesSync(latestParams.get(key) ?? params);
+      } while (rerunRequested.has(key));
+    } finally {
+      inFlight.delete(key);
+      latestParams.delete(key);
+      rerunRequested.delete(key);
+    }
+  })();
   inFlight.set(key, task);
   return task;
 }
@@ -133,7 +157,7 @@ async function runSeriesSync({
   api,
   credentials,
   seriesId,
-  openBookId,
+  openBookId: explicitOpenBookId,
 }: {
   api: AxiosInstance;
   credentials: ServerProfile;
@@ -156,13 +180,13 @@ async function runSeriesSync({
     return;
   }
 
-  const [pending, records, count, wifiOnly] = await Promise.all([
+  const [pending, records, count] = await Promise.all([
     getAllPendingProgress(),
     getOfflineRecords(),
     getAutoDownloadCount(),
-    getAutoDownloadWifiOnly(),
   ]);
 
+  const protectedOpenBookId = getOpenBookId() ?? explicitOpenBookId;
   const plan = planAutoDownloads({
     books,
     pending,
@@ -170,7 +194,7 @@ async function runSeriesSync({
     count,
     seriesId,
     serverId: credentials.id,
-    openBookId,
+    openBookId: protectedOpenBookId,
   });
 
   // Si se desactivó mientras se pedía la lista, no se borra nada.
@@ -179,17 +203,15 @@ async function runSeriesSync({
   }
 
   for (const bookId of plan.toDelete) {
+    // El lector pudo abrir este número mientras se sincronizaba.
+    if (bookId === getOpenBookId() || bookId === explicitOpenBookId) {
+      continue;
+    }
     await deleteOfflineBook(bookId).catch(() => undefined);
   }
 
   if (plan.toDownload.length === 0) {
     return;
-  }
-  if (wifiOnly) {
-    const unmetered = await isUnmeteredNetwork();
-    if (unmetered !== true) {
-      return;
-    }
   }
 
   const authHeader = getAuthHeader(credentials);
@@ -199,6 +221,19 @@ async function runSeriesSync({
     }
     if (isDownloadActive(book.id)) {
       continue;
+    }
+    // Los registros pueden haber cambiado mientras se descargaba el anterior
+    // (por ejemplo, una descarga manual del usuario).
+    const currentRecords = await getOfflineRecords();
+    if (currentRecords.some(record => record.bookId === book.id)) {
+      continue;
+    }
+    const wifiOnlyNow = await getAutoDownloadWifiOnly();
+    if (wifiOnlyNow) {
+      const unmetered = await isUnmeteredNetwork();
+      if (unmetered !== true) {
+        break;
+      }
     }
     try {
       const pages = await getBookPages(api, book.id);

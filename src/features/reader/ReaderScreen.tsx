@@ -31,6 +31,7 @@ import {
   localPageUri,
 } from '@features/offline/offlineStore';
 import { syncSeriesAutoDownloads } from '@features/offline/autoDownload';
+import { clearOpenBookId, setOpenBookId } from '@features/offline/openBook';
 import { useOfflineBook } from '@features/offline/useOfflineBook';
 import { savePageToGallery } from '@features/offline/gallery';
 import { PagedReader, PagedReaderRef } from './components/PagedReader';
@@ -275,6 +276,11 @@ export function ReaderScreen({ route, navigation }: Props) {
       flushPendingProgress(api);
     }
   }, [api]);
+
+  useEffect(() => {
+    setOpenBookId(bookId);
+    return () => clearOpenBookId(bookId);
+  }, [bookId]);
 
   const initialIndex = useMemo(() => {
     if (pendingStart !== undefined && pages.length > 0) {

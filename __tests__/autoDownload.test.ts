@@ -103,6 +103,7 @@ interface FakeApiOptions {
   failSeries?: boolean;
   failPagesFor?: string[];
   emptySeries?: boolean;
+  onPages?: (bookId: string) => Promise<void> | void;
 }
 
 function makeApi(books: Book[], options: FakeApiOptions = {}) {
@@ -113,6 +114,7 @@ function makeApi(books: Book[], options: FakeApiOptions = {}) {
         pagesCalls += 1;
         const match = url.match(/\/books\/([^/]+)\/pages$/);
         const bookId = match?.[1] ?? '';
+        await options.onPages?.(bookId);
         if (options.failPagesFor?.includes(bookId)) {
           throw new Error('sin conexión');
         }
@@ -137,6 +139,11 @@ beforeEach(() => {
   mockStore.clear();
   mockUnmetered.mockReset();
   mockUnmetered.mockResolvedValue(true);
+  const { clearOpenBookId, getOpenBookId } = require('../src/features/offline/openBook');
+  const open = getOpenBookId();
+  if (open) {
+    clearOpenBookId(open);
+  }
 });
 
 describe('preferencias de descargas automáticas', () => {
@@ -177,17 +184,18 @@ describe('preferencias de descargas automáticas', () => {
 describe('planAutoDownloads', () => {
   const { planAutoDownloads } = require('../src/features/offline/autoDownload');
 
-  it('elige los primeros N sin leer, respetando especiales y el progreso pendiente', () => {
+  it('elige los siguientes sin leer después del último leído, respetando especiales y pendientes', () => {
     const books = [
       makeBook(1, { completed: true }),
-      makeBook(2, { numberLabel: '2.5', id: 'special-2.5' }),
+      makeBook(2),
       makeBook(3),
       makeBook(4),
+      makeBook(4.5, { numberLabel: '4.5', id: 'special-4.5' }),
       makeBook(5),
     ];
     // El pendiente local de Komga manda sobre el guardado del servidor.
     const pending = { 'book-3': { page: 10, completed: true } };
-    const records = [makeRecord('special-2.5', { autoDownloaded: false })];
+    const records = [makeRecord('special-4.5', { autoDownloaded: false })];
     const plan = planAutoDownloads({
       books,
       pending,
@@ -196,9 +204,75 @@ describe('planAutoDownloads', () => {
       seriesId: 'series-1',
       serverId: SERVER_A.id,
     });
-    expect(plan.targetIds).toEqual(['special-2.5', 'book-4']);
+    expect(plan.targetIds).toEqual(['book-4', 'special-4.5']);
     expect(plan.toDownload.map((book: Book) => book.id)).toEqual(['book-4']);
     expect(plan.toDelete).toEqual([]);
+  });
+
+  it('empieza por los primeros si no hay ninguno leído o en curso, y no baja nada si el último está terminado', () => {
+    const firstThirties = Array.from({ length: 35 }, (_, index) => makeBook(index + 1));
+    const fromStart = planAutoDownloads({
+      books: firstThirties,
+      pending: {},
+      records: [],
+      count: 3,
+      seriesId: 'series-1',
+      serverId: SERVER_A.id,
+    });
+    expect(fromStart.targetIds).toEqual(['book-1', 'book-2', 'book-3']);
+
+    const inBook30 = firstThirties.map((book, index) =>
+      index === 29 ? makeBook(30, { inProgress: true }) : book,
+    );
+    const after30 = planAutoDownloads({
+      books: inBook30,
+      pending: {},
+      records: [],
+      count: 3,
+      seriesId: 'series-1',
+      serverId: SERVER_A.id,
+    });
+    expect(after30.targetIds).toEqual(['book-31', 'book-32', 'book-33']);
+
+    const finished = firstThirties.map((book, index) =>
+      index === 34 ? makeBook(35, { completed: true }) : book,
+    );
+    const nothing = planAutoDownloads({
+      books: finished,
+      pending: {},
+      records: [],
+      count: 3,
+      seriesId: 'series-1',
+      serverId: SERVER_A.id,
+    });
+    expect(nothing.targetIds).toEqual([]);
+    expect(nothing.toDownload).toEqual([]);
+  });
+
+  it('no borra números sin leer al bajar N ni al desmarcar un leído', () => {
+    const books = [makeBook(1), makeBook(2), makeBook(3), makeBook(4), makeBook(5), makeBook(6)];
+    const records = [makeRecord('book-1'), makeRecord('book-2'), makeRecord('book-3'), makeRecord('book-4')];
+    const lowered = planAutoDownloads({
+      books,
+      pending: {},
+      records,
+      count: 2,
+      seriesId: 'series-1',
+      serverId: SERVER_A.id,
+    });
+    expect(lowered.toDelete).toEqual([]);
+
+    // El 2 estaba leído y se ha desmarcado (pendiente local sin completar).
+    const unmarkedBooks = [makeBook(1, { completed: true }), makeBook(2), makeBook(3, { completed: true })];
+    const unmarked = planAutoDownloads({
+      books: unmarkedBooks,
+      pending: { 'book-2': { page: 1, completed: false } },
+      records: [makeRecord('book-2')],
+      count: 3,
+      seriesId: 'series-1',
+      serverId: SERVER_A.id,
+    });
+    expect(unmarked.toDelete).toEqual([]);
   });
 
   it('solo borra automáticos leídos cuando el siguiente también está terminado', () => {
@@ -276,7 +350,8 @@ describe('planAutoDownloads', () => {
 
 describe('sincronización automática', () => {
   const { syncSeriesAutoDownloads } = require('../src/features/offline/autoDownload');
-  const { downloadBook, markDownloadManual } = require('../src/features/offline/offlineStore');
+  const { deleteOfflineBook, downloadBook, markDownloadManual } = require('../src/features/offline/offlineStore');
+  const { enqueueProgress } = require('../src/features/sync/progressQueue');
   const prefs = require('../src/features/offline/autoDownloadPrefs');
 
   async function enableSeries(serverId = SERVER_A.id) {
@@ -399,5 +474,192 @@ describe('sincronización automática', () => {
     const after = await readRecords();
     const manual = after.find(record => record.bookId === 'book-2');
     expect(manual?.autoDownloaded).toBe(false);
+  });
+
+  it('respeta el número abierto registrado por el lector aunque el disparo no lo pase', async () => {
+    await enableSeries();
+    const books = [makeBook(1, { completed: true }), makeBook(2, { completed: true }), makeBook(3, { inProgress: true })];
+    await seedRecords([makeRecord('book-1'), makeRecord('book-2')]);
+    const { clearOpenBookId, setOpenBookId } = require('../src/features/offline/openBook');
+
+    setOpenBookId('book-1');
+    await syncSeriesAutoDownloads({ api: makeApi(books).api, credentials: SERVER_A, seriesId: 'series-1' });
+    expect((await readRecords()).map(record => record.bookId).sort()).toEqual(['book-1', 'book-2']);
+
+    clearOpenBookId('book-1');
+    await syncSeriesAutoDownloads({ api: makeApi(books).api, credentials: SERVER_A, seriesId: 'series-1' });
+    expect((await readRecords()).map(record => record.bookId)).toEqual(['book-2']);
+  });
+
+  it('comprueba el número abierto justo antes de borrar aunque cambie durante la sincronización', async () => {
+    await enableSeries();
+    const books = [makeBook(1, { completed: true }), makeBook(2, { completed: true }), makeBook(3, { inProgress: true })];
+    await seedRecords([makeRecord('book-1'), makeRecord('book-2')]);
+    const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+    const { setOpenBookId } = require('../src/features/offline/openBook');
+    const originalGet = AsyncStorage.getItem;
+    let seriesGets = 0;
+    AsyncStorage.getItem = async (key: string) => {
+      const value = await originalGet(key);
+      if (key === 'bunker616.autoDownloadSeries') {
+        seriesGets += 1;
+        // Después de planificar pero antes de borrar: el lector abre el 1.
+        if (seriesGets === 2) {
+          setOpenBookId('book-1');
+        }
+      }
+      return value;
+    };
+    try {
+      await syncSeriesAutoDownloads({ api: makeApi(books).api, credentials: SERVER_A, seriesId: 'series-1' });
+    } finally {
+      AsyncStorage.getItem = originalGet;
+    }
+    expect((await readRecords()).map(record => record.bookId).sort()).toEqual(['book-1', 'book-2']);
+  });
+
+  it('no vuelve a bajar ni marca automático un número que se descarga a mano mientras tanto', async () => {
+    await enableSeries();
+    const books = [makeBook(1), makeBook(2), makeBook(3)];
+    let manualStarted = false;
+    const { api, pagesCalls } = makeApi(books, {
+      onPages: async bookId => {
+        if (bookId === 'book-1' && !manualStarted) {
+          manualStarted = true;
+          await downloadBook({
+            baseUrl: SERVER_A.baseUrl,
+            authHeader: 'Basic x',
+            bookId: 'book-2',
+            seriesId: 'series-1',
+            serverId: SERVER_A.id,
+            title: 'Tomo 2',
+            pages: [{ number: 1, fileName: '1.jpg', mediaType: 'image/jpeg' }],
+          });
+        }
+      },
+    });
+
+    await syncSeriesAutoDownloads({ api, credentials: SERVER_A, seriesId: 'series-1' });
+
+    expect(pagesCalls()).toBe(2);
+    const records = await readRecords();
+    expect(records.find(record => record.bookId === 'book-2')?.autoDownloaded).toBe(false);
+    expect(records.filter(record => record.autoDownloaded).map(record => record.bookId).sort()).toEqual([
+      'book-1',
+      'book-3',
+    ]);
+  });
+
+  it('una descarga automática no pisa un registro manual ni aunque quede en cola detrás de la manual', async () => {
+    const manualTask = downloadBook({
+      baseUrl: SERVER_A.baseUrl,
+      authHeader: 'Basic x',
+      bookId: 'book-1',
+      seriesId: 'series-1',
+      serverId: SERVER_A.id,
+      autoDownloaded: false,
+      title: 'Tomo 1',
+      pages: [{ number: 1, fileName: '1.jpg', mediaType: 'image/jpeg' }],
+    });
+    const autoTask = downloadBook({
+      baseUrl: SERVER_A.baseUrl,
+      authHeader: 'Basic x',
+      bookId: 'book-1',
+      seriesId: 'series-1',
+      serverId: SERVER_A.id,
+      autoDownloaded: true,
+      title: 'Tomo 1',
+      pages: [{ number: 1, fileName: '1.jpg', mediaType: 'image/jpeg' }],
+    });
+    await Promise.all([manualTask, autoTask]);
+    let records = await readRecords();
+    expect(records).toHaveLength(1);
+    expect(records[0].autoDownloaded).toBe(false);
+
+    await seedRecords([makeRecord('book-2', { autoDownloaded: false })]);
+    await downloadBook({
+      baseUrl: SERVER_A.baseUrl,
+      authHeader: 'Basic x',
+      bookId: 'book-2',
+      seriesId: 'series-1',
+      serverId: SERVER_A.id,
+      autoDownloaded: true,
+      title: 'Tomo 2',
+      pages: [{ number: 1, fileName: '1.jpg', mediaType: 'image/jpeg' }],
+    });
+    records = await readRecords();
+    expect(records.find(record => record.bookId === 'book-2')?.autoDownloaded).toBe(false);
+  });
+
+  it('serializa las modificaciones del índice de descargas', async () => {
+    await seedRecords([makeRecord('book-1'), makeRecord('book-2')]);
+    const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+    const originalGet = AsyncStorage.getItem;
+    let slowFirst = true;
+    AsyncStorage.getItem = async (key: string) => {
+      const value = await originalGet(key);
+      if (slowFirst && key === 'bunker616.offlineBooks') {
+        slowFirst = false;
+        await new Promise<void>(resolve => setTimeout(() => resolve(), 20));
+      }
+      return value;
+    };
+    try {
+      await Promise.all([markDownloadManual('book-1'), deleteOfflineBook('book-2')]);
+    } finally {
+      AsyncStorage.getItem = originalGet;
+    }
+    const records = await readRecords();
+    expect(records.map(record => record.bookId)).toEqual(['book-1']);
+    expect(records[0].autoDownloaded).toBe(false);
+  });
+
+  it('vuelve a planificar si llega otro aviso mientras descarga', async () => {
+    await enableSeries();
+    const books = [makeBook(1), makeBook(2), makeBook(3), makeBook(4), makeBook(5)];
+    let releaseGate!: () => void;
+    const gate = new Promise<void>(resolve => {
+      releaseGate = resolve;
+    });
+    let notifyStarted!: () => void;
+    const started = new Promise<void>(resolve => {
+      notifyStarted = resolve;
+    });
+    let gated = false;
+    const { api } = makeApi(books, {
+      onPages: async bookId => {
+        if (!gated && bookId === 'book-1') {
+          gated = true;
+          notifyStarted();
+          await gate;
+        }
+      },
+    });
+
+    const first = syncSeriesAutoDownloads({ api, credentials: SERVER_A, seriesId: 'series-1' });
+    await started;
+    await enqueueProgress('book-1', { page: 10, completed: true });
+    const second = syncSeriesAutoDownloads({ api, credentials: SERVER_A, seriesId: 'series-1' });
+    releaseGate();
+    await Promise.all([first, second]);
+
+    expect((await readRecords()).map(record => record.bookId).sort()).toEqual([
+      'book-1',
+      'book-2',
+      'book-3',
+      'book-4',
+    ]);
+  });
+
+  it('vuelve a comprobar la red antes de cada número', async () => {
+    await enableSeries();
+    mockUnmetered.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    const books = [makeBook(1), makeBook(2)];
+    const { api, pagesCalls } = makeApi(books);
+
+    await syncSeriesAutoDownloads({ api, credentials: SERVER_A, seriesId: 'series-1' });
+
+    expect(pagesCalls()).toBe(1);
+    expect((await readRecords()).map(record => record.bookId)).toEqual(['book-1']);
   });
 });
