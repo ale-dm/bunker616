@@ -36,7 +36,7 @@ Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con Re
 ### Lector
 
 - Modo **paginado** o **webtoon** (scroll vertical continuo).
-- Dirección occidental o **manga RTL**, una o dos páginas, y división de páginas dobles (con bloqueo horizontal).
+- Dirección occidental o **manga RTL**, una, dos o **automático** páginas (una en vertical y dos en horizontal al girar, sin bloquear la orientación) y división de páginas dobles (con bloqueo horizontal en el modo manual de dos páginas).
 - Zoom con pinch y doble toque, desplazamiento con la imagen ampliada.
 - Toque en los bordes para pasar página (normal, invertido o avanzar con ambos bordes) y en el centro para mostrar/ocultar controles.
 - Barra de progreso con salto directo, grid de miniaturas, tiempo de lectura restante y precarga de páginas.

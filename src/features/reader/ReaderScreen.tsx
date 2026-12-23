@@ -58,6 +58,7 @@ import { Bookmark, getBookmarks, removeBookmark, toggleBookmark } from './bookma
 import { cachedPagePath, prefetchPages } from './pagePrefetch';
 import {
   FitMode,
+  PageLayout,
   getAutoNextEnabled,
   getNightDimmingEnabled,
   getSplitSpreads,
@@ -111,7 +112,7 @@ export function ReaderScreen({ route, navigation }: Props) {
   const [prefsLoaded, setPrefsLoaded] = useState(false);
   const [pendingStart, setPendingStart] = useState<number | undefined>(undefined);
   const [presetStatus, setPresetStatus] = useState({ series: false, library: false });
-  const [doublePage, setDoublePage] = useState(false);
+  const [pageLayout, setPageLayout] = useState<PageLayout>('single');
   const [tapZones, setTapZonesState] = useState<TapZones>('normal');
   const [readerMode, setReaderMode] = useState<ReaderMode>('paged');
   const [saving, setSaving] = useState(false);
@@ -168,7 +169,7 @@ export function ReaderScreen({ route, navigation }: Props) {
   const applyPrefs = (prefs: ReaderPrefs) => {
     setReaderMode(prefs.readerMode);
     setRtl(prefs.rtl);
-    setDoublePage(prefs.doublePage);
+    setPageLayout(prefs.pageLayout);
     setFitModeState(prefs.fitMode);
     setBackground(prefs.background);
   };
@@ -201,7 +202,7 @@ export function ReaderScreen({ route, navigation }: Props) {
     getPresetStatus(libraryId, seriesId).then(setPresetStatus);
   }, [libraryId, seriesId, prefsLoaded]);
 
-  const currentPrefs: ReaderPrefs = { readerMode, rtl, doublePage, fitMode, background };
+  const currentPrefs: ReaderPrefs = { readerMode, rtl, pageLayout, fitMode, background };
 
   const saveForScope = async (type: 'series' | 'library') => {
     await savePreset({ type, id: type === 'series' ? seriesId : libraryId! }, currentPrefs);
@@ -339,12 +340,13 @@ export function ReaderScreen({ route, navigation }: Props) {
   useEffect(() => {
     getVolumePageTurnEnabled().then(setVolumePageTurn);
   }, []);
-  // Con dobles páginas el lector se queda en horizontal; al salir o cambiar a
-  // webtoon se libera la orientación.
+  // Con «2 páginas» el lector se queda en horizontal; en «Automático» la
+  // orientación queda libre para girar según el dispositivo. Al salir o
+  // cambiar a webtoon se libera la orientación.
   useEffect(() => {
-    setReaderLandscapeLock(readerMode === 'paged' && doublePage);
+    setReaderLandscapeLock(readerMode === 'paged' && pageLayout === 'double');
     return () => setReaderLandscapeLock(false);
-  }, [readerMode, doublePage]);
+  }, [readerMode, pageLayout]);
   useEffect(() => {
     if (!volumePageTurn || readerMode !== 'paged') {
       return;
@@ -525,7 +527,7 @@ export function ReaderScreen({ route, navigation }: Props) {
           pages={pages}
           getPageSource={getPageSource}
           rtl={rtl}
-          doublePage={doublePage}
+          pageLayout={pageLayout}
           splitSpreads={splitSpreads}
           backgroundColor={backgroundColor}
           fitMode={fitMode}
@@ -801,8 +803,21 @@ export function ReaderScreen({ route, navigation }: Props) {
 
                   <Text style={styles.settingsGroup}>PÁGINAS</Text>
                   <View style={styles.settingsChips}>
-                    <ReaderChip label="1 página" active={!doublePage} onPress={() => setDoublePage(false)} />
-                    <ReaderChip label="2 páginas" active={doublePage} onPress={() => setDoublePage(true)} />
+                    <ReaderChip
+                      label="1 página"
+                      active={pageLayout === 'single'}
+                      onPress={() => setPageLayout('single')}
+                    />
+                    <ReaderChip
+                      label="2 páginas"
+                      active={pageLayout === 'double'}
+                      onPress={() => setPageLayout('double')}
+                    />
+                    <ReaderChip
+                      label="Automático"
+                      active={pageLayout === 'auto'}
+                      onPress={() => setPageLayout('auto')}
+                    />
                     <ReaderChip
                       label="Dividir dobles"
                       active={splitSpreads}

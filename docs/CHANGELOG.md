@@ -2,6 +2,13 @@
 
 Cambios por fecha, lo más nuevo arriba. Lo publicado en cada versión está en las [Releases](https://github.com/ale-dm/bunker616/releases).
 
+## 2026-12-23 (páginas automáticas al girar)
+
+- Nueva opción «Automático» en las páginas del lector, junto a «1 página» y «2 páginas»: en vertical muestra una página y en horizontal dos, según las dimensiones de la ventana (vale en móvil, tableta y pantalla dividida). No bloquea la orientación; al girar conserva la página (y la mitad si era una página apaisada dividida) sin registrar progreso ni marcar páginas como leídas por el cambio de disposición.
+- «1 página» y «2 páginas» mantienen el comportamiento manual anterior, incluido el bloqueo horizontal con «2 páginas». El valor predeterminado sigue siendo «1 página», también para instalaciones nuevas.
+- Los presets guardados con el antiguo `doublePage` booleano (por serie o biblioteca) se siguen leyendo: `true` = «2 páginas» y `false` = «1 página». Los nuevos guardan `pageLayout` (`single`, `double` o `auto`). `bunker616.readerPresets` no está en la copia de seguridad (ya pasaba antes), así que importar una copia no lo modifica.
+- Tests nuevos en `__tests__/pageGroups.test.ts` y `__tests__/localStores.test.ts`; `nice -n 19 npm run check -- --maxWorkers=2` en verde: tipos, lint sin errores (quedan avisos antiguos) y 78 tests.
+
 ## 2026-12-23 (APK de prueba más rápido)
 
 - Cada cambio que entra en `developer` compila solo su APK de prueba, y se reutiliza lo ya compilado (ccache y caché de Gradle).

@@ -95,18 +95,49 @@ describe('reader presets', () => {
     const { savePreset, resolvePrefs } = require('../src/features/reader/readerPresets');
     const base = await resolvePrefs('lib-1', 'series-1');
     expect(base.rtl).toBe(false);
-    expect(base.doublePage).toBe(false);
+    expect(base.pageLayout).toBe('single');
 
     await savePreset({ type: 'library', id: 'lib-1' }, { ...base, rtl: true });
-    await savePreset({ type: 'series', id: 'series-1' }, { ...base, rtl: false, doublePage: true });
+    await savePreset({ type: 'series', id: 'series-1' }, { ...base, rtl: false, pageLayout: 'double' });
 
     const inSeries = await resolvePrefs('lib-1', 'series-1');
     expect(inSeries.rtl).toBe(false);
-    expect(inSeries.doublePage).toBe(true);
+    expect(inSeries.pageLayout).toBe('double');
 
     const otherSeries = await resolvePrefs('lib-1', 'series-2');
     expect(otherSeries.rtl).toBe(true);
-    expect(otherSeries.doublePage).toBe(false);
+    expect(otherSeries.pageLayout).toBe('single');
+  });
+
+  it('lee los presets antiguos guardados con doublePage booleano', async () => {
+    const { savePreset, resolvePrefs } = require('../src/features/reader/readerPresets');
+    mockStore.set(
+      'bunker616.readerPresets',
+      JSON.stringify({
+        libraries: { 'lib-1': { doublePage: true, rtl: true } },
+        series: {
+          'series-1': { doublePage: false, fitMode: 'cover' },
+          'series-2': { doublePage: true, pageLayout: 'single' },
+        },
+      }),
+    );
+
+    const fromLibrary = await resolvePrefs('lib-1', 'series-other');
+    expect(fromLibrary.rtl).toBe(true);
+    expect(fromLibrary.pageLayout).toBe('double');
+
+    const fromSeries = await resolvePrefs('lib-1', 'series-1');
+    expect(fromSeries.fitMode).toBe('cover');
+    expect(fromSeries.pageLayout).toBe('single');
+
+    const explicitNewValue = await resolvePrefs('lib-1', 'series-2');
+    expect(explicitNewValue.pageLayout).toBe('single');
+
+    await savePreset({ type: 'series', id: 'series-3' }, { ...fromLibrary, pageLayout: 'auto' });
+    expect((await resolvePrefs('lib-1', 'series-3')).pageLayout).toBe('auto');
+    const stored = JSON.parse(mockStore.get('bunker616.readerPresets')!);
+    expect(stored.series['series-3'].pageLayout).toBe('auto');
+    expect(stored.series['series-3'].doublePage).toBeUndefined();
   });
 });
 
