@@ -85,10 +85,8 @@ src/
 ```bash
 npm install
 
-# Calidad
-npx tsc --noEmit
-npm run lint
-npm test
+# Calidad: tipos, lint y tests
+npm run check
 
 # Android (con un emulador corriendo o un dispositivo conectado)
 npx react-native run-android
@@ -100,7 +98,7 @@ npx react-native run-ios
 
 ## CI y releases (GitHub Actions)
 
-- **`.github/workflows/ci.yml`** ejecuta typecheck, lint y tests en cada push o PR a `main` y `develop`.
+- **`.github/workflows/ci.yml`** ejecuta typecheck, lint y tests en cada push o PR a `main` y `developer`.
 - **`.github/workflows/release.yml`** compila el APK release (`arm64-v8a`, minificado con R8) al pushear un tag `vX.Y.Z` y lo adjunta a un GitHub Release con notas generadas automáticamente:
 
 ```bash
@@ -118,7 +116,9 @@ La app usa autenticación HTTP Basic en cada petición (no sesión/cookie), comp
 
 Si tu versión de Komga cambia algún endpoint (p. ej. `/api/v2/users/me`), ajusta `src/shared/api/komga.ts`.
 
-## Flujo de trabajo (git)
+## Contribuir
 
-- `main` — rama estable; cada release se etiqueta aquí.
-- `develop` — rama de trabajo para nuevas features; se abre PR a `main` cuando está listo.
+- `main`: lo publicado; cada versión se etiqueta aquí.
+- `developer`: rama de trabajo; las PR van a esta.
+
+Ramas, PR, pruebas y versiones, en [`CONTRIBUTING.md`](CONTRIBUTING.md). Instrucciones para agentes, en [`AGENTS.md`](AGENTS.md).
