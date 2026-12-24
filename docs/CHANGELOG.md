@@ -2,6 +2,12 @@
 
 Cambios por fecha, lo más nuevo arriba. Lo publicado en cada versión está en las [Releases](https://github.com/ale-dm/bunker616/releases).
 
+## 2026-12-24 (la ficha deja de repetir la serie)
+
+- La ficha de un cómic ya no repite el nombre de la serie en el título cuando el cómic se llama igual, sin tener en cuenta mayúsculas, tildes, signos, años entre paréntesis ni el número final («nº 1», «Tomo 1», «Vol. 1», «#1»): en un tomo queda «Tomo N» debajo y en un número solo la línea de arriba. Un título que dice algo más se conserva entero; sin serie, en un one-shot o en una descarga sin conexión sigue habiendo título y la línea de arriba nunca queda vacía (#143).
+- Al compartir se usa la misma cabecera de la ficha para no repetir la serie; sin título debajo no queda hueco y el lector de pantalla lee la serie y el número en la cabecera.
+- Tests nuevos en `__tests__/comicDetail.test.ts` y `__tests__/comicScreen.test.tsx` (los dos casos de la tabla, variantes del número final, años y series que acaban en número, títulos con más texto, sin serie, one-shot, descarga sin conexión, cabecera no vacía, compartir sin repetir y lector de pantalla); `nice -n 19 npm run check -- --maxWorkers=2` en verde: tipos, lint sin errores (quedan 71 avisos antiguos) y 261 tests.
+
 ## 2026-12-24 (Inicio sin pedir todas las guías)
 
 - Inicio pide una sola vez la lista de guías y cruza sus `bookIds` con lo último leído (`getBooksInProgress` y `getBooksRead` con hasta 50 leídos recientes, este último añadido a `useHomeReading`) para ordenar «Guías de lectura» (las más recientes primero) y elegir «Sigue con…» sin pedir los cómics de todas (#142). Espera a que la lista y lo último leído hayan terminado (bien o mal) antes de pedir los cómics solo de la guía elegida; en Inicio se enseñan como mucho 10 guías (el título lleva a todas en Biblioteca) y sus tarjetas usan la petición ligera de `GuideCardItem`. En la lista de 100 guías solo se piden los cómics completos de la guía elegida, y el número de peticiones no crece con el total de guías.
