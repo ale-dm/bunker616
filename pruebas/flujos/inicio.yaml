@@ -84,6 +84,10 @@ appId: com.comicreader
 - assertVisible:
     text: "Siguiente"
     label: "Ver la etiqueta Siguiente"
+- swipe:
+    direction: UP
+    duration: 400
+    label: "Bajar para ver la fila Seguir leyendo completa"
 - takeScreenshot:
     path: "02-inicio-seguir-leyendo"
     label: "Captura de Seguir leyendo"
@@ -107,7 +111,7 @@ appId: com.comicreader
     label: "Captura de Guías de lectura"
 - scrollUntilVisible:
     element:
-      text: "Sigue con El faro de Mara"
+      text: "Los guardianes del faro, Tomo 2, 2 de 3, Vas por aquí"
     direction: DOWN
     centerElement: true
     label: "Bajar hasta Sigue con la guía"
