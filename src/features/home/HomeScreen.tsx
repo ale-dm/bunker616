@@ -2,7 +2,7 @@ import { seriesCoverUri } from '@features/library/coverStore';
 import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HomeScreenProps } from '@navigation/types';
 import { useAuth } from '@features/auth/AuthContext';
@@ -15,7 +15,7 @@ import {
   getSeriesById,
   getSeriesBooks,
 } from '@shared/api/komga';
-import { CoverImage, EmptyState, ErrorState, MediaRail, ScreenBackground, SectionHeader } from '@shared/components';
+import { CoverCard, CoverImage, CoverRow, CoverRowItem, EmptyState, ErrorState, ScreenBackground, SectionTitle } from '@shared/components';
 import { useTheme } from '@shared/theme';
 import { getFavoriteIds } from '@features/library/favorites';
 import { getSeriesLastSeen } from '@features/library/seriesSeen';
@@ -25,9 +25,16 @@ import { useOfflineMode } from '@features/offline/offlineMode';
 import { useOfflineRecords } from '@features/offline/useOfflineBook';
 import { localPageUri } from '@features/offline/offlineStore';
 import { getOfflineRecordText } from '@features/offline/offlineNaming';
-import { SeriesGridItem } from '@features/library/components/SeriesGridItem';
 import { useGridColumns } from '@shared/utils/useGridColumns';
-import { getComicText, getSeriesText } from '@shared/utils/comicNaming';
+import { getComicText } from '@shared/utils/comicNaming';
+import {
+  getBookProgressRatio,
+  getComicCoverText,
+  getSeriesCoverText,
+  getSeriesProgressLabel,
+  getSeriesProgressRatio,
+  getSeriesUnreadLabel,
+} from '@shared/utils/coverCardData';
 
 function joinLabels(...parts: Array<string | undefined>): string | undefined {
   const joined = parts.filter(Boolean).join(' · ');
@@ -36,9 +43,14 @@ function joinLabels(...parts: Array<string | undefined>): string | undefined {
 
 function OnlineHome({ navigation }: HomeScreenProps) {
   const { api, credentials } = useAuth();
-  const { colors, spacing, radii, typography } = useTheme();
+  const { colors, layout, spacing, radii, typography } = useTheme();
   const insets = useSafeAreaInsets();
   const columns = useGridColumns();
+  const { width: windowWidth } = useWindowDimensions();
+  const gridWidth = Math.max(
+    1,
+    (windowWidth - layout.screenPadding * 2 - layout.coverGap * (columns - 1)) / columns,
+  );
   const queryClient = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
 
@@ -119,53 +131,62 @@ function OnlineHome({ navigation }: HomeScreenProps) {
 
   const openSeries = (seriesId: string, title: string) => navigation.navigate('Series', { seriesId, title });
 
-  const continueItems = inProgressItems.slice(1).map(book => {
-    const text = getComicText(book);
+  const continueItems: CoverRowItem[] = inProgressItems.slice(1).map(book => {
+    const text = getComicCoverText(book);
     return {
       id: book.id,
-      title: text.seriesName || text.title || book.metadata.title || book.name,
-      subtitle: joinLabels(text.volumeLabel, text.years),
+      ...text,
+      title: text.title || book.metadata.title || book.name,
       coverUri: bookThumbnailUrl(baseUrl, book.id),
-      stack: { seriesId: book.seriesId, fromBookId: book.id },
+      progress: getBookProgressRatio(book),
+      read: book.readProgress?.completed === true,
       onPress: () => openReader(book),
     };
   });
 
-  const onDeckItems = (onDeckQuery.isError ? [] : onDeckQuery.data?.content ?? []).map(book => {
-    const text = getComicText(book);
-    return {
-      id: book.id,
-      title: text.seriesName || text.title || book.metadata.title || book.name,
-      subtitle: joinLabels(text.volumeLabel, text.years),
-      coverUri: bookThumbnailUrl(baseUrl, book.id),
-      stack: { seriesId: book.seriesId, fromBookId: book.id },
-      onPress: () => openReader(book),
-    };
-  });
+  const onDeckItems: CoverRowItem[] = (onDeckQuery.isError ? [] : onDeckQuery.data?.content ?? []).map(
+    book => {
+      const text = getComicCoverText(book);
+      return {
+        id: book.id,
+        ...text,
+        title: text.title || book.metadata.title || book.name,
+        coverUri: bookThumbnailUrl(baseUrl, book.id),
+        progress: getBookProgressRatio(book),
+        read: book.readProgress?.completed === true,
+        onPress: () => openReader(book),
+      };
+    },
+  );
 
-  const finishedItems = (finishedQuery.data?.content ?? []).map(book => {
-    const text = getComicText(book);
-    const title = text.seriesName || text.title || book.metadata.title || book.name;
+  const finishedItems: CoverRowItem[] = (finishedQuery.data?.content ?? []).map(book => {
+    const text = getComicCoverText(book);
+    const title = text.title || book.metadata.title || book.name;
     return {
       id: book.id,
+      ...text,
       title,
-      subtitle: joinLabels(text.volumeLabel, text.years),
       coverUri: bookThumbnailUrl(baseUrl, book.id),
+      progress: getBookProgressRatio(book),
+      read: true,
       onPress: () => openSeries(book.seriesId, title),
     };
   });
 
-  const followingItems = (followedQuery.data ?? []).map(({ series, newCount }) => {
-    const text = getSeriesText(series);
-    const newLabel = `${newCount} ${newCount === 1 ? 'nuevo' : 'nuevos'}`;
+  const followingItems: CoverRowItem[] = (followedQuery.data ?? []).map(({ series, newCount }) => {
+    const text = getSeriesCoverText(series);
+    const title = text.title || series.metadata.title || series.name;
     return {
       id: series.id,
-      title: text.name || series.metadata.title || series.name,
+      ...text,
+      title,
       coverUri: seriesCoverUri(baseUrl, series.id),
-      subtitle: joinLabels(text.years, newLabel),
-      subtitleTone: 'progress' as const,
-      stack: { seriesId: series.id },
-      onPress: () => openSeries(series.id, text.name || series.metadata.title || series.name),
+      stacked: true,
+      progress: getSeriesProgressRatio(series),
+      progressLabel: getSeriesProgressLabel(series),
+      highlight: getSeriesUnreadLabel(series),
+      label: `${newCount} ${newCount === 1 ? 'nuevo' : 'nuevos'}`,
+      onPress: () => openSeries(series.id, title),
     };
   });
 
@@ -173,7 +194,7 @@ function OnlineHome({ navigation }: HomeScreenProps) {
     <ScreenBackground>
       <View style={[styles.headerBanner, { paddingTop: insets.top + spacing.sm }]}>
         <View style={[styles.headerStripe, { backgroundColor: colors.progress }]} />
-        <View style={[styles.headerRow, { paddingHorizontal: spacing.lg }]}>
+        <View style={[styles.headerRow, { paddingHorizontal: layout.screenPadding }]}>
           <Text style={[typography.largeTitle, styles.headerTitle, { color: colors.label }]}>Inicio</Text>
           <TouchableOpacity accessibilityRole="button"
             onPress={() => navigation.navigate('Search')}
@@ -198,9 +219,17 @@ function OnlineHome({ navigation }: HomeScreenProps) {
           />
         }>
         {heroItem && (
-          <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.lg }}>
+          <View style={{ paddingHorizontal: layout.screenPadding, marginTop: spacing.lg }}>
             <Text style={[typography.headline, { color: colors.label, marginBottom: spacing.sm }]}>Sigue leyendo</Text>
-            <TouchableOpacity accessibilityRole="button"
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={[
+                heroHeading,
+                heroText?.volumeLabel ?? heroText?.years,
+                `Página ${heroPage} de ${heroTotal}`,
+              ]
+                .filter(Boolean)
+                .join(', ')}
               style={[
                 styles.heroCard,
                 { backgroundColor: colors.card, borderRadius: radii.lg, borderLeftColor: colors.progress },
@@ -234,11 +263,11 @@ function OnlineHome({ navigation }: HomeScreenProps) {
           </View>
         )}
 
-        {continueItems.length > 0 && <MediaRail title="En curso" items={continueItems} />}
+        {continueItems.length > 0 && <CoverRow title="En curso" items={continueItems} />}
 
-        {onDeckItems.length > 0 && <MediaRail title="A continuación" items={onDeckItems} />}
+        {onDeckItems.length > 0 && <CoverRow title="A continuación" items={onDeckItems} />}
 
-        <SectionHeader title="Añadidas recientemente" />
+        <SectionTitle title="Añadidas recientemente" />
         {hasRecent ? (
           <FlatList
             key={`grid-${columns}`}
@@ -247,14 +276,27 @@ function OnlineHome({ navigation }: HomeScreenProps) {
             numColumns={columns}
             scrollEnabled={false}
             columnWrapperStyle={styles.row}
-            contentContainerStyle={{ paddingHorizontal: spacing.lg }}
-            renderItem={({ item }) => (
-              <SeriesGridItem
-                series={item}
-                columns={columns}
-                onPress={() => openSeries(item.id, item.metadata.title || item.name)}
-              />
-            )}
+            contentContainerStyle={{ paddingHorizontal: layout.screenPadding }}
+            renderItem={({ item }) => {
+              const text = getSeriesCoverText(item);
+              const title = text.title || item.metadata.title || item.name;
+              return (
+                <CoverCard
+                  coverUri={seriesCoverUri(baseUrl, item.id)}
+                  title={title}
+                  meta={text.meta}
+                  detail={text.detail}
+                  detailTone={text.detailTone}
+                  progress={getSeriesProgressRatio(item)}
+                  progressLabel={getSeriesProgressLabel(item)}
+                  highlight={getSeriesUnreadLabel(item)}
+                  stacked
+                  width={gridWidth}
+                  onPress={() => openSeries(item.id, title)}
+                  style={styles.gridCard}
+                />
+              );
+            }}
           />
         ) : (
           recentQuery.isError ? (
@@ -264,8 +306,8 @@ function OnlineHome({ navigation }: HomeScreenProps) {
           )
         )}
 
-        {followingItems.length > 0 && <MediaRail title="Siguiendo" subtitle="Series con números nuevos" items={followingItems} />}
-        {finishedItems.length > 0 && <MediaRail title="Terminadas recientemente" items={finishedItems} />}
+        {followingItems.length > 0 && <CoverRow title="Siguiendo" subtitle="Series con números nuevos" items={followingItems} />}
+        {finishedItems.length > 0 && <CoverRow title="Terminadas recientemente" items={finishedItems} />}
       </ScrollView>
     </ScreenBackground>
   );
@@ -288,6 +330,7 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
   searchButton: { paddingHorizontal: 14, paddingVertical: 6, marginBottom: 6 },
   row: { justifyContent: 'space-between' },
+  gridCard: { marginBottom: 18 },
   heroCard: { flexDirection: 'row', overflow: 'hidden', borderLeftWidth: 4 },
   heroCover: { width: 80, aspectRatio: 2 / 3, overflow: 'hidden' },
   heroCoverImage: { width: '100%', height: '100%' },
@@ -303,16 +346,16 @@ export function HomeScreen(props: HomeScreenProps) {
 }
 
 function OfflineHome({ navigation }: HomeScreenProps) {
-  const { colors, spacing, typography } = useTheme();
+  const { colors, layout, spacing, typography } = useTheme();
   const insets = useSafeAreaInsets();
   const records = useOfflineRecords();
 
-  const items = records.map(record => {
+  const items: CoverRowItem[] = records.map(record => {
     const text = getOfflineRecordText(record);
     return {
       id: record.bookId,
       title: text.title,
-      subtitle: text.subtitle,
+      meta: text.subtitle,
       coverUri: record.pages[0] ? localPageUri(record.bookId, record.pages[0]) : '',
       onPress: () =>
         navigation.navigate('Reader', {
@@ -325,15 +368,23 @@ function OfflineHome({ navigation }: HomeScreenProps) {
 
   return (
     <ScreenBackground>
-      <View style={[styles.headerRow, { paddingTop: insets.top + spacing.sm, paddingHorizontal: spacing.lg }]}>
+      <View
+        style={[
+          styles.headerRow,
+          { paddingTop: insets.top + spacing.sm, paddingHorizontal: layout.screenPadding },
+        ]}>
         <Text style={[typography.largeTitle, styles.headerTitle, { color: colors.label }]}>Inicio</Text>
       </View>
-      <Text style={[typography.footnote, { color: colors.secondaryLabel, paddingHorizontal: spacing.lg }]}>
+      <Text
+        style={[
+          typography.footnote,
+          { color: colors.secondaryLabel, paddingHorizontal: layout.screenPadding },
+        ]}>
         Modo sin conexión: solo se muestran los números descargados.
       </Text>
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xl }}>
         {items.length > 0 ? (
-          <MediaRail title="Descargados" items={items} />
+          <CoverRow title="Descargados" items={items} />
         ) : (
           <EmptyState message="No tienes números descargados. Desactiva el modo sin conexión en Ajustes para explorar." />
         )}

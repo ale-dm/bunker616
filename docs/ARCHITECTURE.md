@@ -33,7 +33,8 @@ src/
     settings/           # ajustes, copia de seguridad y gestión de servidores
   shared/
     api/                 # cliente axios + llamadas REST a Komga
-    components/          # UI genérica reutilizable (CoverImage, Badge, MediaRail,
+    components/          # UI genérica reutilizable (CoverImage, CoverCard,
+                         # CoverRow, LargeCard, GuideCard, CharacterCircle,
                          # ScreenBackground, ...)
     native/              # puentes nativos opcionales (notificaciones, compartir)
     theme/               # paleta, tipografía Geist/Anton, medidas y ThemeProvider
