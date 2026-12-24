@@ -66,10 +66,6 @@ yarn-error.log
 # testing
 /coverage
 
-# pruebas de la app en el simulador (capturas y salida de Maestro)
-/pruebas/salida/
-/capturas/
-
 # Yarn
 .yarn/*
 !.yarn/patches
