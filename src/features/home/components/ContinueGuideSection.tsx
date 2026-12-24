@@ -2,17 +2,16 @@ import React from 'react';
 import { useAuth } from '@features/auth/AuthContext';
 import { parseGuideName } from '@features/guides/guideText';
 import { CoverRow } from '@shared/components';
-import { getContinueGuide, getContinueGuideItems } from '../homeData';
+import { getContinueGuideItems } from '../homeData';
 import { makeBookCoverItem } from '../homeCoverItems';
 import type { HomeSectionProps } from '../homeSections';
 import { useHomeGuides } from '../useHomeGuides';
 
 // «Sigue con <guía a medias>»: por dónde vas y los siguientes cómics en el
-// orden de la guía. Reutiliza los cómics de la consulta de guías.
+// orden de la guía. Usa la lista de guías y pide solo los cómics de la elegida.
 export function ContinueGuideSection({ navigation }: HomeSectionProps) {
   const { credentials } = useAuth();
-  const { sortedEntries } = useHomeGuides();
-  const entry = getContinueGuide(sortedEntries);
+  const { continueEntry: entry } = useHomeGuides();
   if (!entry) {
     return null;
   }

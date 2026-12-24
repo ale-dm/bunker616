@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, Alert, Text } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Text } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 
 const mockThemeState = { dark: true };
@@ -160,28 +160,7 @@ describe('GuidesSection de Inicio', () => {
   it('pinta las guías, abre una y lleva a todas', () => {
     const guide1 = { id: 'g1', name: 'Evento: La noche sin luz', bookIds: ['b1'] };
     const guide2 = { id: 'g2', name: 'La Zarpa', bookIds: ['b2'] };
-    mockGuidesState.data = [
-      {
-        guide: guide2,
-        books: [{ id: 'b2', metadata: { title: 'b2', number: '1' }, readProgress: undefined }],
-        readCount: 0,
-        totalCount: 1,
-        hasOwnCover: false,
-      },
-      {
-        guide: guide1,
-        books: [
-          {
-            id: 'b1',
-            metadata: { title: 'b1', number: '1' },
-            readProgress: { completed: true, page: 24 },
-          },
-        ],
-        readCount: 1,
-        totalCount: 2,
-        hasOwnCover: false,
-      },
-    ];
+    mockGuidesState.data = [guide1, guide2];
     const tree = render(
       <HomeGuidesSection navigation={navigation} onOpenGuide={onOpenGuide} onSeeAll={onSeeAll} />,
     );
@@ -197,9 +176,26 @@ describe('GuidesSection de Inicio', () => {
       .at(-1);
     act(() => seeAll!.props.onPress());
     expect(onSeeAll).toHaveBeenCalledTimes(1);
-    // La guía empezada va delante de la que no se ha empezado.
+    // Sin lecturas recientes se conserva el orden de Komga.
     const items = tree.root.findAll(node => typeof node.props.accessibilityLabel === 'string' && node.props.accessibilityLabel.startsWith('abrir '));
     expect(items[0].props.accessibilityLabel).toBe('abrir g1');
+    act(() => tree.unmount());
+  });
+
+  it('en Inicio enseña como mucho diez guías', () => {
+    mockGuidesState.data = Array.from({ length: 15 }, (_, index) => ({
+      id: `g${index}`,
+      name: `Guía ${index}`,
+      bookIds: [`b${index}`],
+    }));
+    const tree = render(
+      <HomeGuidesSection navigation={navigation} onOpenGuide={onOpenGuide} onSeeAll={onSeeAll} />,
+    );
+    const list = tree.root.findByType(FlatList);
+    expect(list.props.data).toHaveLength(10);
+    expect(list.props.data.map((entry: { guide: { id: string } }) => entry.guide.id)).toEqual(
+      Array.from({ length: 10 }, (_, index) => `g${index}`),
+    );
     act(() => tree.unmount());
   });
 });
