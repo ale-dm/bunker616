@@ -16,7 +16,7 @@ Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con Re
 - Cabecera con el logotipo BUNKER616 y, debajo, una tarjeta grande con lo último leído (o lo que toca después si no hay nada en curso): «Seguir leyendo» abre el lector y «Ver ficha» la ficha del cómic.
 - **Seguir leyendo** junta lo que está a medias y lo que toca después de lo terminado (etiqueta «Siguiente»), sin repetir el cómic de la tarjeta.
 - **Novedades en lo que sigues** (series favoritas con números nuevos), **Guías de lectura** (primero las empezadas), **Sigue con…** (la guía a medias, con «Vas por aquí» y la posición), **Más de…** (otras series del autor de lo último leído) y **Recién llegadas a tu Komga** en fila horizontal.
-- Las secciones sin datos no aparecen; lo que lleva más de 60 días sin tocarse no ocupa la tarjeta ni los primeros puestos; las que fallan no tapan a las demás y no desaparecen mientras recargan.
+- Las secciones sin datos no aparecen; lo que lleva más de 60 días sin tocarse no ocupa la tarjeta ni los primeros puestos, pero sigue al final de «Seguir leyendo»; las que fallan no tapan a las demás y no desaparecen mientras recargan.
 - Sin conexión se muestran los números descargados.
 - Avisos locales de números nuevos de tus favoritos al abrir la app.
 

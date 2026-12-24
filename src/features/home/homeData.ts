@@ -51,7 +51,9 @@ export interface ContinueReadingEntry {
 }
 
 // Junta «En curso» y «A continuación» en una sola fila, sin repetir el cómic
-// de la tarjeta ni los cómics que ya aparecen en otra lista.
+// de la tarjeta ni los cómics que ya aparecen en otra lista. Lo que lleva más
+// de 60 días sin tocarse no queda fuera: va al final, detrás de lo reciente y
+// de los «Siguiente».
 export function getContinueReadingBooks(
   inProgress: readonly Book[],
   onDeck: readonly Book[],
@@ -62,22 +64,27 @@ export function getContinueReadingBooks(
   if (heroId) {
     seen.add(heroId);
   }
-  const entries: ContinueReadingEntry[] = [];
-  for (const book of inProgress) {
-    if (!isRecentlyTouched(book, now) || seen.has(book.id)) {
-      continue;
+  const recent: ContinueReadingEntry[] = [];
+  const stale: ContinueReadingEntry[] = [];
+  const addBook = (book: Book, next: boolean) => {
+    if (seen.has(book.id)) {
+      return;
     }
     seen.add(book.id);
-    entries.push({ book, next: false });
+    const entry = { book, next };
+    if (isRecentlyTouched(book, now)) {
+      recent.push(entry);
+    } else {
+      stale.push(entry);
+    }
+  };
+  for (const book of inProgress) {
+    addBook(book, false);
   }
   for (const book of onDeck) {
-    if (!isRecentlyTouched(book, now) || seen.has(book.id)) {
-      continue;
-    }
-    seen.add(book.id);
-    entries.push({ book, next: true });
+    addBook(book, true);
   }
-  return entries;
+  return [...recent, ...stale];
 }
 
 export interface HomeGuideEntry {

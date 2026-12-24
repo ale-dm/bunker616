@@ -24,7 +24,10 @@ export function useHomeReading() {
   return {
     inProgressQuery,
     onDeckQuery,
-    inProgress: inProgressQuery.isError ? [] : inProgressQuery.data?.content ?? [],
-    onDeck: onDeckQuery.isError ? [] : onDeckQuery.data?.content ?? [],
+    inProgress: inProgressQuery.data?.content ?? [],
+    onDeck: onDeckQuery.data?.content ?? [],
+    // La tarjeta no se elige hasta que ambas consultas han terminado (bien o
+    // mal), para no enseñar On Deck y saltar después a En curso.
+    ready: !inProgressQuery.isLoading && !onDeckQuery.isLoading,
   };
 }

@@ -3,6 +3,7 @@ import renderer, { act } from 'react-test-renderer';
 import { Text } from 'react-native';
 
 const mockQueries: Record<string, any> = {};
+const mockQueryKeys: string[] = [];
 const mockQueryClient = { invalidateQueries: jest.fn() };
 const mockOfflineState = { enabled: false, records: [] as any[] };
 
@@ -23,13 +24,18 @@ jest.mock('../src/shared/theme', () => {
 });
 
 jest.mock('@tanstack/react-query', () => ({
-  useQuery: (options: { queryKey: unknown[] }) =>
-    mockQueries[JSON.stringify(options.queryKey)] ?? {
-      data: undefined,
-      isLoading: false,
-      isError: false,
-      refetch: jest.fn(),
-    },
+  useQuery: (options: { queryKey: unknown[] }) => {
+    const key = JSON.stringify(options.queryKey);
+    mockQueryKeys.push(key);
+    return (
+      mockQueries[key] ?? {
+        data: undefined,
+        isLoading: false,
+        isError: false,
+        refetch: jest.fn(),
+      }
+    );
+  },
   useQueryClient: () => mockQueryClient,
 }));
 
@@ -276,6 +282,7 @@ function emptyHomeQueries() {
   for (const key of Object.keys(mockQueries)) {
     delete mockQueries[key];
   }
+  mockQueryKeys.length = 0;
   setQuery(['home', 'in-progress'], { data: { content: [] } });
   setQuery(['home', 'on-deck'], { data: { content: [] } });
   setQuery(['home', 'recent'], { data: { content: [] } });
@@ -323,9 +330,14 @@ describe('Inicio nuevo', () => {
     expect(
       tree.root.findAll(node => node.props.accessibilityLabel === 'item Seguir leyendo hero'),
     ).toHaveLength(0);
-    expect(
-      tree.root.findAll(node => node.props.accessibilityLabel === 'item Seguir leyendo stale'),
-    ).toHaveLength(0);
+    const staleRow = tree.root
+      .findAll(
+        node =>
+          node.props.accessibilityLabel === 'item Seguir leyendo stale' &&
+          typeof node.props.onPress === 'function',
+      )
+      .at(-1);
+    expect(staleRow).toBeDefined();
     const activeRow = tree.root
       .findAll(
         node =>
@@ -428,6 +440,65 @@ describe('Inicio nuevo', () => {
       title: 'b2',
       guide: { readListId: 'g1', title: 'Evento: La noche sin luz' },
     });
+    act(() => tree.unmount());
+  });
+
+  it('si falla el refresco usa los datos que ya tenía en las secciones', () => {
+    setQuery(['home', 'in-progress'], {
+      data: { content: [book('hero', { page: 12, authors: [{ name: 'Ana Rius', role: 'writer' }] })] },
+      isError: true,
+    });
+    setQuery(['home', 'on-deck'], { data: { content: [book('next')] }, isError: true });
+    setQuery(['home', 'following'], {
+      data: [{ series: series('s1', 'Seguida'), newCount: 2 }],
+      isError: true,
+    });
+    setQuery(['home', 'author', 'Ana Rius'], {
+      data: { content: [series('s2', 'Otra serie')] },
+      isError: true,
+    });
+    setQuery(['home', 'recent'], {
+      data: { content: [series('s3', 'Recién')] },
+      isError: true,
+    });
+
+    const tree = renderHome();
+    const allTexts = texts(tree);
+    expect(allTexts).toContain('Serie hero');
+    expect(allTexts).toContain('Seguir leyendo');
+    expect(allTexts).toContain('Novedades en lo que sigues');
+    expect(allTexts).toContain('Más de Ana Rius');
+    expect(allTexts).toContain('Recién llegadas a tu Komga');
+    expect(allTexts).not.toContain('No se pudo cargar. Revisa la conexión con el servidor.');
+    act(() => tree.unmount());
+  });
+
+  it('no elige la tarjeta hasta que En curso y On Deck han terminado', () => {
+    setQuery(['home', 'in-progress'], { data: undefined, isLoading: true });
+    setQuery(['home', 'on-deck'], {
+      data: {
+        content: [
+          book('next', { title: 'Siguiente', authors: [{ name: 'Autor OnDeck', role: 'writer' }] }),
+        ],
+      },
+    });
+    setQuery(['home', 'recent'], { data: { content: [series('s1')] } });
+
+    const tree = renderHome();
+    expect(texts(tree)).not.toContain('Serie next');
+    expect(texts(tree)).not.toContain('Más de Autor OnDeck');
+    expect(mockQueryKeys).not.toContain(JSON.stringify(['home', 'author', 'Autor OnDeck']));
+
+    // Cuando termina (aunque sea con error), ya se puede elegir On Deck.
+    setQuery(['home', 'in-progress'], { data: undefined, isError: true, isLoading: false });
+    setQuery(['home', 'author', 'Autor OnDeck'], {
+      data: { content: [series('s2', 'Otra serie')] },
+    });
+    act(() => {
+      tree.update(<HomeScreen navigation={navigation as never} route={{} as never} />);
+    });
+    expect(texts(tree)).toContain('Serie next');
+    expect(texts(tree)).toContain('Más de Autor OnDeck');
     act(() => tree.unmount());
   });
 

@@ -40,7 +40,7 @@ export function FollowingUpdatesSection({ navigation }: HomeSectionProps) {
   });
 
   const baseUrl = credentials?.baseUrl ?? '';
-  const items = (followedQuery.isError ? [] : followedQuery.data ?? []).map(({ series, newCount }) =>
+  const items = (followedQuery.data ?? []).map(({ series, newCount }) =>
     makeSeriesCoverItem({
       series,
       baseUrl,

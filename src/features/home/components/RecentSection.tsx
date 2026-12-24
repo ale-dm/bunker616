@@ -17,7 +17,7 @@ export function RecentSection({ navigation }: HomeSectionProps) {
   });
 
   const baseUrl = credentials?.baseUrl ?? '';
-  const seriesList = recentQuery.isError ? [] : recentQuery.data?.content ?? [];
+  const seriesList = recentQuery.data?.content ?? [];
 
   if (seriesList.length === 0) {
     if (recentQuery.isError) {

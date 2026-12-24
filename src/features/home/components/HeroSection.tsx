@@ -14,7 +14,10 @@ import { useHomeReading } from '../useHomeReading';
 export function HeroSection({ navigation }: HomeSectionProps) {
   const { credentials } = useAuth();
   const { layout, spacing } = useTheme();
-  const { inProgress, onDeck } = useHomeReading();
+  const { inProgress, onDeck, ready } = useHomeReading();
+  if (!ready) {
+    return null;
+  }
   const hero = selectHeroBook(inProgress, onDeck);
   if (!hero) {
     return null;

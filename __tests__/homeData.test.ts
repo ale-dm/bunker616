@@ -65,7 +65,7 @@ describe('regla de 60 días y tarjeta de Inicio', () => {
     expect(selectHeroBook([stale], [], NOW)).toBeUndefined();
   });
 
-  it('la fila «Seguir leyendo» junta las dos listas, no repite la tarjeta y marca lo siguiente', () => {
+  it('la fila «Seguir leyendo» junta las listas, no repite la tarjeta y deja lo viejo al final', () => {
     const hero = book('hero', { page: 12, readDate: daysAgo(1) });
     const active = book('active', { page: 4, readDate: daysAgo(3) });
     const stale = book('stale', { page: 4, readDate: daysAgo(100) });
@@ -76,6 +76,7 @@ describe('regla de 60 días y tarjeta de Inicio', () => {
     expect(entries.map(entry => [entry.book.id, entry.next])).toEqual([
       ['active', false],
       ['next', true],
+      ['stale', false],
     ]);
   });
 });

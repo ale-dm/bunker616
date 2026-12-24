@@ -14,8 +14,8 @@ import { useHomeReading } from '../useHomeReading';
 // Si Komga no trae autores, la sección no aparece.
 export function AuthorSection({ navigation }: HomeSectionProps) {
   const { api, credentials } = useAuth();
-  const { inProgress, onDeck } = useHomeReading();
-  const hero = selectHeroBook(inProgress, onDeck);
+  const { inProgress, onDeck, ready } = useHomeReading();
+  const hero = ready ? selectHeroBook(inProgress, onDeck) : undefined;
   const author = getPrimaryAuthor(hero?.book);
 
   const authorQuery = useQuery({
@@ -29,12 +29,12 @@ export function AuthorSection({ navigation }: HomeSectionProps) {
     retry: false,
   });
 
-  if (!author) {
+  if (!ready || !author) {
     return null;
   }
 
   const baseUrl = credentials?.baseUrl ?? '';
-  const seriesList = (authorQuery.isError ? [] : authorQuery.data?.content ?? []).filter(
+  const seriesList = (authorQuery.data?.content ?? []).filter(
     series => series.id !== hero?.book.seriesId,
   );
   const items = seriesList.map(series =>

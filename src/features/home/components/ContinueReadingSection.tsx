@@ -11,8 +11,11 @@ import { useHomeReading } from '../useHomeReading';
 // que toca después de lo terminado. Nunca repite el cómic de la tarjeta.
 export function ContinueReadingSection({ navigation }: HomeSectionProps) {
   const { credentials } = useAuth();
-  const { inProgressQuery, onDeckQuery, inProgress, onDeck } = useHomeReading();
+  const { inProgressQuery, onDeckQuery, inProgress, onDeck, ready } = useHomeReading();
   const baseUrl = credentials?.baseUrl ?? '';
+  if (!ready) {
+    return null;
+  }
   const hero = selectHeroBook(inProgress, onDeck);
   const entries = getContinueReadingBooks(inProgress, onDeck, hero?.book.id);
   const items = entries.map(entry =>
