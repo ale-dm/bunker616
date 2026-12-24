@@ -13,18 +13,24 @@ appId: com.comicreader
 - inputText:
     text: "http://10.0.2.2:25600"
     label: "Escribir la URL del Komga de prueba"
+- hideKeyboard:
+    label: "Cerrar el teclado tras la URL"
 - tapOn:
     text: "Email"
     label: "Tocar el email"
 - inputText:
     text: "lector@bunker616.test"
     label: "Escribir el email de prueba"
+- hideKeyboard:
+    label: "Cerrar el teclado tras el email"
 - tapOn:
     text: "Contraseña"
     label: "Tocar la contraseña"
 - inputText:
     text: "clave-de-pruebas-616"
     label: "Escribir la contraseña correcta"
+- hideKeyboard:
+    label: "Cerrar el teclado tras la contraseña correcta"
 - tapOn:
     text: "Conectar"
     label: "Conectar con el Komga de prueba"
