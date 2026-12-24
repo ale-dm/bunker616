@@ -4,8 +4,8 @@ El plan: qué toca, en qué orden y qué necesita saber quien lo encarga. Actual
 
 ## 1. Dónde estamos
 
-- Última versión publicada: v0.5.0 (2026-12-24). `developer` no lleva cambios de la app sin publicar.
-- Empieza el rediseño (#125). La referencia es [diseno/REDISENO.md](diseno/REDISENO.md): colores, medidas, textos y pantallas.
+- Última versión publicada: v0.5.0 (2026-12-24). `developer` lleva sin publicar la fase 1 entera: #113, #114, #115, #103, #117, #116 y #118.
+- El rediseño (#125) está en marcha. La referencia es [diseno/REDISENO.md](diseno/REDISENO.md): colores, medidas, textos y pantallas.
 - Quedan casos sueltos de T-05 y T-06 en [TAREAS.md](planificacion/TAREAS.md). No frenan nada.
 
 ## 2. Cómo se sigue este plan
@@ -20,9 +20,14 @@ El plan: qué toca, en qué orden y qué necesita saber quien lo encarga. Actual
 
 ### Fase 1 · Lo que más se ve
 
-No queda ninguna tarea: #118 está en «Lo que ya está hecho».
+Las pantallas están hechas. Quedan dos arreglos antes de publicar:
 
-**Al terminar la fase 1:** APK de prueba, y proponer al usuario publicar versión. No antes, para no mezclar dos aspectos.
+| Issue | Qué deja para las siguientes | Dónde empieza | A tener en cuenta |
+|---|---|---|---|
+| #142 Inicio pide todas las guías | Saber qué guía se está leyendo sin pedir los cómics de todas | `src/features/home/useHomeGuides.ts`, `homeData.ts` y `homeRefresh.ts` | Con 91 guías son 186 peticiones y 18,6 MB por visita. Las secciones siguen separadas, que #111 las mueve |
+| #143 La ficha repite la serie en el título | | `getFichaHeaderText`, en `src/shared/utils/comicDetail.ts` | Solo textos |
+
+**Al terminar la fase 1:** APK de prueba, pruebas T-07 a T-11 de [TAREAS.md](planificacion/TAREAS.md) y proponer al usuario publicar versión. Lo que falle en esas pruebas se arregla antes de publicar.
 
 ### Fase 2 · Sin conexión
 
