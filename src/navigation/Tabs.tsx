@@ -58,6 +58,7 @@ export function Tabs() {
         tabBarBackground: TabBarBackground,
         tabBarLabelStyle: typography.caption,
         tabBarAllowFontScaling: false,
+        tabBarHideOnKeyboard: true,
       }}>
       <Tab.Screen
         name="HomeTab"

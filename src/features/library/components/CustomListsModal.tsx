@@ -73,7 +73,7 @@ export function CustomListsModal({ visible, onClose, seriesId, browseListId, onO
         onPress={onClose}>
         <TouchableOpacity accessibilityRole="button"
           activeOpacity={1}
-          style={[styles.sheet, { backgroundColor: colors.secondaryBackground, borderRadius: radii.lg }]}>
+          style={[styles.sheet, { backgroundColor: colors.floatingSurface, borderRadius: radii.lg }]}>
           <Text style={[typography.headline, { color: colors.label, marginBottom: spacing.md }]}>{title}</Text>
 
           {browseList ? (

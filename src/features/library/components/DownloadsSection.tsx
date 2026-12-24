@@ -40,7 +40,7 @@ export function DownloadsSection() {
         contentContainerStyle={{ paddingTop: spacing.sm, paddingBottom: spacing.xl }}
         ListEmptyComponent={<EmptyState message="No tienes números descargados. Puedes descargarlos desde el lector." />}
         renderItem={({ item }) => (
-          <View style={[styles.row, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md }]}>
+          <View style={[styles.row, { backgroundColor: colors.floatingSurface, borderRadius: radii.md }]}>
             <TouchableOpacity
               accessibilityRole="button"
               onPress={() => openBook(item)}

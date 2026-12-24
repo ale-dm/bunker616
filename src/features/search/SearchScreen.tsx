@@ -1,7 +1,7 @@
 import { seriesCoverUri } from '@features/library/coverStore';
 import React, { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { addSearchTerm, clearSearchHistory, getSearchHistory } from './searchHistory';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,6 +17,8 @@ const RESULT_LIMIT = 12;
 
 export function SearchScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const route = useRoute();
+  const isTab = route.name === 'ExploreTab';
   const { api, credentials } = useAuth();
   const { colors, spacing, radii, typography } = useTheme();
   const insets = useSafeAreaInsets();
@@ -73,11 +75,13 @@ export function SearchScreen() {
   return (
     <ScreenBackground style={{ paddingTop: insets.top }}>
       <View style={[styles.header, { paddingHorizontal: spacing.lg }]}>
-        <TouchableOpacity accessibilityRole="button" onPress={() => navigation.goBack()} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-          <Text style={[typography.body, { color: colors.textHighlight }]}>‹ Volver</Text>
-        </TouchableOpacity>
+        {!isTab && (
+          <TouchableOpacity accessibilityRole="button" onPress={() => navigation.goBack()} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <Text style={[typography.body, { color: colors.textHighlight }]}>‹ Volver</Text>
+          </TouchableOpacity>
+        )}
         <TextInput
-          autoFocus
+          autoFocus={!isTab}
           value={input}
           onChangeText={setInput}
           onSubmitEditing={() => remember(input)}

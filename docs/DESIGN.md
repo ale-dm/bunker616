@@ -24,12 +24,13 @@ Todo sale de `src/shared/theme/colors.ts` con `useTheme()`. No hay colores suelt
 | `buttonPrimary` / `buttonPrimaryText` | `#3A53FF` / blanco | igual |
 | `buttonContrast` / `buttonContrastText` (botón blanco) | `#F2F2F5` / `#0A0A0C` | `#0B0F24` / blanco |
 | `buttonSecondary` (botón secundario y chips) | blanco al 10 % | `#EEF0FA` |
+| `floatingSurface` (hojas, menús y tarjetas que flotan) | `#101736` opaco | `#EEF0FA` opaco |
 | `line` | blanco al 14 % | `#D9DCEA` |
 | `coverLabelGradient` / `coverLabelText` | `#6A35EE` → `#2F5FFF` / blanco | igual |
 | `tabBar` / `tabBarGradient` | `#141D68` / degradado a `#283DBA` | `#FFFFFF` / `undefined` |
 | `tabBarActive` / `tabBarInactive` | `#F6F6F7` / `#C2C5D4` | `#2F45E0` / `#4D5268` |
 
-También hay tokens de superficie y semánticos (`surface`, `surfaceMuted`, `danger`, `success`, `progress`, `overlay`, `coverProgressTrack`) y alias con los nombres anteriores (`label`, `secondaryLabel`, `accent`, `secondaryBackground`…) mientras #123 termina de unificar las pantallas.
+Las hojas y menús modales, las tarjetas de Ajustes y las filas de listas usan `floatingSurface`, que es opaca en claro y en oscuro para que no se lea el texto que queda detrás; el blanco al 10 % de `buttonSecondary` queda para botones, chips, campos y controles, no para superficies que flotan. También hay tokens de superficie y semánticos (`surface`, `surfaceMuted`, `danger`, `success`, `progress`, `overlay`, `coverProgressTrack`) y alias con los nombres anteriores (`label`, `secondaryLabel`, `accent`, `secondaryBackground`…) mientras #123 termina de unificar las pantallas.
 
 ## Tipografía y fuentes
 
@@ -62,7 +63,7 @@ Escala de la referencia en `src/shared/theme/typography.ts`:
 
 ## Barra inferior
 
-`src/navigation/Tabs.tsx` monta cuatro pestañas: **Inicio**, **Explorar**, **Biblioteca** y **Ajustes**. La barra es opaca y lleva `tabBarBackground` con el degradado `#141D68 → #283DBA` en oscuro o blanca con línea superior en claro; deja que `@react-navigation/bottom-tabs` aplique los márgenes seguros de Android (gestos y botones). Los iconos están en `src/navigation/TabIcon.tsx` (sin librería externa). «Explorar» abre de momento `SearchScreen`; #122 lo sustituirá.
+`src/navigation/Tabs.tsx` monta cuatro pestañas: **Inicio**, **Explorar**, **Biblioteca** y **Ajustes**. La barra es opaca y lleva `tabBarBackground` con el degradado `#141D68 → #283DBA` en oscuro o blanca con línea superior en claro; deja que `@react-navigation/bottom-tabs` aplique los márgenes seguros de Android (gestos y botones) y se oculta al abrir el teclado para no tapar el buscador. Los iconos están en `src/navigation/TabIcon.tsx` (sin librería externa). «Explorar» abre de momento `SearchScreen`; #122 lo sustituirá. Como pestaña no enseña «Volver» ni enfoca el campo al entrar; abierto desde el botón Buscar de Inicio (Stack) sí conserva «Volver» y el foco automático.
 
 ## Ejemplo de uso
 

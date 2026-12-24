@@ -29,6 +29,8 @@ export interface ColorPalette {
   tabBarActive: string;
   tabBarInactive: string;
   // Superficies y colores semánticos
+  /** Superficie opaca para hojas, menús, modales y tarjetas que flotan. */
+  floatingSurface: string;
   surface: string;
   surfaceMuted: string;
   danger: string;
@@ -56,6 +58,7 @@ type CorePalette = Omit<
   | 'accent'
   | 'secondaryBackground'
   | 'tertiaryBackground'
+  | 'surface'
   | 'card'
 >;
 
@@ -69,7 +72,8 @@ function withLegacyAliases(core: CorePalette): ColorPalette {
     accent: core.textHighlight,
     secondaryBackground: core.buttonSecondary,
     tertiaryBackground: core.surfaceMuted,
-    card: core.surface,
+    surface: core.floatingSurface,
+    card: core.floatingSurface,
   };
 }
 
@@ -92,7 +96,7 @@ const lightCore: CorePalette = {
   tabBarGradient: undefined,
   tabBarActive: '#2F45E0',
   tabBarInactive: '#4D5268',
-  surface: '#EEF0FA',
+  floatingSurface: '#EEF0FA',
   surfaceMuted: '#D9DCEA',
   danger: '#FF3B30',
   success: '#34C759',
@@ -121,7 +125,7 @@ const darkCore: CorePalette = {
   tabBarGradient: 'linear-gradient(180deg, #141D68 0%, #283DBA 100%)',
   tabBarActive: '#F6F6F7',
   tabBarInactive: '#C2C5D4',
-  surface: 'rgba(255,255,255,0.10)',
+  floatingSurface: '#101736',
   surfaceMuted: 'rgba(255,255,255,0.14)',
   danger: '#FF453A',
   success: '#30D158',

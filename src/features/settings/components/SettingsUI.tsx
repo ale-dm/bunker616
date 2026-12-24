@@ -44,7 +44,7 @@ export function SectionLabel({ children }: { children: React.ReactNode }) {
 export function SettingsCard({ children }: { children: React.ReactNode }) {
   const { colors, radii } = useTheme();
   return (
-    <View style={[styles.card, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md }]}>
+    <View style={[styles.card, { backgroundColor: colors.floatingSurface, borderRadius: radii.md }]}>
       {children}
     </View>
   );
@@ -89,7 +89,7 @@ export function ActionRow({ label, onPress, danger, first }: ActionRowProps) {
       style={[
         styles.card,
         {
-          backgroundColor: colors.secondaryBackground,
+          backgroundColor: colors.floatingSurface,
           borderRadius: 12,
           marginTop: first ? 0 : spacing.xs,
         },

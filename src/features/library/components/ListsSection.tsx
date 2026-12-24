@@ -43,7 +43,7 @@ export function ListsSection({ onOpenSeries }: Props) {
             onPress={() => openModal(item.id)}
             accessibilityRole="button"
             accessibilityLabel={`Abrir lista ${item.name}`}
-            style={[styles.row, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md, marginBottom: spacing.sm }]}>
+            style={[styles.row, { backgroundColor: colors.floatingSurface, borderRadius: radii.md, marginBottom: spacing.sm }]}>
             <View style={{ flex: 1 }}>
               <Text style={[typography.bodyStrong, { color: colors.label }]} numberOfLines={1}>
                 {item.name}

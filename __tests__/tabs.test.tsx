@@ -69,6 +69,7 @@ describe('barra inferior', () => {
     expect(mockScreens.map(screen => screen.options.title)).toEqual(['Inicio', 'Explorar', 'Biblioteca', 'Ajustes']);
     expect(mockScreens[1].component).toBe(SearchScreen);
     expect(mockScreenOptions.tabBarAllowFontScaling).toBe(false);
+    expect(mockScreenOptions.tabBarHideOnKeyboard).toBe(true);
     act(() => tree.unmount());
   });
 

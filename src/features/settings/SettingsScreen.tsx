@@ -71,7 +71,7 @@ export function SettingsScreen({ navigation }: SettingsScreenProps) {
 
       <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xl }}>
         <SectionLabel>CUENTA</SectionLabel>
-        <View style={[styles.card, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md }]}>
+        <View style={[styles.card, { backgroundColor: colors.floatingSurface, borderRadius: radii.md }]}>
           <MenuRow
             first
             label="Servidores"
@@ -85,7 +85,7 @@ export function SettingsScreen({ navigation }: SettingsScreenProps) {
         </View>
 
         <SectionLabel>PREFERENCIAS</SectionLabel>
-        <View style={[styles.card, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md }]}>
+        <View style={[styles.card, { backgroundColor: colors.floatingSurface, borderRadius: radii.md }]}>
           <MenuRow
             first
             label="Lectura"
@@ -107,7 +107,7 @@ export function SettingsScreen({ navigation }: SettingsScreenProps) {
         </View>
 
         <SectionLabel>DATOS</SectionLabel>
-        <View style={[styles.card, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md }]}>
+        <View style={[styles.card, { backgroundColor: colors.floatingSurface, borderRadius: radii.md }]}>
           <MenuRow first label="Copia de seguridad y caché" onPress={() => navigation.navigate('SettingsData')} />
           {biometrySupported && (
             <MenuRow label="Seguridad" onPress={() => navigation.navigate('SettingsSecurity')} />

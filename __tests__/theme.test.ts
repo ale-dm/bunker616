@@ -38,6 +38,14 @@ describe('tema del rediseño', () => {
     expect(lightColors.tabBarGradient).toBeUndefined();
   });
 
+  it('la superficie flotante es opaca en claro y oscuro', () => {
+    for (const colors of [lightColors, darkColors]) {
+      expect(colors.floatingSurface).toMatch(/^#[0-9A-Fa-f]{6}$/);
+    }
+    expect(lightColors.floatingSurface).toBe('#EEF0FA');
+    expect(darkColors.floatingSurface).toBe('#101736');
+  });
+
   it('las medidas de márgenes y piezas salen del tema', () => {
     expect(layout.screenPadding).toBe(20);
     expect(layout.sectionGap).toBe(30);

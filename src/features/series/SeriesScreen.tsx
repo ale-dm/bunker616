@@ -544,7 +544,7 @@ export function SeriesScreen({ route, navigation }: Props) {
           onPress={() => setShowMenu(false)}>
           <TouchableOpacity
             activeOpacity={1}
-            style={[styles.menuSheet, { backgroundColor: colors.secondaryBackground, borderRadius: radii.lg }]}>
+            style={[styles.menuSheet, { backgroundColor: colors.floatingSurface, borderRadius: radii.lg }]}>
             <Text style={[typography.headline, { color: colors.label, marginBottom: spacing.sm }]}>
               Opciones de la serie
             </Text>
