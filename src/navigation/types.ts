@@ -19,6 +19,7 @@ export type TabParamList = {
 export type RootStackParamList = {
   Tabs: NavigatorScreenParams<TabParamList> | undefined;
   Series: { seriesId: string; title: string };
+  Comic: { bookId: string; title?: string; guide?: GuideContext };
   Guide: { readListId: string; title: string };
   Collection: { collectionId: string; title: string };
   Reader: { bookId: string; title: string; seriesId: string; guide?: GuideContext };

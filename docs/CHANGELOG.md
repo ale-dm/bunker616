@@ -2,6 +2,19 @@
 
 Cambios por fecha, lo más nuevo arriba. Lo publicado en cada versión está en las [Releases](https://github.com/ale-dm/bunker616/releases).
 
+## 2026-12-24 (arreglos de la ficha de un cómic)
+
+- Arreglo: `updateReadProgress` (`src/shared/api/komga.ts`) envía `DELETE /api/v1/books/{bookId}/read-progress` cuando `completed: false` y `page <= 0`, en vez del PATCH que Komga rechazaba con 400. Vale para la serie y para pendientes antiguos de `bunker616.pendingProgress` sin cambiar su formato.
+- Arreglo: la ficha relee el progreso pendiente y refresca la consulta del cómic al recuperar el foco, deja de tapar al servidor con un progreso local tras enviar con éxito, y espera los envíos en vuelo del lector (`trackProgressSave`/`waitForProgressSaves`) para no pisar la página recién leída. Al pasar a la anterior/siguiente conserva `guide` solo si el cómic destino está en la guía; `FichaTabs` se pinta también con una sola pestaña; `splitSummary` queda sin la rama duplicada.
+- Tests nuevos en `__tests__/readProgressApi.test.ts` y `__tests__/readerProgress.test.ts` y ampliados en `__tests__/comicScreen.test.tsx`; `nice -n 19 npm run check -- --maxWorkers=2` en verde: tipos, lint sin errores (quedan 82 avisos antiguos) y 215 tests.
+
+## 2026-12-24 (ficha de un cómic)
+
+- Nueva ficha de cada cómic (`ComicScreen`, `src/features/comic/`, ruta `Comic`): portada central con barra de progreso y la anterior y la siguiente de la serie asomando (se desliza o se toca), serie y tomo/número, título, fecha, páginas y números dentro, sinopsis desplegable con la historia antes que la línea técnica de la edición, botón de leer/seguir por la página, marcar leído o no leído y descargar o borrar la descarga. Tocar cualquier portada o fila de cómic en Inicio, Biblioteca (descargas), Serie, Buscador o Guía abre la ficha; «Seguir leyendo» y los botones explícitos de leer/«Seguir por el N» siguen abriendo el lector, y la ficha abierta desde una guía le pasa su `guide` al lector.
+- Pestañas con `FichaTabs` (`src/shared/components/`): «Detalles» (autores, edición y serie completa que lleva a la serie), «Guías» (en cuáles está y en qué puesto, con `getReadListsByBookId`), «Más así» (del mismo autor) y, en un tomo, «Dentro» (personajes y números de `notableEntities` de tipo `issue`, solo con su nombre); una pestaña o sección sin datos no aparece y los personajes de «Salen» aún no navegan. No se añade el botón «A una guía».
+- Sin conexión, la ficha de un cómic descargado se monta con el registro de la descarga y la cola de progreso pendiente: se puede leer, marcar y borrar la descarga. No cambia el formato de nada guardado.
+- Tests nuevos en `__tests__/comicScreen.test.tsx`, `__tests__/comicDetail.test.ts` y `__tests__/homeFichaNavigation.test.tsx` (tocar portada → ficha y «Seguir leyendo» → lector, pestañas sin datos ocultas, guías y «Más así», lectura y guía, marcar leído, descargar y borrar, deslizar/vecinos y ficha descargada sin conexión); `__tests__/guidesScreen.test.tsx` actualizado. `nice -n 19 npm run check -- --maxWorkers=2` en verde: tipos, lint sin errores (quedan 82 avisos antiguos) y 206 tests.
+
 ## 2026-12-24 (guías y colecciones de Komga)
 
 - Vuelven las listas de lectura de Komga como **Guías** y las colecciones. En Inicio aparece el rail «Guías de lectura» (si hay guías; si falla la carga lo dice) y en Biblioteca los apartados «Guías» (con «Mis listas», que siguen solo en el móvil y se distinguen) y «Colecciones», que solo aparece si el servidor tiene alguna (si falla la carga se sigue viendo y avisa; si desaparece estando seleccionado vuelve a «Series»); una colección abre sus series en una cuadrícula paginada. Las tarjetas de guía muestran la portada propia o tres portadas inclinadas de sus cómics, tipo (evento, personaje, época o etapa) y leídos, con una petición ligera por guía.

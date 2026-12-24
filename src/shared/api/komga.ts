@@ -165,6 +165,14 @@ export async function getReadListThumbnails(
   return data ?? [];
 }
 
+export async function getReadListsByBookId(
+  api: AxiosInstance,
+  bookId: string,
+): Promise<ReadList[]> {
+  const { data } = await api.get<ReadList[]>(`/api/v1/books/${bookId}/readlists`);
+  return data ?? [];
+}
+
 export function readListThumbnailUrl(baseUrl: string, readListId: string): string {
   return `${baseUrl}/api/v1/readlists/${readListId}/thumbnail`;
 }
@@ -298,6 +306,12 @@ export async function updateReadProgress(
   bookId: string,
   payload: { page: number; completed: boolean },
 ): Promise<void> {
+  // Komga exige page > 0 en el PATCH: desmarcar sin página es borrar el
+  // progreso con DELETE (sirve también para pendientes antiguos de la cola).
+  if (payload.completed === false && payload.page <= 0) {
+    await api.delete(`/api/v1/books/${bookId}/read-progress`);
+    return;
+  }
   await api.patch(`/api/v1/books/${bookId}/read-progress`, payload);
 }
 

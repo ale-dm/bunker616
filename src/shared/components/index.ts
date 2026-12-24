@@ -9,6 +9,7 @@ export * from './LargeCard';
 export * from './GuideCard';
 export * from './CharacterCircle';
 export * from './SegmentedControl';
+export * from './FichaTabs';
 export * from './ErrorState';
 export * from './ErrorBoundary';
 export * from './OfflineBanner';

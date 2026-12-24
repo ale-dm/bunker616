@@ -24,6 +24,7 @@ src/
     library/            # biblioteca, grid/lista, filtros, favoritos, listas, descargas
     guides/             # guías de lectura de Komga (listas de lectura)
     collections/        # colecciones de Komga y sus series
+    comic/              # ficha de un cómic: portada, acciones, pestañas
     series/             # detalle de serie, notas, acciones sobre la serie
     reader/             # lector paginado/webtoon, zoom, ajustes, progreso
     search/             # búsqueda global e historial
@@ -37,7 +38,7 @@ src/
     api/                 # cliente axios + llamadas REST a Komga
     components/          # UI genérica reutilizable (CoverImage, CoverCard,
                          # CoverRow, LargeCard, GuideCard, CharacterCircle,
-                         # ScreenBackground, ...)
+                         # FichaTabs, ScreenBackground, ...)
     native/              # puentes nativos opcionales (notificaciones, compartir)
     theme/               # paleta, tipografía Geist/Anton, medidas y ThemeProvider
                          # (ver docs/DESIGN.md)
@@ -94,11 +95,12 @@ RootNavigator (Stack)
  ├─ SettingsServers / SettingsReading / SettingsAppearance / SettingsOffline
  │           / SettingsData / SettingsSecurity / SettingsAbout (subpantallas)
  ├─ Series     (push desde Home/Library/Colección)
+ ├─ Comic      (push desde Home/Library/Serie/Guía/Descargas, ficha de un cómic)
  ├─ Guide      (push desde Home/Library, una guía de lectura)
  ├─ Collection (push desde Library, una colección de Komga)
- └─ Reader     (push desde Home/Series/Guía, pantalla completa)
+ └─ Reader     (push desde Home/Serie/Guía/Comic, pantalla completa)
 ```
 
-`Series`, `Guide`, `Collection` y `Reader` viven en el Stack raíz, no dentro de los Tabs, para que
+`Series`, `Comic`, `Guide`, `Collection` y `Reader` viven en el Stack raíz, no dentro de los Tabs, para que
 ocupen toda la pantalla (sin la barra de tabs) y se abran con la animación de
 "push" nativa habitual al entrar a un detalle o al lector.

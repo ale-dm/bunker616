@@ -520,10 +520,9 @@ export function SeriesScreen({ route, navigation }: Props) {
               book={item}
               isNext={item.id === continueBook?.id}
               onPress={() =>
-                navigation.navigate('Reader', {
+                navigation.navigate('Comic', {
                   bookId: item.id,
                   title: item.metadata.title || item.name,
-                  seriesId,
                 })
               }
               onToggleRead={() =>

@@ -18,6 +18,12 @@ Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con Re
 - Grid de **Añadidas recientemente**.
 - Avisos locales de números nuevos de tus favoritos al abrir la app.
 
+### Ficha de un cómic
+
+- Tocar cualquier portada o fila de un cómic (fuera de «Sigue leyendo», que abre el lector) abre su ficha: portada con progreso y la anterior/siguiente de la serie deslizando o tocando, título, fecha, páginas, sinopsis desplegable, «Seguir por la página N», marcar leído/no leído y descargar o borrar la descarga.
+- Pestañas **Detalles** (autores, edición y serie completa), **Guías** (en cuáles está y su puesto), **Más así** (del mismo autor) y, en un tomo, **Dentro** (personajes y números que contiene); las que no tienen datos no aparecen.
+- Sin conexión funciona con el cómic descargado (leer, progreso pendiente y borrar descarga).
+
 ### Biblioteca
 
 - Pestañas por biblioteca con su progreso de lectura, buscador y orden por título, recientes o actualizadas.

@@ -15,10 +15,9 @@ export function DownloadsSection() {
   const totalBytes = records.reduce((sum, record) => sum + record.bytes, 0);
 
   const openBook = (record: OfflineBookRecord) => {
-    navigation.navigate('Reader', {
+    navigation.navigate('Comic', {
       bookId: record.bookId,
       title: record.title,
-      seriesId: record.seriesId ?? '',
     });
   };
 

@@ -5,6 +5,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuth } from '@features/auth/AuthContext';
 import { LoginScreen } from '@features/auth/LoginScreen';
 import { SeriesScreen } from '@features/series/SeriesScreen';
+import { ComicScreen } from '@features/comic/ComicScreen';
 import { GuideScreen } from '@features/guides/GuideScreen';
 import { CollectionScreen } from '@features/collections/CollectionScreen';
 import { ReaderScreen } from '@features/reader/ReaderScreen';
@@ -75,6 +76,7 @@ export function RootNavigator() {
           }}>
           <Stack.Screen name="Tabs" component={Tabs} />
           <Stack.Screen name="Series" component={SeriesScreen} />
+          <Stack.Screen name="Comic" component={ComicScreen} />
           <Stack.Screen name="Guide" component={GuideScreen} />
           <Stack.Screen name="Collection" component={CollectionScreen} />
           <Stack.Screen name="Search" component={SearchScreen} />
