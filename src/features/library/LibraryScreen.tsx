@@ -29,7 +29,7 @@ import { useGridColumns } from '@shared/utils/useGridColumns';
 import { Chip, CoverCard, EmptyState, ErrorState, ScreenBackground, SegmentedControl } from '@shared/components';
 import { DownloadsSection } from './components/DownloadsSection';
 import { GuidesSection } from './components/GuidesSection';
-import { CollectionsSection } from './components/CollectionsSection';
+import { CollectionsSection, useCollectionsQuery } from './components/CollectionsSection';
 import { useTheme } from '@shared/theme';
 import { Series } from '@shared/types/komga';
 import {
@@ -162,6 +162,28 @@ export function LibraryScreen({ navigation, route }: LibraryScreenProps) {
     enabled: !!api && favoritesOnly && favoriteIds.length > 0,
   });
 
+  const collectionsQuery = useCollectionsQuery();
+  const collections = useMemo(
+    () => collectionsQuery.data?.pages.flatMap(page => page.content) ?? [],
+    [collectionsQuery.data],
+  );
+  const hideCollections = collectionsQuery.isSuccess && collections.length === 0;
+  const sectionOptions = useMemo(
+    () =>
+      hideCollections
+        ? SECTION_OPTIONS.filter(option => option.value !== 'colecciones')
+        : SECTION_OPTIONS,
+    [hideCollections],
+  );
+  const activeSection: LibrarySection =
+    section === 'colecciones' && hideCollections ? 'biblioteca' : section;
+
+  useEffect(() => {
+    if (section === 'colecciones' && hideCollections) {
+      setSection('biblioteca');
+    }
+  }, [section, hideCollections]);
+
   const handleRefresh = () => {
     librariesQuery.refetch();
     if (favoritesOnly) {
@@ -184,22 +206,23 @@ export function LibraryScreen({ navigation, route }: LibraryScreenProps) {
   const openSeriesFromList = (seriesId: string, seriesTitle: string) =>
     navigation.navigate('Series', { seriesId, title: seriesTitle });
 
-  if (section !== 'biblioteca') {
+  if (activeSection !== 'biblioteca') {
     return (
       <ScreenBackground style={{ paddingTop: insets.top }}>
         <View style={{ paddingHorizontal: layout.screenPadding }}>
           <Text style={[typography.largeTitle, { color: colors.label, marginTop: spacing.sm }]}>Biblioteca</Text>
-          <SegmentedControl options={SECTION_OPTIONS} value={section} onChange={setSection} />
+          <SegmentedControl options={sectionOptions} value={activeSection} onChange={setSection} />
         </View>
-        {section === 'guias' ? (
+        {activeSection === 'guias' ? (
           <GuidesSection
             onOpenSeries={openSeriesFromList}
             onOpenGuide={guide =>
               navigation.navigate('Guide', { readListId: guide.id, title: guide.name })
             }
           />
-        ) : section === 'colecciones' ? (
+        ) : activeSection === 'colecciones' ? (
           <CollectionsSection
+            query={collectionsQuery}
             onOpenCollection={collection =>
               navigation.navigate('Collection', {
                 collectionId: collection.id,
@@ -220,7 +243,7 @@ export function LibraryScreen({ navigation, route }: LibraryScreenProps) {
         <Text style={[typography.largeTitle, { color: colors.label, marginTop: spacing.sm }]}>
           Biblioteca
         </Text>
-        <SegmentedControl options={SECTION_OPTIONS} value={section} onChange={setSection} />
+        <SegmentedControl options={sectionOptions} value={activeSection} onChange={setSection} />
 
         <View style={[styles.searchRow, { marginTop: spacing.md }]}>
           <TextInput

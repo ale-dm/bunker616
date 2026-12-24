@@ -25,13 +25,18 @@ import {
 import { CoverImage, EmptyState, ErrorState, ScreenBackground } from '@shared/components';
 import { useTheme } from '@shared/theme';
 import { Book } from '@shared/types/komga';
-import { downloadBook, markDownloadManual } from '@features/offline/offlineStore';
+import {
+  downloadBook,
+  getOfflineRecords,
+  markDownloadManual,
+} from '@features/offline/offlineStore';
 import { useOfflineRecords } from '@features/offline/useOfflineBook';
 import { flushPendingProgress } from '@features/sync/progressQueue';
 import {
   buildGuideRows,
   getFirstUnreadPosition,
   getGuideBookSubtitle,
+  getGuideHeroCoverLayout,
   getGuideProgressRatio,
   getGuideReadCount,
   GuideBookRow,
@@ -41,8 +46,6 @@ import {
 type Props = NativeStackScreenProps<RootStackParamList, 'Guide'>;
 
 const MAX_HERO_COVERS = 3;
-const TILTS = ['-12deg', '0deg', '12deg'] as const;
-const POSITIONS = [-0.28, 0, 0.28] as const;
 
 interface BookRowProps {
   row: GuideBookRow;
@@ -242,6 +245,16 @@ export function GuideScreen({ route, navigation }: Props) {
     const authHeader = getAuthHeader(credentials);
     setDownloadState({ done: 0, total: pending.length });
     try {
+      const existing = await getOfflineRecords();
+      for (const record of existing) {
+        if (
+          record.autoDownloaded &&
+          record.serverId === credentials.id &&
+          books.some(book => book.id === record.bookId)
+        ) {
+          await markDownloadManual(record.bookId).catch(() => undefined);
+        }
+      }
       for (let index = 0; index < pending.length; index++) {
         const book = pending[index];
         const pages = await getBookPages(api, book.id);
@@ -273,23 +286,12 @@ export function GuideScreen({ route, navigation }: Props) {
     }
   };
 
-  const onDownloadGuidePress = async () => {
+  const onDownloadGuidePress = () => {
     if (downloadGuideBusyRef.current || downloadState || totalCount === 0) {
       return;
     }
     downloadGuideBusyRef.current = true;
     const downloaded = new Set(records.map(record => record.bookId));
-    if (credentials) {
-      for (const record of records) {
-        if (
-          record.autoDownloaded &&
-          record.serverId === credentials.id &&
-          books.some(book => book.id === record.bookId)
-        ) {
-          await markDownloadManual(record.bookId).catch(() => undefined);
-        }
-      }
-    }
     const pending = books.filter(
       book => !downloaded.has(book.id) && !activeDownloadsRef.current.has(book.id),
     );
@@ -334,7 +336,15 @@ export function GuideScreen({ route, navigation }: Props) {
       accessibilityLabel="Volver"
       onPress={() => navigation.goBack()}
       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-      style={[styles.backFloating, { backgroundColor: colors.buttonSecondary }]}>
+      style={[
+        styles.backFloating,
+        {
+          width: layout.roundButtonSize,
+          height: layout.roundButtonSize,
+          borderRadius: layout.roundButtonSize / 2,
+          backgroundColor: colors.buttonSecondary,
+        },
+      ]}>
       <Text style={[typography.headline, { color: colors.text }]}>‹</Text>
     </TouchableOpacity>
   );
@@ -380,6 +390,7 @@ export function GuideScreen({ route, navigation }: Props) {
   }
 
   const heroCovers = books.slice(0, MAX_HERO_COVERS);
+  const heroLayout = getGuideHeroCoverLayout(heroCovers.length);
   const heroCoverWidth = Math.min(180, windowWidth * 0.42);
   const heroCoverHeight = heroCoverWidth / (2 / 3);
   const heroHeight = Math.min(210, heroCoverHeight * 0.82);
@@ -388,26 +399,30 @@ export function GuideScreen({ route, navigation }: Props) {
     <View>
       {heroCovers.length > 0 && (
         <View style={[styles.hero, { height: heroHeight }]}>
-          {heroCovers.map((book, index) => (
-            <View
-              key={book.id}
-              style={[
-                styles.heroCover,
-                {
-                  width: heroCoverWidth,
-                  height: heroCoverHeight,
-                  left: windowWidth / 2 - heroCoverWidth / 2 + (POSITIONS[index] ?? 0) * heroCoverWidth,
-                  transform: [{ rotate: TILTS[index] ?? '0deg' }],
-                  borderRadius: layout.guideRadius,
-                  backgroundColor: colors.tertiaryBackground,
-                },
-              ]}>
-              <CoverImage
-                uri={bookThumbnailUrl(baseUrl, book.id)}
-                style={styles.coverFill}
-              />
-            </View>
-          ))}
+          {heroCovers.map((book, index) => {
+            const slot = heroLayout[index] ?? { position: 0, tilt: '0deg' };
+            return (
+              <View
+                key={book.id}
+                style={[
+                  styles.heroCover,
+                  {
+                    width: heroCoverWidth,
+                    height: heroCoverHeight,
+                    left:
+                      windowWidth / 2 - heroCoverWidth / 2 + slot.position * heroCoverWidth,
+                    transform: [{ rotate: slot.tilt }],
+                    borderRadius: layout.guideRadius,
+                    backgroundColor: colors.tertiaryBackground,
+                  },
+                ]}>
+                <CoverImage
+                  uri={bookThumbnailUrl(baseUrl, book.id)}
+                  style={styles.coverFill}
+                />
+              </View>
+            );
+          })}
           <View
             pointerEvents="none"
             style={[
@@ -596,9 +611,6 @@ export function GuideScreen({ route, navigation }: Props) {
 const styles = StyleSheet.create({
   simpleHeader: { paddingTop: 8, paddingBottom: 8, flexDirection: 'row', alignItems: 'center' },
   backFloating: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },

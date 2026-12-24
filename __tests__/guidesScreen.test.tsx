@@ -68,7 +68,7 @@ jest.mock('@features/auth/AuthContext', () => ({
 jest.mock('@shared/api/komga', () => ({
   getAllReadLists: jest.fn(),
   getAllReadListBooks: jest.fn(),
-  getBookPages: jest.fn(),
+  getBookPages: jest.fn(() => Promise.resolve([])),
   bookThumbnailUrl: (baseUrl: string, bookId: string) => `${baseUrl}/books/${bookId}.jpg`,
 }));
 
@@ -78,6 +78,7 @@ jest.mock('@shared/api/client', () => ({
 
 jest.mock('../src/features/offline/offlineStore', () => ({
   downloadBook: jest.fn(() => Promise.resolve()),
+  getOfflineRecords: jest.fn(() => Promise.resolve(mockOfflineRecords)),
   markDownloadManual: jest.fn(() => Promise.resolve()),
 }));
 
@@ -104,6 +105,7 @@ jest.mock('../src/features/guides/components/GuideCardItem', () => {
 
 import { GuidesSection as HomeGuidesSection } from '../src/features/home/components/GuidesSection';
 import { GuideScreen } from '../src/features/guides/GuideScreen';
+import { downloadBook, markDownloadManual } from '../src/features/offline/offlineStore';
 
 function render(element: React.ReactElement) {
   let tree!: renderer.ReactTestRenderer;
@@ -226,6 +228,8 @@ describe('GuideScreen', () => {
     goBack.mockClear();
     refetch.mockClear();
     alertSpy.mockClear();
+    (downloadBook as jest.Mock).mockClear();
+    (markDownloadManual as jest.Mock).mockClear();
   });
 
   afterAll(() => {
@@ -309,6 +313,66 @@ describe('GuideScreen', () => {
     const texts = tree.root.findAllByType(Text).map(node => node.props.children);
     expect(texts).toContain('No hay ningún servidor activo.');
     expect(tree.root.findAllByType(ActivityIndicator)).toHaveLength(0);
+    act(() => tree.unmount());
+  });
+
+  it('«Cancelar» no convierte las descargas automáticas en manuales; confirmar sí', async () => {
+    mockOfflineRecords = [
+      {
+        bookId: 'b1',
+        autoDownloaded: true,
+        serverId: 'server-1',
+        pages: [],
+        bytes: 0,
+        title: 'b1',
+        downloadedAt: 0,
+      },
+    ];
+    const tree = renderGuide();
+    const button = findPressable(tree, 'Descargar guía')!;
+    await act(async () => {
+      await button.props.onPress();
+    });
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    const cancelButton = (alertSpy.mock.calls[0][2] as Array<{ text: string; onPress?: () => void }>).find(
+      item => item.text === 'Cancelar',
+    );
+    act(() => cancelButton!.onPress?.());
+    expect(markDownloadManual).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await button.props.onPress();
+    });
+    const confirmButton = (
+      alertSpy.mock.calls[1][2] as Array<{ text: string; onPress?: () => Promise<void> }>
+    ).find(item => item.text === 'Descargar');
+    expect(confirmButton).toBeDefined();
+    await act(async () => {
+      await confirmButton!.onPress?.();
+    });
+    expect(markDownloadManual).toHaveBeenCalledWith('b1');
+    expect(downloadBook).toHaveBeenCalledTimes(2);
+    act(() => tree.unmount());
+  });
+
+  it('si no queda nada por descargar no toca las descargas automáticas', async () => {
+    mockOfflineRecords = ['b1', 'b2', 'b3'].map(bookId => ({
+      bookId,
+      autoDownloaded: true,
+      serverId: 'server-1',
+      pages: [],
+      bytes: 0,
+      title: bookId,
+      downloadedAt: 0,
+    }));
+    const tree = renderGuide();
+    const button = findPressable(tree, 'Descargar guía')!;
+    await act(async () => {
+      await button.props.onPress();
+    });
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(alertSpy.mock.calls[0][0]).toBe('Guía descargada');
+    expect(markDownloadManual).not.toHaveBeenCalled();
     act(() => tree.unmount());
   });
 

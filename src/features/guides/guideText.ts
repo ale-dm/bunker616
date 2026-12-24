@@ -139,3 +139,30 @@ export function buildGuideRows(books: readonly Book[], readExpanded: boolean): G
   rows.push(...unreadBooks);
   return rows;
 }
+
+export interface GuideHeroCoverLayout {
+  position: number;
+  tilt: string;
+}
+
+const HERO_COVER_LAYOUTS: Record<number, GuideHeroCoverLayout[]> = {
+  1: [{ position: 0, tilt: '0deg' }],
+  2: [
+    { position: -0.16, tilt: '-12deg' },
+    { position: 0.16, tilt: '12deg' },
+  ],
+  3: [
+    { position: -0.28, tilt: '-12deg' },
+    { position: 0, tilt: '0deg' },
+    { position: 0.28, tilt: '12deg' },
+  ],
+};
+
+// Coloca las portadas de la cabecera centradas según cuántas haya (1, 2 o 3).
+export function getGuideHeroCoverLayout(count: number): GuideHeroCoverLayout[] {
+  if (count <= 0) {
+    return [];
+  }
+  const base = HERO_COVER_LAYOUTS[Math.min(count, 3)] ?? HERO_COVER_LAYOUTS[3];
+  return base.slice(0, count);
+}

@@ -3,6 +3,7 @@ import {
   buildGuideRows,
   getFirstUnreadPosition,
   getGuideBookSubtitle,
+  getGuideHeroCoverLayout,
   getGuideProgressRatio,
   getGuideReadCount,
   parseGuideName,
@@ -122,5 +123,24 @@ describe('subtítulo de un cómic en la guía', () => {
   it('con datos incompletos no escribe undefined', () => {
     const incomplete = { metadata: { title: 'x', number: '1' } } as Book;
     expect(getGuideBookSubtitle(incomplete)).toBeUndefined();
+  });
+});
+
+describe('portadas de la cabecera de una guía', () => {
+  it('con un cómic queda centrada y sin inclinar', () => {
+    expect(getGuideHeroCoverLayout(1)).toEqual([{ position: 0, tilt: '0deg' }]);
+  });
+
+  it('con dos cómics quedan centradas y simétricas', () => {
+    const layout = getGuideHeroCoverLayout(2);
+    expect(layout).toHaveLength(2);
+    expect(layout.map(slot => slot.position)).toEqual([-0.16, 0.16]);
+    expect(layout.map(slot => slot.tilt)).toEqual(['-12deg', '12deg']);
+    expect(layout[0].position + layout[1].position).toBe(0);
+  });
+
+  it('con tres mantiene el abanico y sin cómics no coloca nada', () => {
+    expect(getGuideHeroCoverLayout(3)).toHaveLength(3);
+    expect(getGuideHeroCoverLayout(0)).toEqual([]);
   });
 });

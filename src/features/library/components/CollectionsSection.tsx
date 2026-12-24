@@ -17,11 +17,26 @@ import { useGridColumns } from '@shared/utils/useGridColumns';
 
 interface Props {
   onOpenCollection: (collection: Collection) => void;
+  query: CollectionsQuery;
 }
 
 const PAGE_SIZE = 24;
 
-export function CollectionsSection({ onOpenCollection }: Props) {
+export function useCollectionsQuery() {
+  const { api } = useAuth();
+  return useInfiniteQuery({
+    queryKey: ['collections'],
+    queryFn: ({ pageParam = 0 }) => getCollections(api!, pageParam, PAGE_SIZE),
+    enabled: !!api,
+    initialPageParam: 0,
+    getNextPageParam: lastPage => (lastPage.last ? undefined : lastPage.number + 1),
+    retry: false,
+  });
+}
+
+export type CollectionsQuery = ReturnType<typeof useCollectionsQuery>;
+
+export function CollectionsSection({ onOpenCollection, query: collectionsQuery }: Props) {
   const { api, credentials } = useAuth();
   const { colors, layout, spacing } = useTheme();
   const columns = useGridColumns();
@@ -30,15 +45,6 @@ export function CollectionsSection({ onOpenCollection }: Props) {
     1,
     (windowWidth - layout.screenPadding * 2 - layout.coverGap * (columns - 1)) / columns,
   );
-
-  const collectionsQuery = useInfiniteQuery({
-    queryKey: ['collections'],
-    queryFn: ({ pageParam = 0 }) => getCollections(api!, pageParam, PAGE_SIZE),
-    enabled: !!api,
-    initialPageParam: 0,
-    getNextPageParam: lastPage => (lastPage.last ? undefined : lastPage.number + 1),
-    retry: false,
-  });
 
   const collections = useMemo(
     () => collectionsQuery.data?.pages.flatMap(page => page.content) ?? [],
@@ -95,8 +101,8 @@ export function CollectionsSection({ onOpenCollection }: Props) {
         <RefreshControl
           refreshing={collectionsQuery.isRefetching && !collectionsQuery.isFetchingNextPage}
           onRefresh={() => {
-                collectionsQuery.refetch();
-              }}
+            collectionsQuery.refetch();
+          }}
           tintColor={colors.textHighlight}
         />
       }
