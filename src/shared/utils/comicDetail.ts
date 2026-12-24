@@ -1,7 +1,28 @@
 import { Book, NotableEntity } from '@shared/types/komga';
-import { getComicText } from './comicNaming';
+import { getComicText, splitNameYears } from './comicNaming';
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+// Número de tomo o número al final del título: «nº 1», «Tomo 1», «Vol. 1»,
+// «#1». Solo se quita con su marca, para no comerse series como «52».
+const TRAILING_VOLUME =
+  /(?:^|[\s·:,\-–—])(?:n[º°o]\.?|n[uú]m(?:ero)?\.?|tomo|vol(?:umen)?\.?)\s*\d+\s*$|#\s*\d+\s*$/i;
+
+function normalizeTitle(value: string): string {
+  const withoutVolume = value.replace(TRAILING_VOLUME, '');
+  const withoutYears = splitNameYears(withoutVolume).name;
+  return withoutYears
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+function repeatsSeriesName(title: string, seriesName: string): boolean {
+  const titleKey = normalizeTitle(title);
+  return !!titleKey && titleKey === normalizeTitle(seriesName);
+}
 
 const EDITION_START =
   /^(?:edici[oó]n(?:\s+original)?|contenido|contiene|recopila|incluye|re[cúu]ne|este\s+(?:tomo|volumen|n[uú]mero|libro)|publicado\s+originalmente|originally\s+published|collects|contains|this\s+(?:volume|book|issue))\b/i;
@@ -102,11 +123,20 @@ export function getFichaHeaderText(
   const seriesHeading = [text.seriesName || text.title, text.volumeKind === 'numero' ? text.volumeLabel : undefined]
     .filter(Boolean)
     .join(' ');
-  const heading = seriesHeading.toUpperCase();
+  const heading = (seriesHeading || 'Cómic').toUpperCase();
+  const volumeLabel = text.volumeLabel;
+  const repeatsSeries =
+    !!volumeLabel &&
+    !!text.seriesName &&
+    repeatsSeriesName(text.title, text.seriesName);
   const title =
-    text.volumeKind === 'tomo' && text.volumeLabel
-      ? `${text.volumeLabel} · ${text.title}`
-      : text.title || text.seriesName || '';
+    repeatsSeries && volumeLabel
+      ? text.volumeKind === 'tomo'
+        ? volumeLabel
+        : ''
+      : text.volumeKind === 'tomo' && volumeLabel
+        ? `${volumeLabel} · ${text.title}`
+        : text.title || text.seriesName || '';
   const pages = book.media?.pagesCount;
   const date = formatFichaDate(book.metadata?.releaseDate, text.volumeKind === 'tomo');
   const metaParts: string[] = [];

@@ -381,11 +381,13 @@ export function ComicScreen({ route, navigation }: Props) {
     if (!effectiveBook) {
       return;
     }
-    const heading = getFichaHeaderText(effectiveBook, {
+    const header = getFichaHeaderText(effectiveBook, {
       issueCount: groups.issues.length,
-    }).heading;
-    const message = [heading, title, summary.story].filter(Boolean).join('\n\n');
-    Share.share({ title: heading || title, message }).catch(() => undefined);
+    });
+    const message = [header.heading, header.title, summary.story]
+      .filter(Boolean)
+      .join('\n\n');
+    Share.share({ title: header.heading || header.title || title, message }).catch(() => undefined);
   };
 
   const headerButtons = (

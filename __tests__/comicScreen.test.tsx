@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Text } from 'react-native';
+import { Alert, Share, Text } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 
 const mockThemeState = { dark: true };
@@ -567,6 +567,77 @@ describe('ComicScreen', () => {
       seriesId: 's1',
       title: 'La Zarpa',
     });
+    act(() => tree.unmount());
+  });
+
+  it('no repite la serie en el título ni al compartir y anuncia serie y número', async () => {
+    const shareSpy = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction } as never);
+    mockQueries[JSON.stringify(['book', 'b1'])] = queryResult(
+      makeBook({
+        name: 'Vengadores: Armagedón nº 1',
+        number: 1,
+        seriesTitle: 'VENGADORES: ARMAGEDÓN',
+        media: { status: 'READY', pagesCount: 28 },
+        metadata: {
+          title: 'Vengadores: Armagedón nº 1',
+          number: '1',
+          tags: ['grapa'],
+          summary: 'Un resumen.',
+          authors: [],
+        },
+      }),
+    );
+    const { tree } = await renderComic();
+
+    const content = texts(tree);
+    expect(content).toContain('VENGADORES: ARMAGEDÓN Nº 1');
+    expect(content).not.toContain('Vengadores: Armagedón nº 1');
+    expect(content).not.toContain('');
+    const headingNode = tree.root
+      .findAllByType(Text)
+      .find(node => node.props.children === 'VENGADORES: ARMAGEDÓN Nº 1');
+    expect(headingNode?.props.accessibilityRole).toBe('header');
+
+    act(() => findPressable(tree, 'Más opciones del cómic')!.props.onPress());
+    let shareButton = tree.root
+      .findAllByType(Text)
+      .find(node => node.props.children === 'Compartir')?.parent;
+    while (shareButton && typeof shareButton.props.onPress !== 'function') {
+      shareButton = shareButton.parent;
+    }
+    expect(shareButton).toBeTruthy();
+    act(() => shareButton!.props.onPress());
+    expect(shareSpy).toHaveBeenCalledTimes(1);
+    const shared = shareSpy.mock.calls[0][0] as { title: string; message: string };
+    expect(shared.title).toBe('VENGADORES: ARMAGEDÓN Nº 1');
+    expect(shared.message).toBe('VENGADORES: ARMAGEDÓN Nº 1\n\nUn resumen.');
+    expect(shared.message.toLowerCase().split('vengadores').length - 1).toBe(1);
+    shareSpy.mockRestore();
+    act(() => tree.unmount());
+  });
+
+  it('en un tomo que se llama como la serie deja solo «Tomo N» debajo', async () => {
+    mockQueries[JSON.stringify(['book', 'b1'])] = queryResult(
+      makeBook({
+        name: 'La sombra de Batman',
+        number: 1,
+        seriesTitle: 'LA SOMBRA DE BATMAN',
+        media: { status: 'READY', pagesCount: 120 },
+        metadata: {
+          title: 'La sombra de Batman',
+          number: '1',
+          tags: ['tomo'],
+          summary: undefined,
+          authors: [],
+        },
+      }),
+    );
+    const { tree } = await renderComic();
+    const content = texts(tree);
+    expect(content).toContain('LA SOMBRA DE BATMAN');
+    expect(content).toContain('Tomo 1');
+    expect(content).not.toContain('Tomo 1 · La sombra de Batman');
+    expect(content).not.toContain('');
     act(() => tree.unmount());
   });
 

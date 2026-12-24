@@ -79,6 +79,136 @@ describe('comicDetail', () => {
     });
   });
 
+  it('no repite la serie en el título cuando el cómic se llama igual', () => {
+    const tomo = book({
+      name: 'La sombra de Batman',
+      number: 1,
+      seriesTitle: 'LA SOMBRA DE BATMAN',
+      media: { status: 'READY', pagesCount: 120 },
+      metadata: { title: 'La sombra de Batman', number: '1', tags: ['tomo'] },
+    });
+    expect(getFichaHeaderText(tomo)).toMatchObject({
+      heading: 'LA SOMBRA DE BATMAN',
+      title: 'Tomo 1',
+    });
+    const numero = book({
+      name: 'Vengadores: Armagedón nº 1',
+      number: 1,
+      seriesTitle: 'VENGADORES: ARMAGEDÓN',
+      media: { status: 'READY', pagesCount: 28 },
+      metadata: { title: 'Vengadores: Armagedón nº 1', number: '1', tags: ['grapa'] },
+    });
+    expect(getFichaHeaderText(numero)).toMatchObject({
+      heading: 'VENGADORES: ARMAGEDÓN Nº 1',
+      title: '',
+    });
+  });
+
+  it('compara sin tildes, signos, años ni número final, pero conserva lo que dice más', () => {
+    for (const title of [
+      'La Zarpa (2012-2019) nº 2',
+      'La Zarpa Tomo 2',
+      'La Zarpa Vol. 2',
+      'La Zarpa #2',
+    ]) {
+      const numero = book({
+        name: title,
+        number: 2,
+        seriesTitle: 'La Zarpa (2012-2019)',
+        media: { status: 'READY', pagesCount: 28 },
+        metadata: { title, number: '2', tags: ['grapa'] },
+      });
+      expect(getFichaHeaderText(numero)).toMatchObject({
+        heading: 'LA ZARPA Nº 2',
+        title: '',
+      });
+    }
+    const serieNumerica = book({
+      name: '52 nº 1',
+      number: 1,
+      seriesTitle: '52',
+      media: { status: 'READY', pagesCount: 28 },
+      metadata: { title: '52 nº 1', number: '1', tags: ['grapa'] },
+    });
+    expect(getFichaHeaderText(serieNumerica)).toMatchObject({
+      heading: '52 Nº 1',
+      title: '',
+    });
+    const conMasTexto = book({
+      name: '52 Volumen uno',
+      number: 1,
+      seriesTitle: '52',
+      media: { status: 'READY', pagesCount: 28 },
+      metadata: { title: '52 Volumen uno', number: '1', tags: ['grapa'] },
+    });
+    expect(getFichaHeaderText(conMasTexto).title).toBe('52 Volumen uno');
+    const otroTitulo = book({
+      name: 'Regreso al Vecindario',
+      number: 1,
+      seriesTitle: 'Regreso',
+      media: { status: 'READY', pagesCount: 28 },
+      metadata: { title: 'Regreso al Vecindario', number: '1', tags: ['grapa'] },
+    });
+    expect(getFichaHeaderText(otroTitulo).title).toBe('Regreso al Vecindario');
+  });
+
+  it('deja título a un cómic sin serie, un one-shot y uno descargado sin conexión', () => {
+    const sinSerie = book({
+      name: 'La sombra de Batman',
+      number: 1,
+      seriesTitle: undefined,
+      media: { status: 'READY', pagesCount: 28 },
+      metadata: { title: 'La sombra de Batman', number: '1', tags: ['grapa'] },
+    });
+    expect(getFichaHeaderText(sinSerie).title).toBe('La sombra de Batman');
+    const oneShot = book({
+      name: 'Única',
+      number: 1,
+      oneshot: true,
+      seriesTitle: 'Única',
+      media: { status: 'READY', pagesCount: 40 },
+      metadata: { title: 'Única', number: '1', tags: ['oneshot'] },
+    });
+    expect(getFichaHeaderText(oneShot)).toMatchObject({
+      heading: 'ÚNICA',
+      title: 'Única',
+    });
+    const offline = offlineRecordToBook({
+      bookId: 'b1',
+      seriesId: 's1',
+      title: 'Imperio roto',
+      seriesTitle: 'La Zarpa',
+      number: '4',
+      tags: ['grapa'],
+      pages: [{ number: 1, fileName: '1.jpg', mediaType: 'image/jpeg' }],
+      bytes: 100,
+      downloadedAt: 1,
+    });
+    expect(getFichaHeaderText(offline)).toMatchObject({
+      heading: 'LA ZARPA Nº 4',
+      title: 'Imperio roto',
+    });
+    const offlineAntiguo = offlineRecordToBook({
+      bookId: 'b2',
+      title: 'Número descargado (2008)',
+      pages: [{ number: 1, fileName: '1.jpg', mediaType: 'image/jpeg' }],
+      bytes: 100,
+      downloadedAt: 1,
+    });
+    expect(getFichaHeaderText(offlineAntiguo).title).toBe('Número descargado');
+  });
+
+  it('nunca deja la línea de arriba vacía', () => {
+    const vacio = book({
+      name: '',
+      seriesTitle: '',
+      number: 0,
+      media: { status: 'READY', pagesCount: 0 },
+      metadata: { title: '', number: '' },
+    });
+    expect(getFichaHeaderText(vacio).heading).toBe('CÓMIC');
+  });
+
   it('agrupa personajes y números de notableEntities sin duplicados', () => {
     const groups = getNotableGroups(
       book({
