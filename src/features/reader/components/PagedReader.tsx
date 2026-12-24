@@ -1,5 +1,6 @@
 import React, {
   forwardRef,
+  useEffect,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
@@ -38,6 +39,7 @@ interface Props {
   tapZones: TapZones;
   initialPageIndex: number;
   onPageIndexChange: (pageIndex: number) => void;
+  onGroupPositionChange?: (groupReadingIndex: number, groupCount: number) => void;
   onTapCenter: () => void;
 }
 
@@ -53,6 +55,7 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
     tapZones,
     initialPageIndex,
     onPageIndexChange,
+    onGroupPositionChange,
     onTapCenter,
   },
   ref,
@@ -113,6 +116,11 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
 
   const activeGroupReadingIndex = rtl ? groups.length - 1 - pagerPosition : pagerPosition;
   const displayGroups = rtl ? [...groups].reverse() : groups;
+  const groupPositionCallbackRef = useRef(onGroupPositionChange);
+  groupPositionCallbackRef.current = onGroupPositionChange;
+  useEffect(() => {
+    groupPositionCallbackRef.current?.(activeGroupReadingIndex, groups.length);
+  }, [activeGroupReadingIndex, groups.length]);
 
   const handlePageSelected = (position: number) => {
     if (layoutSyncPositionRef.current !== null) {

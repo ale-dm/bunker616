@@ -70,6 +70,24 @@ export function findSlotGroupIndex(groups: PageSlot[][], pageIndex: number): num
   return found === -1 ? 0 : found;
 }
 
+// Texto del contador del lector: una página suelta («12 / 28») o el par de
+// una vista de dos páginas («12–13 / 28»). Las mitades de una página apaisada
+// comparten el mismo número de página.
+export function getReadingGroupPageLabel(
+  groups: PageSlot[][],
+  pageIndex: number,
+  pageCount: number,
+): string {
+  if (pageCount <= 0) {
+    return '0 / 0';
+  }
+  const group = groups[findSlotGroupIndex(groups, pageIndex)] ?? [{ pageIndex }];
+  const numbers = group.map(slot => slot.pageIndex + 1);
+  const first = Math.min(...numbers);
+  const last = Math.max(...numbers);
+  return first === last ? `${first} / ${pageCount}` : `${first}–${last} / ${pageCount}`;
+}
+
 // Busca el grupo del ancla que se estaba leyendo, conservando también la mitad
 // cuando la página apaisada está dividida. Si el nuevo diseño no tiene mitades
 // (o el ancla no la tenía), cae al grupo de la misma página.

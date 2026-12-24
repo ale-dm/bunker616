@@ -352,3 +352,12 @@ export function bookPageUrl(
 ): string {
   return `${baseUrl}/api/v1/books/${bookId}/pages/${pageNumber}`;
 }
+
+// Miniatura de una página (Komga la recorta a 300 px por el lado mayor).
+export function bookPageThumbnailUrl(
+  baseUrl: string,
+  bookId: string,
+  pageNumber: number,
+): string {
+  return `${baseUrl}/api/v1/books/${bookId}/pages/${pageNumber}/thumbnail`;
+}
