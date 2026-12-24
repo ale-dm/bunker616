@@ -554,6 +554,7 @@ describe('hoja de ajustes de lectura', () => {
       'Negro',
       'Sepia',
       'Blanco',
+      'Dinámico',
       'Brillo nivel 1 de 5',
       'Brillo nivel 5 de 5',
       'Incógnito',
@@ -569,6 +570,8 @@ describe('hoja de ajustes de lectura', () => {
     expect(props.onChangeRtl).toHaveBeenCalledWith(true);
     act(() => buttonByLabel(tree, 'Dividir dobles').props.onPress());
     expect(props.onToggleSplitSpreads).toHaveBeenCalledTimes(1);
+    act(() => buttonByLabel(tree, 'Dinámico').props.onPress());
+    expect(props.onChangeBackground).toHaveBeenCalledWith('dynamic');
   });
 
   it('en webtoon deja los ajustes que aplican y conserva fondo, brillo y privacidad', () => {
@@ -578,6 +581,7 @@ describe('hoja de ajustes de lectura', () => {
     expect(all).not.toContain('Dividir dobles');
     expect(all).not.toContain('Llenar');
     expect(all).toContain('Negro');
+    expect(all).toContain('Dinámico');
     expect(all).toContain('Brillo nivel 1 de 5');
     expect(all).toContain('Incógnito');
   });

@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { RootStackParamList } from '@navigation/types';
 import { useAuth } from '@features/auth/AuthContext';
 import { getAuthHeader } from '@shared/api/client';
@@ -71,6 +72,11 @@ import {
   setReaderBackground,
 } from './readerBackground';
 import { PageSource } from './types';
+import { DYNAMIC_FALLBACK_COLOR, visiblePageIndices } from './dynamicBackground';
+import {
+  DynamicColorSource,
+  useDynamicBackground,
+} from './hooks/useDynamicBackground';
 import {
   clearSeriesPreset,
   getPresetStatus,
@@ -255,7 +261,6 @@ export function ReaderScreen({ route, navigation }: Props) {
     setTapZonesState(next);
     saveTapZones(next);
   };
-  const backgroundColor = READER_BACKGROUND_COLORS[background];
 
   const bookQuery = useQuery({
     queryKey: ['book', bookId],
@@ -328,6 +333,75 @@ export function ReaderScreen({ route, navigation }: Props) {
     () => buildReadingGroups(pages, doublePage, splitSpreads, rtl, true),
     [pages, doublePage, splitSpreads, rtl],
   );
+  const currentGroupIndex = findSlotGroupIndex(readingGroups, currentIndex);
+  const activeGroupIndex =
+    readerMode === 'paged' && pagedGroup && pagedGroup.count === readingGroups.length
+      ? pagedGroup.index
+      : currentGroupIndex;
+  const dynamicSources = useMemo<DynamicColorSource[]>(() => {
+    if (background !== 'dynamic') {
+      return [];
+    }
+    const indices = visiblePageIndices(
+      readerMode,
+      readingGroups,
+      activeGroupIndex,
+      realCurrentIndex,
+      pages.length,
+    );
+    const result: DynamicColorSource[] = [];
+    for (const index of indices) {
+      const page = pages[index];
+      if (!page) {
+        continue;
+      }
+      if (record) {
+        result.push({ uri: localPagePath(bookId, page) });
+        continue;
+      }
+      const prefetched = cachedPagePath(bookId, page);
+      if (prefetched) {
+        result.push({ uri: prefetched });
+        continue;
+      }
+      if (credentials) {
+        result.push({
+          uri: bookPageThumbnailUrl(credentials.baseUrl, bookId, page.number),
+          authorization: getAuthHeader(credentials),
+        });
+      }
+    }
+    return result;
+  }, [
+    background,
+    readerMode,
+    readingGroups,
+    activeGroupIndex,
+    realCurrentIndex,
+    pages,
+    record,
+    bookId,
+    credentials,
+  ]);
+  const dynamicColor = useDynamicBackground({
+    enabled: background === 'dynamic',
+    bookId,
+    sources: dynamicSources,
+  });
+  const backgroundColor =
+    background === 'dynamic'
+      ? dynamicColor ?? DYNAMIC_FALLBACK_COLOR
+      : READER_BACKGROUND_COLORS[background];
+  const pageBackgroundColor = background === 'dynamic' ? 'transparent' : backgroundColor;
+  const animatedBackground = useSharedValue(backgroundColor);
+  const backgroundStyle = useAnimatedStyle(() => ({ backgroundColor: animatedBackground.value }));
+  useEffect(() => {
+    if (background === 'dynamic') {
+      animatedBackground.value = withTiming(backgroundColor, { duration: 350 });
+    } else {
+      animatedBackground.value = backgroundColor;
+    }
+  }, [animatedBackground, backgroundColor, background]);
 
   const nextBookQuery = useQuery({
     queryKey: [
@@ -442,17 +516,12 @@ export function ReaderScreen({ route, navigation }: Props) {
   const activeIndex = activePageIndex ?? initialIndex;
   const realActiveIndex = clampRealPageIndex(activeIndex, pages.length);
   const authHeader = getAuthHeader(credentials);
-  const currentGroupIndex = findSlotGroupIndex(readingGroups, activeIndex);
   const pageLabel =
     readerMode === 'paged'
       ? getReadingGroupPageLabel(readingGroups, realActiveIndex, pages.length)
       : pages.length > 0
         ? `${realActiveIndex + 1} / ${pages.length}`
         : '0 / 0';
-  const activeGroupIndex =
-    readerMode === 'paged' && pagedGroup && pagedGroup.count === readingGroups.length
-      ? pagedGroup.index
-      : currentGroupIndex;
   const canPrevious = readerMode === 'paged' ? activeGroupIndex > 0 : activeIndex > 0;
   const canNext =
     readerMode === 'paged'
@@ -700,7 +769,8 @@ export function ReaderScreen({ route, navigation }: Props) {
   );
 
   return (
-    <View style={[styles.container, { backgroundColor }]}>
+    <Animated.View
+      style={[styles.container, { backgroundColor }, background === 'dynamic' && backgroundStyle]}>
 
       {readerMode === 'paged' ? (
         <PagedReader
@@ -710,7 +780,7 @@ export function ReaderScreen({ route, navigation }: Props) {
           rtl={rtl}
           pageLayout={pageLayout}
           splitSpreads={splitSpreads}
-          backgroundColor={backgroundColor}
+          backgroundColor={pageBackgroundColor}
           fitMode={fitMode}
           tapZones={tapZones}
           initialPageIndex={initialIndex}
@@ -730,7 +800,7 @@ export function ReaderScreen({ route, navigation }: Props) {
           ref={webtoonRef}
           pages={pages}
           getPageSource={getPageSource}
-          backgroundColor={backgroundColor}
+          backgroundColor={pageBackgroundColor}
           initialPageIndex={initialIndex}
           onPageIndexChange={handlePageIndexChange}
           onTapCenter={() => setShowOverlay(v => !v)}
@@ -876,7 +946,7 @@ export function ReaderScreen({ route, navigation }: Props) {
           goToPage(index);
         }}
       />
-    </View>
+    </Animated.View>
   );
 }
 
