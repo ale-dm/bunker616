@@ -49,7 +49,8 @@ Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con Re
 - Dirección occidental o **manga RTL**, una, dos o **automático** páginas (una en vertical y dos en horizontal al girar, sin bloquear la orientación) y división de páginas dobles (con bloqueo horizontal en el modo manual de dos páginas).
 - Zoom con pinch y doble toque, desplazamiento con la imagen ampliada.
 - Toque en los bordes para pasar página (normal, invertido o avanzar con ambos bordes) y en el centro para mostrar/ocultar controles.
-- Barra de progreso con salto directo, grid de miniaturas, tiempo de lectura restante y precarga de páginas.
+- Controles superpuestos con volver, título, ajuste de página y «más» arriba; barra de progreso con salto directo y vista previa de la página, cuadrícula de miniaturas, contador, tiempo restante y anterior/siguiente abajo (en manga RTL la barra y las flechas se invierten). El marcador y «Ajustes de lectura» están en «más».
+- Precarga de páginas.
 - Marcadores, guardar página en la galería, fondo de lectura, brillo, atenuación nocturna y modo incógnito.
 - Ajustes de lectura guardables por serie o por biblioteca.
 - Auto-siguiente número y paso de página con los botones de volumen. Si el cómic se abrió desde una guía, el siguiente es el de la guía.

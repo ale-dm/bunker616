@@ -65,6 +65,18 @@ Escala de la referencia en `src/shared/theme/typography.ts`:
 
 `src/navigation/Tabs.tsx` monta cuatro pestañas: **Inicio**, **Explorar**, **Biblioteca** y **Ajustes**. La barra es opaca y lleva `tabBarBackground` con el degradado `#141D68 → #283DBA` en oscuro o blanca con línea superior en claro; deja que `@react-navigation/bottom-tabs` aplique los márgenes seguros de Android (gestos y botones) y se oculta al abrir el teclado para no tapar el buscador. Los iconos están en `src/navigation/TabIcon.tsx` (sin librería externa). «Explorar» abre de momento `SearchScreen`; #122 lo sustituirá. Como pestaña no enseña «Volver» ni enfoca el campo al entrar; la ruta `Search` del Stack conserva «Volver» y el foco automático (Inicio ya no tiene botón Buscar desde #116).
 
+## Lector
+
+El lector conserva sus colores fijos (no dependen del tema claro u oscuro) en `src/features/reader/readerTheme.ts`: barras `#141316`, hojas `#1C1B1F`, texto `#F6F6F7`, texto secundario `#C2C5D4`, enlace `#C0C8FF`, acento `#3A53FF`, aviso `#FF9F0A` y peligro `#FF453A`. Usa Geist, los márgenes de `layout` (20 más los insets laterales en horizontal) y botones de 44.
+
+Los controles viven en `src/features/reader/components/` y la pantalla `ReaderScreen.tsx` los superpone sin cambiar el tamaño ni la posición de la página:
+
+- `ReaderTopBar`: volver, nombre del cómic, ajuste de página (icono de marco con flechas; alterna Completa/Llenar con el `fitMode` y solo aparece en paginado) y «más».
+- `ReaderBottomBar`: barra de progreso con punto arrastrable, botón de cuadrícula, contador (`12 / 28` o `12–13 / 28` en doble página), tiempo restante discreto y anterior/siguiente. En manga RTL se llena de derecha a izquierda y la flecha izquierda avanza. El arrastre no pide páginas intermedias: tras una pausa muestra la miniatura de destino (endpoint de miniatura de página de Komga con autorización o fichero local descargado; si falla, solo el número) y salta al soltar. Es ajustable con el lector de pantalla.
+- `PageGridSheet`: cuadrícula con miniaturas de página, `FlatList` virtualizado y más columnas en tableta.
+- `MoreSheet`: nombre del cómic, resumen, marcador de la página actual, «Ajustes de lectura», marcadores guardados, descarga y «Guardar página en la galería».
+- `SettingsSheet`: todos los ajustes de lectura (modo, dirección, bordes, páginas, dividir dobles, ajuste, fondo, brillo, incógnito y presets por serie o biblioteca).
+
 ## Ejemplo de uso
 
 ```tsx

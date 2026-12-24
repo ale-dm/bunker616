@@ -1,8 +1,17 @@
 import React from 'react';
 import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useTheme } from '@shared/theme';
 import { ReaderBackground } from '../readerBackground';
 import { FitMode, PageLayout } from '../readerPrefs';
-import { READER_ACCENT, READER_DIM_LEVELS } from '../readerTheme';
+import {
+  READER_ACCENT,
+  READER_DANGER,
+  READER_DIM_LEVELS,
+  READER_LINK,
+  READER_SHEET_BACKGROUND,
+  READER_TEXT,
+  READER_TEXT_SECONDARY,
+} from '../readerTheme';
 import { TapZones } from '../tapZones';
 import { ReaderChip } from './ReaderChip';
 
@@ -69,6 +78,15 @@ export function SettingsSheet({
   onSaveLibrary,
   onRemoveSeriesPreset,
 }: Props) {
+  const { typography, layout, spacing, radii } = useTheme();
+  const sheetStyle = {
+    paddingHorizontal: layout.screenPadding,
+    paddingBottom: layout.screenPadding,
+    paddingTop: spacing.lg,
+    borderTopLeftRadius: radii.lg,
+    borderTopRightRadius: radii.lg,
+  };
+
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <TouchableOpacity
@@ -76,18 +94,24 @@ export function SettingsSheet({
         style={styles.settingsBackdrop}
         activeOpacity={1}
         onPress={onClose}>
-        <TouchableOpacity accessibilityRole="button" activeOpacity={1} style={styles.settingsSheet}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          activeOpacity={1}
+          style={[styles.settingsSheet, sheetStyle]}>
           <View style={styles.settingsHeader}>
-            <Text style={styles.settingsTitle}>Ajustes de lectura</Text>
+            <Text accessibilityRole="header" style={[typography.sectionTitle, styles.settingsTitle]}>
+              Ajustes de lectura
+            </Text>
             <TouchableOpacity
               accessibilityRole="button"
               accessibilityLabel="Cerrar ajustes de lectura"
-              onPress={onClose}>
-              <Text style={styles.settingsClose}>Cerrar</Text>
+              onPress={onClose}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <Text style={[typography.bodyStrong, styles.settingsClose]}>Cerrar</Text>
             </TouchableOpacity>
           </View>
           <ScrollView showsVerticalScrollIndicator={false}>
-            <Text style={styles.settingsGroup}>MODO</Text>
+            <Text style={[typography.captionStrong, styles.settingsGroup]}>MODO</Text>
             <View style={styles.settingsChips}>
               <ReaderChip
                 label="Paginado"
@@ -103,13 +127,13 @@ export function SettingsSheet({
 
             {readerMode === 'paged' && (
               <>
-                <Text style={styles.settingsGroup}>DIRECCIÓN</Text>
+                <Text style={[typography.captionStrong, styles.settingsGroup]}>DIRECCIÓN</Text>
                 <View style={styles.settingsChips}>
                   <ReaderChip label="Occidental" active={!rtl} onPress={() => onChangeRtl(false)} />
                   <ReaderChip label="Manga (RTL)" active={rtl} onPress={() => onChangeRtl(true)} />
                 </View>
 
-                <Text style={styles.settingsGroup}>BORDES</Text>
+                <Text style={[typography.captionStrong, styles.settingsGroup]}>BORDES</Text>
                 <View style={styles.settingsChips}>
                   <ReaderChip
                     label="Normal"
@@ -128,7 +152,7 @@ export function SettingsSheet({
                   />
                 </View>
 
-                <Text style={styles.settingsGroup}>PÁGINAS</Text>
+                <Text style={[typography.captionStrong, styles.settingsGroup]}>PÁGINAS</Text>
                 <View style={styles.settingsChips}>
                   <ReaderChip
                     label="1 página"
@@ -152,7 +176,7 @@ export function SettingsSheet({
                   />
                 </View>
 
-                <Text style={styles.settingsGroup}>AJUSTE</Text>
+                <Text style={[typography.captionStrong, styles.settingsGroup]}>AJUSTE</Text>
                 <View style={styles.settingsChips}>
                   <ReaderChip
                     label="Completa"
@@ -168,7 +192,7 @@ export function SettingsSheet({
               </>
             )}
 
-            <Text style={styles.settingsGroup}>FONDO</Text>
+            <Text style={[typography.captionStrong, styles.settingsGroup]}>FONDO</Text>
             <View style={styles.settingsChips}>
               {(['black', 'sepia', 'white'] as ReaderBackground[]).map(mode => (
                 <ReaderChip
@@ -180,7 +204,7 @@ export function SettingsSheet({
               ))}
             </View>
 
-            <Text style={styles.settingsGroup}>BRILLO</Text>
+            <Text style={[typography.captionStrong, styles.settingsGroup]}>BRILLO</Text>
             <View style={styles.brightnessRow}>
               {READER_DIM_LEVELS.map((level, index) => (
                 <TouchableOpacity
@@ -201,7 +225,7 @@ export function SettingsSheet({
               ))}
             </View>
 
-            <Text style={styles.settingsGroup}>PRIVACIDAD</Text>
+            <Text style={[typography.captionStrong, styles.settingsGroup]}>PRIVACIDAD</Text>
             <View style={styles.settingsChips}>
               <ReaderChip
                 label={incognito ? 'Incógnito activo' : 'Incógnito'}
@@ -210,27 +234,32 @@ export function SettingsSheet({
               />
             </View>
 
-            <Text style={styles.settingsGroup}>GUARDAR AJUSTES</Text>
+            <Text style={[typography.captionStrong, styles.settingsGroup]}>GUARDAR AJUSTES</Text>
             <TouchableOpacity
               accessibilityRole="button"
+              accessibilityLabel="Guardar ajustes para esta serie"
               onPress={onSaveSeries}
               style={styles.settingsAction}>
-              <Text style={styles.settingsActionText}>Para esta serie</Text>
+              <Text style={[typography.bodyStrong, styles.settingsActionText]}>Para esta serie</Text>
             </TouchableOpacity>
             {!!libraryId && (
               <TouchableOpacity
                 accessibilityRole="button"
+                accessibilityLabel="Guardar ajustes para toda la biblioteca"
                 onPress={onSaveLibrary}
                 style={styles.settingsAction}>
-                <Text style={styles.settingsActionText}>Para toda la biblioteca</Text>
+                <Text style={[typography.bodyStrong, styles.settingsActionText]}>
+                  Para toda la biblioteca
+                </Text>
               </TouchableOpacity>
             )}
             {presetStatus.series && (
               <TouchableOpacity
                 accessibilityRole="button"
+                accessibilityLabel="Quitar ajustes de esta serie"
                 onPress={onRemoveSeriesPreset}
                 style={styles.settingsAction}>
-                <Text style={[styles.settingsActionText, { color: '#FF453A' }]}>
+                <Text style={[typography.bodyStrong, styles.settingsActionDanger]}>
                   Quitar ajustes de esta serie
                 </Text>
               </TouchableOpacity>
@@ -245,43 +274,44 @@ export function SettingsSheet({
 const styles = StyleSheet.create({
   settingsBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
   settingsSheet: {
-    backgroundColor: '#1c1c1e',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    padding: 20,
-    maxHeight: '78%',
+    backgroundColor: READER_SHEET_BACKGROUND,
+    maxHeight: '84%',
   },
-  settingsHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
-  settingsTitle: { color: '#fff', fontSize: 18, fontWeight: '700' },
-  settingsClose: { color: READER_ACCENT, fontSize: 15, fontWeight: '600' },
+  settingsHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  settingsTitle: { color: READER_TEXT },
+  settingsClose: { color: READER_LINK },
   settingsGroup: {
-    color: '#9b9ba1',
-    fontSize: 11,
-    fontWeight: '700',
+    color: READER_TEXT_SECONDARY,
     marginTop: 16,
-    marginBottom: 6,
+    marginBottom: 8,
     letterSpacing: 0.5,
   },
   settingsChips: { flexDirection: 'row', flexWrap: 'wrap' },
   settingsAction: {
     borderWidth: 1,
     borderColor: READER_ACCENT,
-    borderRadius: 10,
+    borderRadius: 12,
     paddingVertical: 10,
     alignItems: 'center',
     marginBottom: 8,
   },
-  settingsActionText: { color: READER_ACCENT, fontWeight: '600' },
+  settingsActionText: { color: READER_LINK },
+  settingsActionDanger: { color: READER_DANGER },
   brightnessRow: {
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 10,
   },
   brightnessDot: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     borderColor: READER_ACCENT,
-    marginRight: 8,
+    marginRight: 10,
   },
 });

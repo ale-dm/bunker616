@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,7 +15,15 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@navigation/types';
 import { useAuth } from '@features/auth/AuthContext';
 import { getAuthHeader } from '@shared/api/client';
-import { bookPageUrl, bookThumbnailUrl, getBook, getBookPages, getLibraries, getSeriesById } from '@shared/api/komga';
+import {
+  bookPageThumbnailUrl,
+  bookPageUrl,
+  bookThumbnailUrl,
+  getBook,
+  getBookPages,
+  getLibraries,
+  getSeriesById,
+} from '@shared/api/komga';
 import { CoverImage } from '@shared/components';
 import { BookPage } from '@shared/types/komga';
 import {
@@ -56,6 +65,12 @@ import { getTapZones, setTapZones as saveTapZones, TapZones } from './tapZones';
 import { Bookmark, getBookmarks, removeBookmark, toggleBookmark } from './bookmarks';
 import { cachedPagePath, prefetchPages } from './pagePrefetch';
 import {
+  buildReadingGroups,
+  findSlotGroupIndex,
+  getReadingGroupPageLabel,
+  resolveDoublePage,
+} from './pageGroups';
+import {
   FitMode,
   PageLayout,
   getAutoNextEnabled,
@@ -87,6 +102,7 @@ export function ReaderScreen({ route, navigation }: Props) {
   const { bookId, title, seriesId, guide } = route.params;
   const { api, credentials } = useAuth();
   const insets = useSafeAreaInsets();
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const pagedRef = useRef<PagedReaderRef>(null);
   const webtoonRef = useRef<WebtoonReaderRef>(null);
   const [showOverlay, setShowOverlay] = useState(true);
@@ -105,6 +121,7 @@ export function ReaderScreen({ route, navigation }: Props) {
   const [readerMode, setReaderMode] = useState<ReaderMode>('paged');
   const [saving, setSaving] = useState(false);
   const [showGestureHints, setShowGestureHints] = useState(false);
+  const [pagedGroup, setPagedGroup] = useState<{ index: number; count: number } | null>(null);
 
   const [background, setBackground] = useState<ReaderBackground>('black');
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
@@ -230,7 +247,10 @@ export function ReaderScreen({ route, navigation }: Props) {
     enabled: !!api,
   });
 
-  const pages: BookPage[] = pagesQuery.data ?? record?.pages ?? [];
+  const pages: BookPage[] = useMemo(
+    () => pagesQuery.data ?? record?.pages ?? [],
+    [pagesQuery.data, record?.pages],
+  );
   const reportBookCompleted = () => {
     if (!api || !credentials) {
       return;
@@ -278,6 +298,12 @@ export function ReaderScreen({ route, navigation }: Props) {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentIndex, pages.length, record, credentialsBaseUrl, bookId]);
+
+  const doublePage = resolveDoublePage(pageLayout, screenWidth, screenHeight);
+  const readingGroups = useMemo(
+    () => buildReadingGroups(pages, doublePage, splitSpreads, rtl),
+    [pages, doublePage, splitSpreads, rtl],
+  );
 
   const isAtEnd = pages.length > 0 && (activePageIndex ?? initialIndex) === pages.length - 1;
   const nextBookQuery = useQuery({
@@ -368,6 +394,22 @@ export function ReaderScreen({ route, navigation }: Props) {
 
   const activeIndex = activePageIndex ?? initialIndex;
   const authHeader = getAuthHeader(credentials);
+  const currentGroupIndex = findSlotGroupIndex(readingGroups, activeIndex);
+  const pageLabel =
+    readerMode === 'paged'
+      ? getReadingGroupPageLabel(readingGroups, activeIndex, pages.length)
+      : pages.length > 0
+        ? `${activeIndex + 1} / ${pages.length}`
+        : '0 / 0';
+  const activeGroupIndex =
+    readerMode === 'paged' && pagedGroup && pagedGroup.count === readingGroups.length
+      ? pagedGroup.index
+      : currentGroupIndex;
+  const canPrevious = readerMode === 'paged' ? activeGroupIndex > 0 : activeIndex > 0;
+  const canNext =
+    readerMode === 'paged'
+      ? activeGroupIndex < readingGroups.length - 1
+      : activeIndex < pages.length - 1;
   const bookTitle = bookQuery.data?.metadata.title || title;
   const nextBookText = nextBook
     ? getComicText(nextBook, {
@@ -421,6 +463,23 @@ export function ReaderScreen({ route, navigation }: Props) {
     }
   };
 
+  const goToAdjacentPage = (step: 1 | -1) => {
+    if (readerMode === 'paged') {
+      pagedRef.current?.turnPage(step);
+      return;
+    }
+    const target = Math.min(pages.length - 1, Math.max(0, activeIndex + step));
+    if (target !== activeIndex) {
+      webtoonRef.current?.goToPage(target);
+    }
+  };
+
+  const toggleFitMode = () => {
+    const next: FitMode = fitMode === 'contain' ? 'cover' : 'contain';
+    setFitModeState(next);
+    setFitMode(next);
+  };
+
   const getPageSource = (page: BookPage): PageSource => {
     if (record) {
       return { uri: localPageUri(bookId, page) };
@@ -433,6 +492,21 @@ export function ReaderScreen({ route, navigation }: Props) {
       uri: bookPageUrl(credentials.baseUrl, bookId, page.number),
       headers: { Authorization: authHeader },
     };
+  };
+
+  const getPageThumbnailSource = (page: BookPage): PageSource => {
+    if (record) {
+      return { uri: localPageUri(bookId, page) };
+    }
+    return {
+      uri: bookPageThumbnailUrl(credentials.baseUrl, bookId, page.number),
+      headers: { Authorization: authHeader },
+    };
+  };
+
+  const getThumbnailSourceAt = (pageIndex: number): PageSource | null => {
+    const page = pages[pageIndex];
+    return page ? getPageThumbnailSource(page) : null;
   };
 
   const savePage = async () => {
@@ -501,6 +575,13 @@ export function ReaderScreen({ route, navigation }: Props) {
           tapZones={tapZones}
           initialPageIndex={initialIndex}
           onPageIndexChange={handlePageIndexChange}
+          onGroupPositionChange={(index, count) =>
+            setPagedGroup(previous =>
+              previous && previous.index === index && previous.count === count
+                ? previous
+                : { index, count },
+            )
+          }
           onTapCenter={() => setShowOverlay(v => !v)}
         />
       ) : (
@@ -561,22 +642,31 @@ export function ReaderScreen({ route, navigation }: Props) {
         <>
           <ReaderTopBar
             title={title}
-            activeIndex={activeIndex}
-            pageCount={pages.length}
             topInset={insets.top}
+            leftInset={insets.left}
+            rightInset={insets.right}
+            showFitMode={readerMode === 'paged'}
+            fitMode={fitMode}
             onBack={() => navigation.goBack()}
+            onToggleFitMode={toggleFitMode}
             onMore={() => setShowInfo(true)}
-            onOpenPageGrid={() => setShowPageGrid(true)}
           />
           <ReaderBottomBar
             pageCount={pages.length}
             activeIndex={activeIndex}
-            isBookmarked={isBookmarked}
+            pageLabel={pageLabel}
             timeLeftLabel={timeLeftLabel}
+            rtl={rtl}
+            canPrevious={canPrevious}
+            canNext={canNext}
             bottomInset={insets.bottom}
-            onToggleBookmark={onToggleBookmark}
-            onOpenSettings={() => setShowSettings(true)}
+            leftInset={insets.left}
+            rightInset={insets.right}
+            getThumbnailSource={getThumbnailSourceAt}
             onJumpToPage={goToPage}
+            onPrevious={() => goToAdjacentPage(-1)}
+            onNext={() => goToAdjacentPage(1)}
+            onOpenPageGrid={() => setShowPageGrid(true)}
           />
         </>
       )}
@@ -606,11 +696,18 @@ export function ReaderScreen({ route, navigation }: Props) {
         bookTitle={bookTitle}
         book={bookQuery.data}
         pageCount={pages.length}
+        activeIndex={activeIndex}
+        isBookmarked={isBookmarked}
         bookmarks={bookmarks}
         downloadProgress={progress}
         offlineBytes={record?.bytes}
         canDownload={!!pagesQuery.data}
         saving={saving}
+        onToggleBookmark={onToggleBookmark}
+        onOpenSettings={() => {
+          setShowInfo(false);
+          setShowSettings(true);
+        }}
         onJumpToPage={pageIndex => {
           setShowInfo(false);
           goToPage(pageIndex);
@@ -661,7 +758,9 @@ export function ReaderScreen({ route, navigation }: Props) {
         pages={pages}
         activeIndex={activeIndex}
         topInset={insets.top}
-        getPageSource={getPageSource}
+        leftInset={insets.left}
+        rightInset={insets.right}
+        getThumbnailSource={getPageThumbnailSource}
         onSelectPage={index => {
           setShowPageGrid(false);
           goToPage(index);
