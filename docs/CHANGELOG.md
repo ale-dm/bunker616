@@ -2,6 +2,14 @@
 
 Cambios por fecha, lo más nuevo arriba. Lo publicado en cada versión está en las [Releases](https://github.com/ale-dm/bunker616/releases).
 
+## 2026-12-24 (modo sin conexión automático)
+
+- Cuando no hay red o el servidor Komga no responde, la app pasa sola a mostrar lo descargado: Inicio y la ficha de serie usan el estado efectivo, con textos que distinguen el modo activado a mano del cambio automático. Al recuperarse el servidor vuelve sola al modo normal, envía el progreso pendiente (`flushPendingProgress`) y refresca las consultas con error de Biblioteca y Explorar; el lector no se remonta ni pierde la página.
+- Nuevo ajuste en Ajustes → Sin conexión para activar o desactivar el cambio automático, activado por defecto (clave nueva `bunker616.autoOfflineMode`, en `BACKUP_KEYS`). El modo activado a mano (`bunker616.offlineMode`, sin cambios de formato) manda: nunca se desactiva solo y el automático no escribe en esa clave.
+- La detección vive en `src/features/network/serverStatus.ts`: un fallo de red suelto o un 502/503/504 se confirma con `checkServerReachable` antes de dar el servidor por caído; un 401 u otro error de API cuenta como servidor disponible. El estado se reinicia al cambiar o editar el servidor y `ServerStatusWatcher` comprueba el servidor caído cada 10 s en primer plano y al volver a primer plano, con un tiempo límite corto. El tiempo límite del cliente de API baja de 15 s a 5 s y los fallos sin respuesta del servidor ya no se reintentan.
+- Tests nuevos en `__tests__/serverStatus.test.tsx` (respuesta HTTP, confirmación de fallo suelto, 401/502, cambio de servidor, modo manual frente a automático, ajuste apagado y recuperación) y `__tests__/serverStatusWatcher.test.tsx` (sondeo periódico, primer plano, recuperación con envío de progreso e invalidación y cambio de servidor); actualizados los mocks de Inicio y serie con el nuevo aviso automático y la copia de seguridad. `nice -n 19 npm run check -- --maxWorkers=2` en verde: tipos, lint sin errores (quedan 71 avisos antiguos) y 278 tests.
+- En [SIGUIENTES_PASOS.md](SIGUIENTES_PASOS.md) se borra la fila de #91 y la fase 2 vacía, se renumeran las fases siguientes y se apunta la pieza para #93.
+
 ## 2026-12-24 (se descartan las pruebas de la app en GitHub)
 
 - Se quita lo que añadió #152: el flujo `pruebas-app.yml`, `pruebas/` y su test. #148 queda descartada y sale del plan.

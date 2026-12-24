@@ -32,7 +32,7 @@ src/
     sync/               # cola de progreso pendiente de sincronizar
     history/            # estadísticas y registro de lectura
     notifications/      # avisos de números nuevos
-    network/            # comprobación del estado del servidor
+    network/            # estado del servidor activo, sondeo y comprobación de dirección
     settings/           # ajustes, copia de seguridad y gestión de servidores
   shared/
     api/                 # cliente axios + llamadas REST a Komga

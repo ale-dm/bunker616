@@ -178,6 +178,7 @@ describe('preferencias de descargas automáticas', () => {
     expect(BACKUP_KEYS).toContain(prefs.AUTO_DOWNLOAD_WIFI_ONLY_KEY);
     expect(BACKUP_KEYS).toContain(prefs.AUTO_DOWNLOAD_SERIES_KEY);
     expect(BACKUP_KEYS).toContain('bunker616.seriesViewMode');
+    expect(BACKUP_KEYS).toContain('bunker616.autoOfflineMode');
     expect(BACKUP_KEYS).not.toContain('bunker616.offlineBooks');
   });
 });
