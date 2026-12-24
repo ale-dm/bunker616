@@ -104,6 +104,64 @@ describe('comicDetail', () => {
     });
   });
 
+  it('no repite la serie cuando el título es la serie y el número del cómic sin marca', () => {
+    const numero = book({
+      name: 'Punisher 2099 1',
+      number: 1,
+      seriesTitle: 'Punisher 2099',
+      media: { status: 'READY', pagesCount: 28 },
+      metadata: { title: 'Punisher 2099 1', number: '1', tags: ['grapa'] },
+    });
+    expect(getFichaHeaderText(numero)).toMatchObject({
+      heading: 'PUNISHER 2099 Nº 1',
+      title: '',
+    });
+    const tomo = book({
+      name: 'Punisher 2099 1',
+      number: 1,
+      seriesTitle: 'Punisher 2099',
+      media: { status: 'READY', pagesCount: 120 },
+      metadata: { title: 'Punisher 2099 1', number: '1', tags: ['tomo'] },
+    });
+    expect(getFichaHeaderText(tomo)).toMatchObject({
+      heading: 'PUNISHER 2099',
+      title: 'Tomo 1',
+    });
+    const serieNumerica = book({
+      name: '52 1',
+      number: 1,
+      seriesTitle: '52',
+      media: { status: 'READY', pagesCount: 28 },
+      metadata: { title: '52 1', number: '1', tags: ['grapa'] },
+    });
+    expect(getFichaHeaderText(serieNumerica)).toMatchObject({
+      heading: '52 Nº 1',
+      title: '',
+    });
+  });
+
+  it('conserva el número final si no es el del cómic', () => {
+    const otroNumero = book({
+      name: 'Punisher 2099 2',
+      number: 1,
+      seriesTitle: 'Punisher 2099',
+      media: { status: 'READY', pagesCount: 28 },
+      metadata: { title: 'Punisher 2099 2', number: '1', tags: ['grapa'] },
+    });
+    expect(getFichaHeaderText(otroNumero).title).toBe('Punisher 2099 2');
+    const serieConNumero = book({
+      name: 'Punisher 2099',
+      number: 1,
+      seriesTitle: 'Punisher',
+      media: { status: 'READY', pagesCount: 28 },
+      metadata: { title: 'Punisher 2099', number: '1', tags: ['grapa'] },
+    });
+    expect(getFichaHeaderText(serieConNumero)).toMatchObject({
+      heading: 'PUNISHER Nº 1',
+      title: 'Punisher 2099',
+    });
+  });
+
   it('compara sin tildes, signos, años ni número final, pero conserva lo que dice más', () => {
     for (const title of [
       'La Zarpa (2012-2019) nº 2',

@@ -4,14 +4,18 @@ import { getComicText, splitNameYears } from './comicNaming';
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
 // Número de tomo o número al final del título: «nº 1», «Tomo 1», «Vol. 1»,
-// «#1». Solo se quita con su marca, para no comerse series como «52».
+// «#1». La marca evita comerse series como «52»; el número suelto solo se
+// quita aparte si coincide con el del cómic.
 const TRAILING_VOLUME =
   /(?:^|[\s·:,\-–—])(?:n[º°o]\.?|n[uú]m(?:ero)?\.?|tomo|vol(?:umen)?\.?)\s*\d+\s*$|#\s*\d+\s*$/i;
+const TRAILING_NUMBER = /(?:^|[\s·:,\-–—])(\d+(?:[.,]\d+)?)\s*$/;
 
-function normalizeTitle(value: string): string {
-  const withoutVolume = value.replace(TRAILING_VOLUME, '');
-  const withoutYears = splitNameYears(withoutVolume).name;
-  return withoutYears
+function normalizeNumber(value: string): string {
+  return value.trim().replace(',', '.').replace(/^0+(?=\d)/, '');
+}
+
+function normalizeText(value: string): string {
+  return value
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
@@ -19,9 +23,42 @@ function normalizeTitle(value: string): string {
     .trim();
 }
 
-function repeatsSeriesName(title: string, seriesName: string): boolean {
+function stripMatchingTrailingNumber(value: string, number: string): string {
+  const match = TRAILING_NUMBER.exec(value);
+  if (!match || normalizeNumber(match[1]) !== normalizeNumber(number)) {
+    return value;
+  }
+  return value.slice(0, match.index).trim();
+}
+
+function normalizeTitle(value: string, comicNumber?: string): string {
+  const withoutVolume = value.replace(TRAILING_VOLUME, '');
+  let withoutYears = splitNameYears(withoutVolume).name;
+  if (comicNumber) {
+    withoutYears = stripMatchingTrailingNumber(withoutYears, comicNumber);
+  }
+  return normalizeText(withoutYears);
+}
+
+function repeatsSeriesName(title: string, seriesName: string, comicNumber?: string): boolean {
+  const seriesKey = normalizeTitle(seriesName);
   const titleKey = normalizeTitle(title);
-  return !!titleKey && titleKey === normalizeTitle(seriesName);
+  if (!seriesKey) {
+    return false;
+  }
+  if (titleKey && titleKey === seriesKey) {
+    return true;
+  }
+  if (!comicNumber) {
+    return false;
+  }
+  const withoutNumber = normalizeTitle(title, comicNumber);
+  return !!withoutNumber && withoutNumber === seriesKey;
+}
+
+function getVolumeNumber(volumeLabel: string | undefined): string | undefined {
+  const match = volumeLabel ? /^(?:Tomo|Nº)\s+(.+)$/.exec(volumeLabel) : null;
+  return match?.[1];
 }
 
 const EDITION_START =
@@ -128,7 +165,7 @@ export function getFichaHeaderText(
   const repeatsSeries =
     !!volumeLabel &&
     !!text.seriesName &&
-    repeatsSeriesName(text.title, text.seriesName);
+    repeatsSeriesName(text.title, text.seriesName, getVolumeNumber(volumeLabel));
   const title =
     repeatsSeries && volumeLabel
       ? text.volumeKind === 'tomo'
