@@ -703,6 +703,9 @@ export function ReaderScreen({ route, navigation }: Props) {
         offlineBytes={record?.bytes}
         canDownload={!!pagesQuery.data}
         saving={saving}
+        bottomInset={insets.bottom}
+        leftInset={insets.left}
+        rightInset={insets.right}
         onToggleBookmark={onToggleBookmark}
         onOpenSettings={() => {
           setShowInfo(false);

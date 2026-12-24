@@ -98,6 +98,9 @@ export function ReaderBottomBar({
   const trackWidthRef = useRef(0);
   const trackLeftRef = useRef(0);
   const previewTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const touchActiveRef = useRef(false);
+  const pendingGrantRef = useRef(false);
+  const lastPageXRef = useRef(0);
   const scrubLatest = useRef({
     count: pageCount,
     rtl,
@@ -124,13 +127,31 @@ export function ReaderBottomBar({
     setPreviewFailed(false);
   }, [previewIndex]);
 
-  const pageFromEvent = (nativeEvent: NativeTouchEventLike) => {
+  const measureTrack = (onMeasured: (left: number, width: number) => void) => {
+    const view = trackRef.current;
+    if (view?.measureInWindow) {
+      view.measureInWindow((screenX, _y, measuredWidth) => {
+        const width = measuredWidth > 0 ? measuredWidth : trackWidthRef.current;
+        trackLeftRef.current = screenX;
+        trackWidthRef.current = width;
+        setTrackWidth(width);
+        onMeasured(screenX, width);
+      });
+      return;
+    }
+    onMeasured(trackLeftRef.current, trackWidthRef.current);
+  };
+
+  const indexFromPageX = (pageX: number, left: number, width: number) => {
     const { count, rtl: isRtl } = scrubLatest.current;
+    return pageIndexFromScrubPosition(pageX - left, width, count, isRtl);
+  };
+
+  const pageFromEvent = (nativeEvent: NativeTouchEventLike) => {
     // `pageX` es la posición en la pantalla; el despacho puede cambiar el
     // objetivo del toque (y con él `locationX`), así que no se usa locationX.
-    const position =
-      typeof nativeEvent.pageX === 'number' ? nativeEvent.pageX - trackLeftRef.current : 0;
-    return pageIndexFromScrubPosition(position, trackWidthRef.current, count, isRtl);
+    const pageX = typeof nativeEvent.pageX === 'number' ? nativeEvent.pageX : 0;
+    return indexFromPageX(pageX, trackLeftRef.current, trackWidthRef.current);
   };
 
   const schedulePreview = (index: number) => {
@@ -150,16 +171,54 @@ export function ReaderBottomBar({
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
-      onPanResponderGrant: event => updateScrub(pageFromEvent(event.nativeEvent)),
-      onPanResponderMove: event => updateScrub(pageFromEvent(event.nativeEvent)),
+      onPanResponderGrant: event => {
+        const pageX = event.nativeEvent.pageX;
+        lastPageXRef.current = typeof pageX === 'number' ? pageX : 0;
+        touchActiveRef.current = true;
+        pendingGrantRef.current = true;
+        // La barra puede cambiar de sitio sin cambiar su layout local (girar
+        // de horizontal izquierdo a derecho muda los insets): se mide en
+        // cada toque y el primer índice usa la medida nueva.
+        measureTrack((left, width) => {
+          if (!touchActiveRef.current) {
+            return;
+          }
+          pendingGrantRef.current = false;
+          updateScrub(indexFromPageX(lastPageXRef.current, left, width));
+        });
+      },
+      onPanResponderMove: event => {
+        const pageX = event.nativeEvent.pageX;
+        if (typeof pageX === 'number') {
+          lastPageXRef.current = pageX;
+        }
+        if (pendingGrantRef.current) {
+          return;
+        }
+        updateScrub(pageFromEvent(event.nativeEvent));
+      },
       onPanResponderRelease: event => {
-        const index = pageFromEvent(event.nativeEvent);
+        const pageX = event.nativeEvent.pageX;
+        if (typeof pageX === 'number') {
+          lastPageXRef.current = pageX;
+        }
+        touchActiveRef.current = false;
+        const wasPending = pendingGrantRef.current;
+        pendingGrantRef.current = false;
         clearPreviewTimer();
         setScrubIndex(null);
         setPreviewIndex(null);
-        scrubLatest.current.goTo(index);
+        if (wasPending) {
+          measureTrack((left, width) => {
+            scrubLatest.current.goTo(indexFromPageX(lastPageXRef.current, left, width));
+          });
+        } else {
+          scrubLatest.current.goTo(pageFromEvent(event.nativeEvent));
+        }
       },
       onPanResponderTerminate: () => {
+        touchActiveRef.current = false;
+        pendingGrantRef.current = false;
         clearPreviewTimer();
         setScrubIndex(null);
         setPreviewIndex(null);
@@ -266,8 +325,8 @@ export function ReaderBottomBar({
           />
         </View>
       </View>
-      <View style={[styles.bottomRow, rtl ? styles.rowReverse : styles.rowNormal]}>
-        <View style={[styles.infoGroup, rtl ? styles.rowReverse : styles.rowNormal]}>
+      <View style={styles.bottomRow}>
+        <View style={styles.infoGroup}>
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel="Abrir cuadrícula de páginas"
@@ -367,13 +426,12 @@ const styles = StyleSheet.create({
     backgroundColor: READER_TEXT,
   },
   bottomRow: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginTop: 14,
   },
-  rowNormal: { flexDirection: 'row' },
-  rowReverse: { flexDirection: 'row-reverse' },
-  infoGroup: { flex: 1, alignItems: 'center' },
+  infoGroup: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   gridButton: {
     width: 44,
     height: 44,

@@ -1,10 +1,10 @@
 import React from 'react';
-import { Image, Text, TouchableOpacity } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 
 jest.mock('react-native-svg', () => {
-  const { View } = require('react-native');
-  return { __esModule: true, default: View, Path: View, Rect: View };
+  const { View: MockView } = require('react-native');
+  return { __esModule: true, default: MockView, Path: MockView, Rect: MockView };
 });
 
 jest.mock('../src/shared/theme', () => {
@@ -45,6 +45,8 @@ import { SettingsSheet } from '../src/features/reader/components/SettingsSheet';
 import { PageGridSheet } from '../src/features/reader/components/PageGridSheet';
 import { SCRUB_PREVIEW_DELAY_MS } from '../src/features/reader/pageScrub';
 
+const mockTrackWindow = { x: 0, width: 300 };
+
 function render(tree: React.ReactElement) {
   let result!: renderer.ReactTestRenderer;
   act(() => {
@@ -52,6 +54,20 @@ function render(tree: React.ReactElement) {
   });
   return result;
 }
+
+function mockTrackMeasure(
+  track: renderer.ReactTestInstance,
+  windowState = mockTrackWindow,
+) {
+  (track.instance as unknown as {
+    measureInWindow: (callback: (x: number, y: number, width: number, height: number) => void) => void;
+  }).measureInWindow = callback => callback(windowState.x, 0, windowState.width, 4);
+}
+
+beforeEach(() => {
+  mockTrackWindow.x = 0;
+  mockTrackWindow.width = 300;
+});
 
 function labels(tree: renderer.ReactTestRenderer): string[] {
   return tree.root
@@ -242,6 +258,55 @@ describe('barra inferior del lector', () => {
     expect(props.onPrevious).toHaveBeenCalledTimes(1);
   });
 
+  it('en manga RTL la fila inferior no se invierte (solo la barra y las flechas)', () => {
+    const tree = render(<ReaderBottomBar {...baseProps} rtl />);
+    expect(
+      tree.root
+        .findAllByType(View)
+        .some(node => StyleSheet.flatten(node.props.style)?.flexDirection === 'row-reverse'),
+    ).toBe(false);
+  });
+
+  it('vuelve a medir la posición de la barra al empezar el toque', () => {
+    const onJumpToPage = jest.fn();
+    const tree = render(
+      <ReaderBottomBar
+        {...baseProps}
+        pageCount={600}
+        activeIndex={0}
+        pageLabel="1 / 600"
+        rtl={false}
+        onJumpToPage={onJumpToPage}
+      />,
+    );
+    const slider = tree.root.find(node => node.props.accessibilityRole === 'adjustable');
+    const track = slider.find(node => typeof node.props.onLayout === 'function');
+    mockTrackMeasure(track);
+    act(() =>
+      track.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 4 } } }),
+    );
+    // La barra se mueve en pantalla sin cambiar su layout local (insets laterales).
+    mockTrackWindow.x = 120;
+    const eventAt = (x: number) => ({
+      nativeEvent: { pageX: x },
+      touchHistory: {
+        numberActiveTouches: 0,
+        indexOfSingleActiveTouch: -1,
+        touchBank: [],
+        mostRecentTimeStamp: x,
+      },
+    });
+    // pageX 270 en pantalla = 150 dentro de la barra => mitad => índice 300.
+    act(() => slider.props.onResponderGrant(eventAt(270)));
+    expect(
+      tree.root
+        .findAllByType(Text)
+        .some(node => [].concat(node.props.children).join('') === 'Página 301 de 600'),
+    ).toBe(true);
+    act(() => slider.props.onResponderRelease(eventAt(270)));
+    expect(onJumpToPage).toHaveBeenCalledWith(300);
+  });
+
   it('la barra de progreso se puede usar con lector de pantalla', () => {
     const props = { ...baseProps, onPrevious: jest.fn(), onNext: jest.fn() };
     const tree = render(<ReaderBottomBar {...props} rtl={false} />);
@@ -274,6 +339,7 @@ describe('barra inferior del lector', () => {
       );
       const slider = tree.root.find(node => node.props.accessibilityRole === 'adjustable');
       const track = slider.find(node => typeof node.props.onLayout === 'function');
+      mockTrackMeasure(track);
       act(() =>
         track.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 4 } } }),
       );
@@ -399,6 +465,43 @@ describe('hoja «más»', () => {
       />,
     );
     expect(labels(tree)).toContain('Quitar marcador de la página 12');
+  });
+});
+
+describe('hoja «más» en horizontal', () => {
+  it('se desplaza entera y respeta los insets laterales e inferior', () => {
+    const tree = render(
+      <MoreSheet
+        visible
+        onClose={jest.fn()}
+        bookTitle="Faro Negro"
+        pageCount={28}
+        activeIndex={0}
+        isBookmarked={false}
+        bookmarks={[{ bookId: 'b1', pageIndex: 4, createdAt: 1 }]}
+        canDownload
+        saving={false}
+        bottomInset={48}
+        leftInset={32}
+        rightInset={32}
+        onToggleBookmark={jest.fn()}
+        onOpenSettings={jest.fn()}
+        onJumpToPage={jest.fn()}
+        onRemoveBookmark={jest.fn()}
+        onRemoveDownload={jest.fn()}
+        onDownload={jest.fn()}
+        onSavePage={jest.fn()}
+      />,
+    );
+    const scroll = tree.root.findByType(ScrollView);
+    const contentStyle = StyleSheet.flatten(scroll.props.contentContainerStyle);
+    expect(contentStyle.paddingLeft).toBe(44);
+    expect(contentStyle.paddingRight).toBe(44);
+    expect(contentStyle.paddingBottom).toBe(60);
+    expect(
+      scroll.findAll(node => node.props.accessibilityLabel === 'Guardar página en la galería').length,
+    ).toBeGreaterThan(0);
+    expect(scroll.findAll(node => node.props.accessibilityLabel === 'Cerrar opciones').length).toBeGreaterThan(0);
   });
 });
 

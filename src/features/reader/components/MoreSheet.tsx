@@ -27,6 +27,9 @@ interface Props {
   offlineBytes?: number;
   canDownload: boolean;
   saving: boolean;
+  bottomInset?: number;
+  leftInset?: number;
+  rightInset?: number;
   onToggleBookmark: () => void;
   onOpenSettings: () => void;
   onJumpToPage: (pageIndex: number) => void;
@@ -49,6 +52,9 @@ export function MoreSheet({
   offlineBytes,
   canDownload,
   saving,
+  bottomInset = 0,
+  leftInset = 0,
+  rightInset = 0,
   onToggleBookmark,
   onOpenSettings,
   onJumpToPage,
@@ -59,11 +65,14 @@ export function MoreSheet({
 }: Props) {
   const { typography, layout, spacing, radii } = useTheme();
   const sheetStyle = {
-    paddingHorizontal: layout.screenPadding,
-    paddingBottom: layout.screenPadding,
-    paddingTop: spacing.lg,
     borderTopLeftRadius: radii.lg,
     borderTopRightRadius: radii.lg,
+  };
+  const contentStyle = {
+    paddingTop: spacing.lg,
+    paddingLeft: Math.max(layout.screenPadding, leftInset + spacing.md),
+    paddingRight: Math.max(layout.screenPadding, rightInset + spacing.md),
+    paddingBottom: Math.max(layout.screenPadding, bottomInset + spacing.md),
   };
 
   return (
@@ -77,122 +86,124 @@ export function MoreSheet({
           accessibilityRole="button"
           activeOpacity={1}
           style={[styles.infoSheet, sheetStyle]}>
-          <Text accessibilityRole="header" style={[typography.sectionTitle, styles.infoTitle]}>
-            {bookTitle}
-          </Text>
-          {!!book?.metadata.number && (
-            <Text style={[typography.meta, styles.infoSubtitle]}>
-              Número {book.metadata.number}
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={[styles.infoContent, contentStyle]}>
+            <Text accessibilityRole="header" style={[typography.sectionTitle, styles.infoTitle]}>
+              {bookTitle}
             </Text>
-          )}
-          {!!book?.metadata.authors?.length && (
-            <Text style={[typography.meta, styles.infoAuthors]} numberOfLines={2}>
-              {book.metadata.authors.map(a => `${a.name} (${a.role})`).join(' · ')}
-            </Text>
-          )}
-
-          <View style={styles.actionsRow}>
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel={
-                isBookmarked
-                  ? `Quitar marcador de la página ${activeIndex + 1}`
-                  : `Marcar página ${activeIndex + 1}`
-              }
-              accessibilityState={{ selected: isBookmarked }}
-              onPress={onToggleBookmark}
-              style={styles.actionButton}>
-              <Text style={styles.actionStar}>
-                {isBookmarked ? '★' : '☆'}
+            {!!book?.metadata.number && (
+              <Text style={[typography.meta, styles.infoSubtitle]}>
+                Número {book.metadata.number}
               </Text>
-              <Text style={[typography.bodyStrong, styles.actionText]}>
-                {isBookmarked ? 'Quitar marcador' : 'Marcar página'}
+            )}
+            {!!book?.metadata.authors?.length && (
+              <Text style={[typography.meta, styles.infoAuthors]} numberOfLines={2}>
+                {book.metadata.authors.map(a => `${a.name} (${a.role})`).join(' · ')}
               </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel="Ajustes de lectura"
-              onPress={onOpenSettings}
-              style={styles.actionButton}>
-              <Text style={[typography.bodyStrong, styles.actionText]}>Ajustes de lectura</Text>
-            </TouchableOpacity>
-          </View>
+            )}
 
-          <ScrollView style={styles.infoScroll}>
+            <View style={styles.actionsRow}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={
+                  isBookmarked
+                    ? `Quitar marcador de la página ${activeIndex + 1}`
+                    : `Marcar página ${activeIndex + 1}`
+                }
+                accessibilityState={{ selected: isBookmarked }}
+                onPress={onToggleBookmark}
+                style={styles.actionButton}>
+                <Text style={styles.actionStar}>
+                  {isBookmarked ? '★' : '☆'}
+                </Text>
+                <Text style={[typography.bodyStrong, styles.actionText]}>
+                  {isBookmarked ? 'Quitar marcador' : 'Marcar página'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Ajustes de lectura"
+                onPress={onOpenSettings}
+                style={styles.actionButton}>
+                <Text style={[typography.bodyStrong, styles.actionText]}>Ajustes de lectura</Text>
+              </TouchableOpacity>
+            </View>
+
             <Text style={[typography.body, styles.infoSummary]}>
               {book?.metadata.summary || 'Sin resumen disponible para este número.'}
             </Text>
+            <Text style={[typography.meta, styles.infoPages]}>{pageCount} páginas</Text>
+
+            {bookmarks.length > 0 && (
+              <View style={styles.bookmarkList}>
+                {bookmarks.map(bookmark => (
+                  <View key={bookmark.pageIndex} style={styles.bookmarkRow}>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel={`Ir a la página marcada ${bookmark.pageIndex + 1}`}
+                      style={styles.bookmarkJump}
+                      onPress={() => onJumpToPage(bookmark.pageIndex)}>
+                      <Text style={[typography.bodyStrong, styles.bookmarkText]}>
+                        ★ Página {bookmark.pageIndex + 1}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel={`Borrar marcador de la página ${bookmark.pageIndex + 1}`}
+                      onPress={() => onRemoveBookmark(bookmark.pageIndex)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                      <Text style={[typography.meta, styles.bookmarkRemove]}>Borrar</Text>
+                    </TouchableOpacity>
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {downloadProgress ? (
+              <Text style={[typography.meta, styles.offlineText]}>
+                Descargando {downloadProgress.done} / {downloadProgress.total}…
+              </Text>
+            ) : offlineBytes !== undefined ? (
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Eliminar descarga"
+                onPress={onRemoveDownload}
+                style={styles.offlineButton}>
+                <Text style={[typography.bodyStrong, styles.offlineButtonText]}>
+                  Eliminar descarga · {formatBytes(offlineBytes)}
+                </Text>
+              </TouchableOpacity>
+            ) : canDownload ? (
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Descargar para leer sin conexión"
+                onPress={onDownload}
+                style={styles.offlineButton}>
+                <Text style={[typography.bodyStrong, styles.offlineButtonText]}>
+                  Descargar para leer sin conexión
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Guardar página en la galería"
+              onPress={onSavePage}
+              style={styles.offlineButton}>
+              <Text style={[typography.bodyStrong, styles.offlineButtonText]}>
+                {saving ? 'Guardando…' : 'Guardar página en la galería'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Cerrar opciones"
+              style={styles.infoCloseButton}
+              onPress={onClose}>
+              <Text style={[typography.bodyStrong, styles.infoCloseText]}>Cerrar</Text>
+            </TouchableOpacity>
           </ScrollView>
-          <Text style={[typography.meta, styles.infoPages]}>{pageCount} páginas</Text>
-
-          {bookmarks.length > 0 && (
-            <ScrollView style={styles.bookmarkList}>
-              {bookmarks.map(bookmark => (
-                <View key={bookmark.pageIndex} style={styles.bookmarkRow}>
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel={`Ir a la página marcada ${bookmark.pageIndex + 1}`}
-                    style={styles.bookmarkJump}
-                    onPress={() => onJumpToPage(bookmark.pageIndex)}>
-                    <Text style={[typography.bodyStrong, styles.bookmarkText]}>
-                      ★ Página {bookmark.pageIndex + 1}
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel={`Borrar marcador de la página ${bookmark.pageIndex + 1}`}
-                    onPress={() => onRemoveBookmark(bookmark.pageIndex)}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                    <Text style={[typography.meta, styles.bookmarkRemove]}>Borrar</Text>
-                  </TouchableOpacity>
-                </View>
-              ))}
-            </ScrollView>
-          )}
-
-          {downloadProgress ? (
-            <Text style={[typography.meta, styles.offlineText]}>
-              Descargando {downloadProgress.done} / {downloadProgress.total}…
-            </Text>
-          ) : offlineBytes !== undefined ? (
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel="Eliminar descarga"
-              onPress={onRemoveDownload}
-              style={styles.offlineButton}>
-              <Text style={[typography.bodyStrong, styles.offlineButtonText]}>
-                Eliminar descarga · {formatBytes(offlineBytes)}
-              </Text>
-            </TouchableOpacity>
-          ) : canDownload ? (
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel="Descargar para leer sin conexión"
-              onPress={onDownload}
-              style={styles.offlineButton}>
-              <Text style={[typography.bodyStrong, styles.offlineButtonText]}>
-                Descargar para leer sin conexión
-              </Text>
-            </TouchableOpacity>
-          ) : null}
-
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Guardar página en la galería"
-            onPress={onSavePage}
-            style={styles.offlineButton}>
-            <Text style={[typography.bodyStrong, styles.offlineButtonText]}>
-              {saving ? 'Guardando…' : 'Guardar página en la galería'}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Cerrar opciones"
-            style={styles.infoCloseButton}
-            onPress={onClose}>
-            <Text style={[typography.bodyStrong, styles.infoCloseText]}>Cerrar</Text>
-          </TouchableOpacity>
         </TouchableOpacity>
       </TouchableOpacity>
     </Modal>
@@ -207,8 +218,10 @@ const styles = StyleSheet.create({
   },
   infoSheet: {
     backgroundColor: READER_SHEET_BACKGROUND,
-    maxHeight: '84%',
+    maxHeight: '88%',
+    overflow: 'hidden',
   },
+  infoContent: { flexGrow: 1 },
   infoTitle: { color: READER_TEXT },
   infoSubtitle: { color: READER_TEXT_SECONDARY, marginTop: 4 },
   infoAuthors: { color: READER_TEXT_SECONDARY, marginTop: 4 },
@@ -226,11 +239,10 @@ const styles = StyleSheet.create({
   },
   actionStar: { color: READER_HIGHLIGHT, fontSize: 16 },
   actionText: { color: READER_TEXT },
-  infoScroll: { marginTop: 12, marginBottom: 12 },
-  infoSummary: { color: READER_TEXT_SECONDARY, lineHeight: 21 },
+  infoSummary: { color: READER_TEXT_SECONDARY, lineHeight: 21, marginTop: 12 },
   infoPages: { color: READER_TEXT_SECONDARY, marginBottom: 12 },
   offlineText: { color: READER_TEXT_SECONDARY, marginBottom: 12 },
-  bookmarkList: { maxHeight: 120, marginBottom: 12 },
+  bookmarkList: { marginBottom: 12 },
   bookmarkRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8 },
   bookmarkJump: { flex: 1 },
   bookmarkText: { color: READER_HIGHLIGHT },
