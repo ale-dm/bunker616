@@ -20,17 +20,17 @@ El plan: qué toca, en qué orden y qué necesita saber quien lo encarga. Actual
 
 ### Fase 1 · Lo que más se ve
 
-Las pantallas están hechas y la fase 1 no tiene tareas pendientes antes de publicar:
-
-| Issue | Qué deja para las siguientes | Dónde empieza | A tener en cuenta |
-|---|---|---|---|
+Las pantallas están hechas y no quedan tareas.
 
 **Al terminar la fase 1:** APK de prueba, pruebas T-07 a T-11 de [TAREAS.md](planificacion/TAREAS.md) y proponer al usuario publicar versión. Lo que falle en esas pruebas se arregla antes de publicar.
 
-### Fase 2 · Sin conexión
+### Fase 2 · Pruebas solas y sin conexión
+
+Se empieza al publicar la fase 1. Primero las pruebas, para que todo lo que venga después salga ya comprobado.
 
 | Issue | Qué deja para las siguientes | Dónde empieza | A tener en cuenta |
 |---|---|---|---|
+| #148 Probar la app sola en GitHub | Capturas de cada pantalla en cada cambio. Las tareas siguientes añaden su recorrido y quitan esa prueba manual | `.github/workflows/`; los pasos de cada pantalla, en [TAREAS.md](planificacion/TAREAS.md) | Dos PR: primero entrar e Inicio, y solo si va estable, el resto. Todo inventado: el repositorio es público. Nada en el NAS |
 | #91 Modo sin conexión automático | Un solo sitio que dice si hay servidor | `src/features/network/serverStatus.ts` y `src/features/offline/offlineMode.ts` | Ya se detecta el servidor caído: se puede hacer sin dependencia nueva. No pelear con el modo activado a mano |
 
 ### Fase 3 · Lector
