@@ -69,7 +69,7 @@ appId: com.comicreader
     timeout: 30000
     label: "Esperar a que abra Inicio"
 - extendedWaitUntil:
-    visible: "Página 4 de 10"
+    visible: "Los guardianes del faro"
     timeout: 30000
     label: "Esperar los datos de Inicio"
 - assertNotVisible:
