@@ -38,6 +38,7 @@ interface Props {
   onCancelCountdown: () => void;
   inProgressStatus: EndInProgressStatus;
   inProgressItems: CoverRowItem[];
+  inProgressEmptyMessage?: string;
   onRetryInProgress: () => void;
   onOpenLibrary: () => void;
   // Zonas de toque de los bordes del paginado para volver a la última página.
@@ -64,6 +65,7 @@ export function EndScreen({
   onCancelCountdown,
   inProgressStatus,
   inProgressItems,
+  inProgressEmptyMessage = 'No tienes otras lecturas a medias.',
   onRetryInProgress,
   onOpenLibrary,
   onEdgeTap,
@@ -218,7 +220,7 @@ export function EndScreen({
             { paddingVertical: spacing.lg, paddingHorizontal: layout.screenPadding },
           ]}>
           <Text style={[typography.body, styles.stateText, { color: colors.textSecondary }]}>
-            No tienes otras lecturas a medias.
+            {inProgressEmptyMessage}
           </Text>
           {nextStatus === 'none' && (
             <TouchableOpacity

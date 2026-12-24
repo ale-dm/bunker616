@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text } from 'react-native';
+import { Text, TouchableOpacity } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 
 const mockThemeState = { dark: true };
@@ -52,6 +52,8 @@ import { buildReadingGroups } from '../src/features/reader/pageGroups';
 import { findNextOfflineBook, getNextBook } from '../src/features/reader/nextBook';
 import { getOfflineBooksInProgress } from '../src/features/offline/offlineProgress';
 import { EndScreen } from '../src/features/reader/components/EndScreen';
+import { useEndCountdown } from '../src/features/reader/hooks/useEndCountdown';
+import { returnToLibrary } from '../src/features/reader/readerNavigation';
 import type { OfflineBookRecord } from '../src/features/offline/offlineStore';
 
 function makeBook(overrides: Partial<Book> = {}): Book {
@@ -323,6 +325,50 @@ describe('siguiente cómic sin conexión', () => {
     expect(getOfflineBooksInProgress(records, pending, 'b3').map(book => book.id)).toEqual(['b1']);
     expect(getOfflineBooksInProgress(records, {}, 'b1')).toEqual([]);
   });
+
+  it('junta la cola con lo que quedó en curso en caché, solo descargado y sin terminados', () => {
+    const pending = { b1: { page: 4, completed: false } };
+    const cached = [
+      makeBook({
+        id: 'b1',
+        readProgress: { page: 1, completed: false },
+      }),
+      makeBook({
+        id: 'b2',
+        readProgress: { page: 7, completed: false },
+      }),
+      makeBook({
+        id: 'b3',
+        readProgress: { page: 20, completed: true },
+      }),
+      makeBook({
+        id: 'b4',
+        readProgress: { page: 3, completed: false },
+      }),
+    ];
+    const list = getOfflineBooksInProgress(records, pending, undefined, cached);
+    expect(list.map(book => book.id)).toEqual(['b1', 'b2']);
+    // La cola manda sobre la caché para el mismo cómic.
+    expect(list[0].readProgress).toEqual({ page: 4, completed: false });
+    expect(list[1].readProgress).toEqual({ page: 7, completed: false });
+    // El cómic terminado en la cola no vuelve a salir desde la caché.
+    const completedQueue = getOfflineBooksInProgress(
+      [records[0]],
+      { b1: { page: 10, completed: true } },
+      undefined,
+      [makeBook({ id: 'b1', readProgress: { page: 2, completed: false } })],
+    );
+    expect(completedQueue).toEqual([]);
+    // El cómic que se acaba de terminar tampoco sale desde la caché.
+    expect(
+      getOfflineBooksInProgress(
+        records,
+        {},
+        'b1',
+        [makeBook({ id: 'b1', readProgress: { page: 2, completed: false } })],
+      ),
+    ).toEqual([]);
+  });
 });
 
 describe('pantalla de fin', () => {
@@ -448,5 +494,162 @@ describe('pantalla de fin', () => {
     act(() => zones[0].props.onPress());
     act(() => zones[1].props.onPress());
     expect(onEdgeTap.mock.calls).toEqual([[0], [1]]);
+  });
+
+  it('sin conexión, vacío no afirma que no haya nada a medias', () => {
+    const props = {
+      ...baseProps,
+      nextStatus: 'none' as const,
+      nextBook: undefined,
+      countdown: null,
+      inProgressItems: [],
+      inProgressEmptyMessage: 'No tienes lecturas a medias entre las descargas.',
+    };
+    const tree = render(<EndScreen {...props} />);
+    const all = texts(tree);
+    expect(all).toContain('No tienes lecturas a medias entre las descargas.');
+    expect(all).not.toContain('No tienes otras lecturas a medias.');
+  });
+});
+
+function CountdownProbe({
+  focused,
+  onDone,
+  enabled = true,
+  atEnd = true,
+}: {
+  focused: boolean;
+  onDone: () => void;
+  enabled?: boolean;
+  atEnd?: boolean;
+}) {
+  const { countdown, cancel } = useEndCountdown({
+    enabled,
+    atEnd,
+    nextId: 'b2',
+    focused,
+    onDone,
+  });
+  return (
+    <>
+      <Text testID="countdown">{countdown === null ? 'none' : String(countdown)}</Text>
+      <TouchableOpacity accessibilityLabel="Cancelar prueba" onPress={cancel}>
+        <Text>Cancelar</Text>
+      </TouchableOpacity>
+    </>
+  );
+}
+
+function countdownValue(tree: renderer.ReactTestRenderer): string {
+  return String(tree.root.findByProps({ testID: 'countdown' }).props.children);
+}
+
+describe('cuenta atrás de la pantalla de fin', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('se cancela al perder el foco y no vuelve a arrancar sola al regresar', () => {
+    const onDone = jest.fn();
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<CountdownProbe focused onDone={onDone} />);
+    });
+    expect(countdownValue(tree)).toBe('5');
+    act(() => {
+      jest.advanceTimersByTime(2000);
+    });
+    expect(countdownValue(tree)).toBe('3');
+
+    act(() => {
+      tree.update(<CountdownProbe focused={false} onDone={onDone} />);
+    });
+    expect(countdownValue(tree)).toBe('none');
+    act(() => {
+      jest.advanceTimersByTime(10000);
+    });
+    expect(onDone).not.toHaveBeenCalled();
+
+    act(() => {
+      tree.update(<CountdownProbe focused onDone={onDone} />);
+    });
+    expect(countdownValue(tree)).toBe('none');
+    act(() => {
+      jest.advanceTimersByTime(10000);
+    });
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it('al llegar a 0 pasa al siguiente una sola vez', () => {
+    const onDone = jest.fn();
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<CountdownProbe focused onDone={onDone} />);
+    });
+    act(() => {
+      jest.advanceTimersByTime(4000);
+    });
+    expect(countdownValue(tree)).toBe('1');
+    expect(onDone).not.toHaveBeenCalled();
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(onDone).toHaveBeenCalledTimes(1);
+    act(() => {
+      jest.advanceTimersByTime(5000);
+    });
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('se puede cancelar a mano', () => {
+    const onDone = jest.fn();
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<CountdownProbe focused onDone={onDone} />);
+    });
+    const cancelButton = tree.root
+      .findAllByType(TouchableOpacity)
+      .find(node => node.props.accessibilityLabel === 'Cancelar prueba');
+    act(() => cancelButton!.props.onPress());
+    expect(countdownValue(tree)).toBe('none');
+    act(() => {
+      jest.advanceTimersByTime(10000);
+    });
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it('al volver atrás desde la pantalla de fin se para, sin cancelarse para siempre', () => {
+    const onDone = jest.fn();
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<CountdownProbe focused onDone={onDone} atEnd />);
+    });
+    act(() => {
+      jest.advanceTimersByTime(2000);
+    });
+    act(() => {
+      tree.update(<CountdownProbe focused onDone={onDone} atEnd={false} />);
+    });
+    expect(countdownValue(tree)).toBe('none');
+    act(() => {
+      jest.advanceTimersByTime(10000);
+    });
+    expect(onDone).not.toHaveBeenCalled();
+    act(() => {
+      tree.update(<CountdownProbe focused onDone={onDone} atEnd />);
+    });
+    expect(countdownValue(tree)).toBe('5');
+  });
+});
+
+describe('volver a la biblioteca desde el lector', () => {
+  it('usa popTo para volver a las pestañas que ya están debajo y abre Biblioteca', () => {
+    const popTo = jest.fn();
+    returnToLibrary({ popTo } as never);
+    expect(popTo).toHaveBeenCalledWith('Tabs', { screen: 'LibraryTab' });
   });
 });

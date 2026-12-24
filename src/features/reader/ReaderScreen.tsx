@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useIsFocused } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@navigation/types';
 import { useAuth } from '@features/auth/AuthContext';
@@ -24,7 +25,7 @@ import {
   getLibraries,
   getSeriesById,
 } from '@shared/api/komga';
-import { Book, BookPage } from '@shared/types/komga';
+import { Book, BookPage, Page } from '@shared/types/komga';
 import {
   deleteOfflineBook,
   downloadBook,
@@ -49,6 +50,8 @@ import { PageGridSheet } from './components/PageGridSheet';
 import { MoreSheet } from './components/MoreSheet';
 import { SettingsSheet } from './components/SettingsSheet';
 import { useReaderProgress } from './hooks/useReaderProgress';
+import { useEndCountdown } from './hooks/useEndCountdown';
+import { returnToLibrary } from './readerNavigation';
 import { getNextBook, nextReaderParams } from './nextBook';
 import {
   buildNextBookInfo,
@@ -116,6 +119,7 @@ export function ReaderScreen({ route, navigation }: Props) {
   const { bookId, title, seriesId, guide } = route.params;
   const { api, credentials } = useAuth();
   const queryClient = useQueryClient();
+  const isFocused = useIsFocused();
   const insets = useSafeAreaInsets();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const pagedRef = useRef<PagedReaderRef>(null);
@@ -360,7 +364,9 @@ export function ReaderScreen({ route, navigation }: Props) {
           getOfflineRecords(),
           getAllPendingProgress(),
         ]);
-        return getOfflineBooksInProgress(offlineBooks, pending, bookId);
+        const cachedInProgress =
+          queryClient.getQueryData<Page<Book>>(['home', 'in-progress'])?.content ?? [];
+        return getOfflineBooksInProgress(offlineBooks, pending, bookId, cachedInProgress);
       }
       const page = await getBooksInProgress(api!, 10);
       return page.content.filter(book => book.id !== bookId);
@@ -372,8 +378,6 @@ export function ReaderScreen({ route, navigation }: Props) {
   });
 
   const [autoNext, setAutoNext] = useState(false);
-  const [countdown, setCountdown] = useState<number | null>(null);
-  const [autoNextCancelled, setAutoNextCancelled] = useState(false);
   useEffect(() => {
     getAutoNextEnabled().then(setAutoNext);
   }, []);
@@ -401,24 +405,17 @@ export function ReaderScreen({ route, navigation }: Props) {
       setVolumeKeysEnabled(false);
     };
   }, [volumePageTurn, readerMode]);
-  const shouldCountdown = autoNext && isEndScreen && !!nextBook && !autoNextCancelled;
-  useEffect(() => {
-    if (!shouldCountdown) {
-      setCountdown(null);
-      return;
-    }
-    setCountdown(5);
-    const timer = setInterval(() => {
-      setCountdown(value => (value === null || value <= 0 ? value : value - 1));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [shouldCountdown, nextBook?.id]);
-  useEffect(() => {
-    if (countdown === 0 && nextBook) {
-      navigation.replace('Reader', nextReaderParams(nextBook, guide));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [countdown]);
+  const { countdown, cancel: cancelCountdown } = useEndCountdown({
+    enabled: autoNext,
+    atEnd: isEndScreen && !!nextBook,
+    nextId: nextBook?.id,
+    focused: isFocused,
+    onDone: () => {
+      if (nextBook) {
+        navigation.replace('Reader', nextReaderParams(nextBook, guide));
+      }
+    },
+  });
 
   // Un capítulo descargado se abre aunque no haya conexión con el servidor.
   const waitingForServer = !record && (bookQuery.isLoading || pagesQuery.isLoading);
@@ -687,13 +684,18 @@ export function ReaderScreen({ route, navigation }: Props) {
           : undefined
       }
       countdown={countdown}
-      onCancelCountdown={() => setAutoNextCancelled(true)}
+      onCancelCountdown={cancelCountdown}
       inProgressStatus={inProgressStatus}
       inProgressItems={inProgressItems}
+      inProgressEmptyMessage={
+        offline
+          ? 'No tienes lecturas a medias entre las descargas.'
+          : 'No tienes otras lecturas a medias.'
+      }
       onRetryInProgress={() => {
         inProgressQuery.refetch();
       }}
-      onOpenLibrary={() => navigation.navigate('Tabs', { screen: 'LibraryTab' })}
+      onOpenLibrary={() => returnToLibrary(navigation)}
     />
   );
 
