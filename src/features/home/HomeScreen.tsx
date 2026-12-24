@@ -15,7 +15,7 @@ import {
   getSeriesById,
   getSeriesBooks,
 } from '@shared/api/komga';
-import { CoverImage, EmptyState, ErrorState, MediaRail, SectionHeader } from '@shared/components';
+import { CoverImage, EmptyState, ErrorState, MediaRail, ScreenBackground, SectionHeader } from '@shared/components';
 import { useTheme } from '@shared/theme';
 import { getFavoriteIds } from '@features/library/favorites';
 import { getSeriesLastSeen } from '@features/library/seriesSeen';
@@ -170,7 +170,7 @@ function OnlineHome({ navigation }: HomeScreenProps) {
   });
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
+    <ScreenBackground>
       <View style={[styles.headerBanner, { paddingTop: insets.top + spacing.sm }]}>
         <View style={[styles.headerStripe, { backgroundColor: colors.progress }]} />
         <View style={[styles.headerRow, { paddingHorizontal: spacing.lg }]}>
@@ -179,7 +179,7 @@ function OnlineHome({ navigation }: HomeScreenProps) {
             onPress={() => navigation.navigate('Search')}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             style={[styles.searchButton, { backgroundColor: colors.secondaryBackground, borderRadius: radii.pill }]}>
-            <Text style={[typography.body, { color: colors.accent, fontWeight: '600' }]}>Buscar</Text>
+            <Text style={[typography.bodyStrong, { color: colors.textHighlight }]}>Buscar</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -189,7 +189,7 @@ function OnlineHome({ navigation }: HomeScreenProps) {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            tintColor={colors.accent}
+            tintColor={colors.textHighlight}
             onRefresh={async () => {
               setRefreshing(true);
               await queryClient.invalidateQueries({ queryKey: ['home'] });
@@ -210,7 +210,7 @@ function OnlineHome({ navigation }: HomeScreenProps) {
                 <CoverImage uri={bookThumbnailUrl(baseUrl, heroItem.id)} style={styles.heroCoverImage} />
               </View>
               <View style={styles.heroInfo}>
-                <Text style={[typography.caption, { color: colors.progress, fontWeight: '700', letterSpacing: 0.5 }]}>
+                <Text style={[typography.captionStrong, { color: colors.progress, letterSpacing: 0.5 }]}>
                   CONTINUAR
                 </Text>
                 <Text style={[typography.headline, { color: colors.label, marginTop: spacing.xs }]} numberOfLines={2}>
@@ -225,9 +225,9 @@ function OnlineHome({ navigation }: HomeScreenProps) {
                 <View
                   style={[
                     styles.heroButton,
-                    { backgroundColor: colors.accent, borderRadius: radii.pill, marginTop: spacing.sm },
+                    { backgroundColor: colors.buttonPrimary, borderRadius: radii.pill, marginTop: spacing.sm },
                   ]}>
-                  <Text style={[typography.footnote, { color: '#FFFFFF', fontWeight: '700' }]}>Reanudar ▸</Text>
+                  <Text style={[typography.button, { color: colors.buttonPrimaryText }]}>Reanudar ▸</Text>
                 </View>
               </View>
             </TouchableOpacity>
@@ -267,7 +267,7 @@ function OnlineHome({ navigation }: HomeScreenProps) {
         {followingItems.length > 0 && <MediaRail title="Siguiendo" subtitle="Series con números nuevos" items={followingItems} />}
         {finishedItems.length > 0 && <MediaRail title="Terminadas recientemente" items={finishedItems} />}
       </ScrollView>
-    </View>
+    </ScreenBackground>
   );
 }
 
@@ -324,7 +324,7 @@ function OfflineHome({ navigation }: HomeScreenProps) {
   });
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
+    <ScreenBackground>
       <View style={[styles.headerRow, { paddingTop: insets.top + spacing.sm, paddingHorizontal: spacing.lg }]}>
         <Text style={[typography.largeTitle, styles.headerTitle, { color: colors.label }]}>Inicio</Text>
       </View>
@@ -338,7 +338,7 @@ function OfflineHome({ navigation }: HomeScreenProps) {
           <EmptyState message="No tienes números descargados. Desactiva el modo sin conexión en Ajustes para explorar." />
         )}
       </ScrollView>
-    </View>
+    </ScreenBackground>
   );
 }
 

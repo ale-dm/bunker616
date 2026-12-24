@@ -9,6 +9,7 @@ import { getDefaultReadingDirection, ReadingDirection } from '@features/reader/r
 import { formatBytes } from '@features/offline/offlineStore';
 import { useOfflineRecords } from '@features/offline/useOfflineBook';
 import { useTheme } from '@shared/theme';
+import { ScreenBackground } from '@shared/components';
 import { SectionLabel } from './components/SettingsUI';
 
 const DIRECTION_LABELS: Record<ReadingDirection, string> = {
@@ -36,14 +37,14 @@ function MenuRow({ label, subtitle, onPress, first }: MenuRowProps) {
         !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
       ]}>
       <View style={styles.rowText}>
-        <Text style={[typography.body, { color: colors.label, fontWeight: '500' }]}>{label}</Text>
+        <Text style={[typography.bodyMedium, { color: colors.label }]}>{label}</Text>
         {!!subtitle && (
           <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: 1 }]} numberOfLines={1}>
             {subtitle}
           </Text>
         )}
       </View>
-      <Text style={[typography.title, { color: colors.tertiaryLabel, fontWeight: '400' }]}>›</Text>
+      <Text style={[typography.titleRegular, { color: colors.tertiaryLabel }]}>›</Text>
     </TouchableOpacity>
   );
 }
@@ -63,14 +64,14 @@ export function SettingsScreen({ navigation }: SettingsScreenProps) {
   }, []);
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
+    <ScreenBackground style={{ paddingTop: insets.top }}>
       <Text style={[typography.largeTitle, { color: colors.label, paddingHorizontal: spacing.lg, marginTop: spacing.sm }]}>
         Ajustes
       </Text>
 
       <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xl }}>
         <SectionLabel>CUENTA</SectionLabel>
-        <View style={[styles.card, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md }]}>
+        <View style={[styles.card, { backgroundColor: colors.floatingSurface, borderRadius: radii.md }]}>
           <MenuRow
             first
             label="Servidores"
@@ -84,7 +85,7 @@ export function SettingsScreen({ navigation }: SettingsScreenProps) {
         </View>
 
         <SectionLabel>PREFERENCIAS</SectionLabel>
-        <View style={[styles.card, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md }]}>
+        <View style={[styles.card, { backgroundColor: colors.floatingSurface, borderRadius: radii.md }]}>
           <MenuRow
             first
             label="Lectura"
@@ -106,7 +107,7 @@ export function SettingsScreen({ navigation }: SettingsScreenProps) {
         </View>
 
         <SectionLabel>DATOS</SectionLabel>
-        <View style={[styles.card, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md }]}>
+        <View style={[styles.card, { backgroundColor: colors.floatingSurface, borderRadius: radii.md }]}>
           <MenuRow first label="Copia de seguridad y caché" onPress={() => navigation.navigate('SettingsData')} />
           {biometrySupported && (
             <MenuRow label="Seguridad" onPress={() => navigation.navigate('SettingsSecurity')} />
@@ -114,7 +115,7 @@ export function SettingsScreen({ navigation }: SettingsScreenProps) {
           <MenuRow label="Acerca de" subtitle={`v${pkg.version}`} onPress={() => navigation.navigate('SettingsAbout')} />
         </View>
       </View>
-    </View>
+    </ScreenBackground>
   );
 }
 

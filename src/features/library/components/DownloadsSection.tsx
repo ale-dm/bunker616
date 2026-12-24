@@ -40,13 +40,13 @@ export function DownloadsSection() {
         contentContainerStyle={{ paddingTop: spacing.sm, paddingBottom: spacing.xl }}
         ListEmptyComponent={<EmptyState message="No tienes números descargados. Puedes descargarlos desde el lector." />}
         renderItem={({ item }) => (
-          <View style={[styles.row, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md }]}>
+          <View style={[styles.row, { backgroundColor: colors.floatingSurface, borderRadius: radii.md }]}>
             <TouchableOpacity
               accessibilityRole="button"
               onPress={() => openBook(item)}
               onLongPress={() => confirmDelete(item.bookId, item.title)}
               style={styles.openArea}>
-              <Text style={[typography.body, { color: colors.label, fontWeight: '600' }]} numberOfLines={1}>
+              <Text style={[typography.bodyStrong, { color: colors.label }]} numberOfLines={1}>
                 {item.title}
               </Text>
               <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: 2 }]}>

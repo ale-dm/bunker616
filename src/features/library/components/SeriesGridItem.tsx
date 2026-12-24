@@ -40,7 +40,7 @@ export function SeriesGridItem({ series, onPress, columns = 3 }: Props) {
           <CoverImage uri={seriesCoverUri(credentials.baseUrl, series.id)} style={styles.cover} />
           <Badge count={badgeCount} tone={hasProgress ? 'progress' : 'accent'} />
           {series.booksCount > 0 && (
-            <View style={[styles.progressTrack, { backgroundColor: 'rgba(0,0,0,0.35)' }]}>
+            <View style={[styles.progressTrack, { backgroundColor: colors.coverProgressTrack }]}>
               <View style={[styles.progressFill, { width: `${readPercent}%`, backgroundColor: colors.progress }]} />
             </View>
           )}

@@ -1,66 +1,85 @@
 # Sistema de diseño
 
-> Hay un rediseño en marcha: el destino está en [diseno/REDISENO.md](diseno/REDISENO.md). Este documento describe lo que la app tiene hoy.
+La app estrena la base del rediseño definido en [diseno/REDISENO.md](diseno/REDISENO.md). Este documento cuenta lo que hay hoy en el tema y cómo se usa; los componentes nuevos (portadas, filas y tarjeta grande) llegan en #115.
 
-La interfaz está inspirada en **[Panels](https://www.panels.app/)**, uno de
-los lectores de Komga/Kavita más usados en iOS/Mac. No hay forma de replicar
-su interfaz al píxel sin acceso a la app o a sus capturas reales (su web es
-básicamente marketing y no expone medidas ni paleta exacta — ver fuentes al
-final), así que en vez de copiar literalmente se adoptó **el mismo lenguaje
-visual del que parte Panels: el de iOS nativo** (fondos agrupados, controles
-de sistema, tipografía San-Francisco-like, tarjetas redondeadas con sombra
-sutil). Esto es consistente con lo que describen su propia web y las fichas
-de App Store: temas claro/oscuro, portadas como protagonistas del grid, y
-navegación simple basada en pestañas.
+## Fondo
 
-## Decisiones tomadas
+`ScreenBackground` (`src/shared/components/ScreenBackground.tsx`) es el fondo común de todas las pantallas menos el lector:
 
-| Elemento Panels (según su web / App Store) | Cómo se tradujo aquí |
+- **Oscuro**: degradado vertical fijo con `backgroundImage: 'linear-gradient(180deg, #000000 30%, #030718 48%, #0A1238 66%, #161F63 82%, #283DBA 100%)'`.
+- **Claro**: blanco liso (`#FFFFFF`), sin degradado.
+
+Va en la raíz de cada pantalla (no dentro de un `ScrollView`), así el contenido pasa por encima sin mover el fondo ni dar saltos, y ocupa toda la altura en móviles altos y tabletas. Cada pantalla sigue siendo opaca, de modo que en una transición no se ven dos pantallas superpuestas ni un fondo de otro color. En oscuro se pinta con `backgroundImage` de React Native 0.87, sin librería nueva.
+
+## Colores
+
+Todo sale de `src/shared/theme/colors.ts` con `useTheme()`. No hay colores sueltos fuera del lector (lector con colores fijos propios).
+
+| Token | Oscuro | Claro |
+|---|---|---|
+| `background` / `backgroundGradient` | `#000000` / degradado de arriba | `#FFFFFF` / `undefined` |
+| `text` | `#F6F6F7` | `#0B0F24` |
+| `textSecondary` | `#C2C5D4` | `#4D5268` |
+| `textHighlight` | `#C0C8FF` | `#2F45E0` |
+| `buttonPrimary` / `buttonPrimaryText` | `#3A53FF` / blanco | igual |
+| `buttonContrast` / `buttonContrastText` (botón blanco) | `#F2F2F5` / `#0A0A0C` | `#0B0F24` / blanco |
+| `buttonSecondary` (botón secundario y chips) | blanco al 10 % | `#EEF0FA` |
+| `floatingSurface` (hojas, menús y tarjetas que flotan) | `#101736` opaco | `#EEF0FA` opaco |
+| `line` | blanco al 14 % | `#D9DCEA` |
+| `coverLabelGradient` / `coverLabelText` | `#6A35EE` → `#2F5FFF` / blanco | igual |
+| `tabBar` / `tabBarGradient` | `#141D68` / degradado a `#283DBA` | `#FFFFFF` / `undefined` |
+| `tabBarActive` / `tabBarInactive` | `#F6F6F7` / `#C2C5D4` | `#2F45E0` / `#4D5268` |
+
+Las hojas y menús modales, las tarjetas de Ajustes y las filas de listas usan `floatingSurface`, que es opaca en claro y en oscuro para que no se lea el texto que queda detrás; el blanco al 10 % de `buttonSecondary` queda para botones, chips, campos y controles, no para superficies que flotan. También hay tokens de superficie y semánticos (`surface`, `surfaceMuted`, `danger`, `success`, `progress`, `overlay`, `coverProgressTrack`) y alias con los nombres anteriores (`label`, `secondaryLabel`, `accent`, `secondaryBackground`…) mientras #123 termina de unificar las pantallas.
+
+## Tipografía y fuentes
+
+- **Geist** (400, 500 y 600) en toda la app y **Anton** solo en el logotipo (`typography.logo`, de momento el título de la pantalla de conexión).
+- Los `.ttf` están en `android/app/src/main/assets/fonts/` con su licencia OFL al lado (`OFL-Geist.txt`, `OFL-Anton.txt`). Son `Geist-Regular`, `Geist-Medium`, `Geist-SemiBold` y `Anton-Regular`.
+- En Android cada peso se carga por su nombre de fichero en `fontFamily` (`fontFamilies` en `typography.ts`), sin `fontWeight`: así 400, 500 y 600 son los trazos reales de Geist y no un engrosado sintético. Las pantallas usan los estilos de `typography` en vez de `fontWeight` en línea.
+- La barra inferior no escala la etiqueta (`tabBarAllowFontScaling: false`) para que quepan las cuatro pestañas con la letra grande de Android; el resto de textos sí escala.
+
+Escala de la referencia en `src/shared/theme/typography.ts`:
+
+| Estilo | Tamaño y peso |
 |---|---|
-| Temas claro y oscuro | `ThemeProvider` acepta tema del sistema, claro u oscuro desde Ajustes, con paletas equivalentes a los colores de sistema de iOS |
-| Portadas como elemento central del grid | Grid con 2–4 columnas según el ancho (`useGridColumns`), `aspectRatio 2/3`, sombra sutil + esquinas redondeadas (`shared/components/CoverImage`), hueco con `tertiaryBackground` desde el principio y fundido corto al cargar (instantáneo si ya estaba en caché o hay animaciones reducidas) |
-| Progreso de lectura por serie/libro | Badge de no-leídos sobre la portada (`shared/components/Badge`) + barra de progreso en la lista de capítulos |
-| Lector a pantalla completa con overlay | `ReaderScreen`: barras translúcidas que aparecen/desaparecen al tocar el centro, con contador de página, progreso, ajustes y grid de miniaturas |
-| Navegación simple | Bottom tabs con 3 pestañas (Inicio / Biblioteca / Ajustes); detalle, lector, búsqueda y colecciones se abren a pantalla completa sobre los tabs |
+| `screenTitle` (alias `largeTitle`) | 28, 600 |
+| `seriesTitle` / `title` | 24, 600 |
+| `sectionTitle` (alias `headline`) | 19, 600 |
+| `button` / `bodyStrong` | 16 / 15, 600 |
+| `body` | 15, 400 |
+| `bodyMedium` | 15, 500 |
+| `cardTitle` / `metaMedium` | 13, 500 (nombre con mayúsculas) |
+| `meta` / `footnote` | 13, 400 |
+| `metaStrong` | 13, 600 |
+| `caption` / `captionStrong` | 11, 500 / 600 |
+| `logo` | Anton |
 
-## Tokens
+## Márgenes y medidas
 
-Todo vive en `src/shared/theme/` y se consume con `useTheme()`:
+- `spacing` mantiene la escala corta (4/8/12/16/24/32) que usan las pantallas actuales.
+- `radii` mantiene los radios actuales (8/12/16/pill).
+- `layout` (`src/shared/theme/spacing.ts`) guarda las medidas de la referencia que usarán #115 y siguientes: márgenes `screenPadding: 20`, `sectionGap: 30`, `sectionTitleGap: 13`; portada de fila (`coverWidth: 112`, `coverRadius: 6`, `coverGap: 8`); tarjeta grande (`largeCardHeight: 470`, `largeCardRadius: 18`); guía, botones y personajes.
 
-- **`colors.ts`** — paleta clara y oscura calcada de los colores de sistema de
-  iOS (`systemBackground`, `secondarySystemBackground`, `label`,
-  `secondaryLabel`, azul de acento `#007AFF` / `#0A84FF` en oscuro, etc.).
-- **`typography.ts`** — escala equivalente a los *text styles* de iOS
-  (Large Title 34/700, Title 22/700, Headline 17/600, Body 16/400, Subhead,
-  Footnote, Caption).
-- **`spacing.ts`** — escala de espaciado (4/8/12/16/24/32) y radios de borde
-  (8/12/16/pill).
+## Barra inferior
 
-Ejemplo de uso:
+`src/navigation/Tabs.tsx` monta cuatro pestañas: **Inicio**, **Explorar**, **Biblioteca** y **Ajustes**. La barra es opaca y lleva `tabBarBackground` con el degradado `#141D68 → #283DBA` en oscuro o blanca con línea superior en claro; deja que `@react-navigation/bottom-tabs` aplique los márgenes seguros de Android (gestos y botones) y se oculta al abrir el teclado para no tapar el buscador. Los iconos están en `src/navigation/TabIcon.tsx` (sin librería externa). «Explorar» abre de momento `SearchScreen`; #122 lo sustituirá. Como pestaña no enseña «Volver» ni enfoca el campo al entrar; abierto desde el botón Buscar de Inicio (Stack) sí conserva «Volver» y el foco automático.
+
+## Ejemplo de uso
 
 ```tsx
-const { colors, spacing, typography } = useTheme();
+const { colors, spacing, typography, layout } = useTheme();
 
-<Text style={[typography.headline, { color: colors.label }]}>
-  Título
-</Text>
+<ScreenBackground style={{ paddingHorizontal: layout.screenPadding }}>
+  <Text style={[typography.sectionTitle, { color: colors.text }]}>Título</Text>
+  <Text style={[typography.meta, { color: colors.textSecondary }]}>Detalle</Text>
+</ScreenBackground>
 ```
 
-## Limitaciones conocidas / qué falta para parecerse más
+## Limitaciones conocidas
 
-- **Panel-by-panel** (el modo de lectura insignia de Panels, que muestra
-  una viñeta a la vez con zoom automático) no está implementado — requeriría
-  metadata de viñetas que Komga no expone igual.
-- **Animación de "page curl"** al pasar página: fuera de alcance, es un
-  efecto muy específico de Panels y no aporta a la lectura, solo estética.
-- **Carpetas/subcarpetas personalizadas con color y candado**: Komga no tiene
-  ese concepto (tiene bibliotecas + series + colecciones), así que no aplica
-  tal cual.
-- No hay vista de **Mac/escritorio** — esta app es solo móvil.
-
-## Fuentes consultadas
-
-- [panels.app](https://www.panels.app/) — página oficial (marketing, sin
-  detalle visual exacto)
-- [Panels - Comic Reader en App Store](https://apps.apple.com/app/panels-comic-reader/id1236567663)
-- [Guía oficial de Komga para configurar Panels](https://komga.org/docs/guides/panels)
+- Los componentes nuevos del rediseño (portadas, filas, tarjeta grande, ficha, Inicio, Biblioteca y Explorar) todavía no están hechos: llegan en las issues de #125.
+- **Panel-by-panel** (una viñeta a la vez con zoom automático) no está implementado.
+- **Animación de página** tipo page curl: fuera de alcance.
+- No hay vista de Mac/escritorio: la app es solo móvil.
+- El degradado y las fuentes solo se comprueban de verdad en un móvil Android; este servidor no tiene SDK ni emulador.

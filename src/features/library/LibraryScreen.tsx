@@ -23,7 +23,7 @@ import {
 } from '@shared/api/komga';
 import { getFavoriteIds } from './favorites';
 import { useGridColumns } from '@shared/utils/useGridColumns';
-import { Chip, EmptyState, ErrorState, SegmentedControl } from '@shared/components';
+import { Chip, EmptyState, ErrorState, ScreenBackground, SegmentedControl } from '@shared/components';
 import { DownloadsSection } from './components/DownloadsSection';
 import { ListsSection } from './components/ListsSection';
 import { useTheme } from '@shared/theme';
@@ -146,7 +146,7 @@ export function LibraryScreen({ navigation }: LibraryScreenProps) {
 
   if (section !== 'biblioteca') {
     return (
-      <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
+      <ScreenBackground style={{ paddingTop: insets.top }}>
         <View style={{ paddingHorizontal: spacing.lg }}>
           <Text style={[typography.largeTitle, { color: colors.label, marginTop: spacing.sm }]}>Biblioteca</Text>
           <SegmentedControl options={SECTION_OPTIONS} value={section} onChange={setSection} />
@@ -156,12 +156,12 @@ export function LibraryScreen({ navigation }: LibraryScreenProps) {
         ) : (
           <DownloadsSection />
         )}
-      </View>
+      </ScreenBackground>
     );
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
+    <ScreenBackground style={{ paddingTop: insets.top }}>
       <View style={{ paddingHorizontal: spacing.lg }}>
         <Text style={[typography.largeTitle, { color: colors.label, marginTop: spacing.sm }]}>
           Biblioteca
@@ -232,8 +232,8 @@ export function LibraryScreen({ navigation }: LibraryScreenProps) {
                 style={{ marginRight: spacing.md }}>
                 <Text
                   style={[
-                    typography.footnote,
-                    { color: active ? colors.accent : colors.secondaryLabel, fontWeight: active ? '700' : '400' },
+                    active ? typography.metaStrong : typography.footnote,
+                    { color: active ? colors.textHighlight : colors.secondaryLabel },
                   ]}>
                   {option.label}
                 </Text>
@@ -249,7 +249,7 @@ export function LibraryScreen({ navigation }: LibraryScreenProps) {
             accessibilityState={{ selected: favoritesOnly }}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             style={{ marginRight: spacing.md }}>
-            <Text style={{ fontSize: 16, color: favoritesOnly ? colors.progress : colors.secondaryLabel }}>
+            <Text style={[typography.body, { color: favoritesOnly ? colors.progress : colors.secondaryLabel }]}>
               {favoritesOnly ? '★' : '☆'}
             </Text>
           </TouchableOpacity>
@@ -258,7 +258,7 @@ export function LibraryScreen({ navigation }: LibraryScreenProps) {
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityRole="button"
             accessibilityLabel={viewMode === 'grid' ? 'Ver en lista' : 'Ver en cuadrícula'}>
-            <Text style={[typography.footnote, { color: colors.accent, fontWeight: '600' }]}>
+            <Text style={[typography.metaStrong, { color: colors.textHighlight }]}>
               {viewMode === 'grid' ? 'Ver en lista' : 'Ver en grid'}
             </Text>
           </TouchableOpacity>
@@ -266,7 +266,7 @@ export function LibraryScreen({ navigation }: LibraryScreenProps) {
       </View>
 
       {isLoadingSeries ? (
-        <ActivityIndicator style={styles.loader} color={colors.accent} />
+        <ActivityIndicator style={styles.loader} color={colors.textHighlight} />
       ) : (
         <FlatList
           key={viewMode === 'grid' ? `grid-${columns}` : 'list'}
@@ -281,7 +281,7 @@ export function LibraryScreen({ navigation }: LibraryScreenProps) {
               : undefined
           }
           refreshControl={
-            <RefreshControl refreshing={isRefetchingSeries} onRefresh={handleRefresh} tintColor={colors.accent} />
+            <RefreshControl refreshing={isRefetchingSeries} onRefresh={handleRefresh} tintColor={colors.textHighlight} />
           }
           onEndReachedThreshold={0.5}
           onEndReached={() => {
@@ -311,11 +311,11 @@ export function LibraryScreen({ navigation }: LibraryScreenProps) {
             )
           }
           ListFooterComponent={
-            !favoritesOnly && seriesQuery.isFetchingNextPage ? <ActivityIndicator color={colors.accent} /> : undefined
+            !favoritesOnly && seriesQuery.isFetchingNextPage ? <ActivityIndicator color={colors.textHighlight} /> : undefined
           }
         />
       )}
-    </View>
+    </ScreenBackground>
   );
 }
 

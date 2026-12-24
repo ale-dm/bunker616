@@ -27,7 +27,7 @@ import { markSeriesSeen } from '@features/library/seriesSeen';
 import { getSeriesNote, setSeriesNote } from './seriesNotes';
 import { CustomListsModal } from '@features/library/components/CustomListsModal';
 import { getFavoriteIds, toggleFavorite } from '@features/library/favorites';
-import { Chip, CoverImage, EmptyState, ErrorState } from '@shared/components';
+import { Chip, CoverImage, EmptyState, ErrorState, ScreenBackground } from '@shared/components';
 import { useTheme } from '@shared/theme';
 import { BookListItem } from './components/BookListItem';
 
@@ -298,7 +298,7 @@ export function SeriesScreen({ route, navigation }: Props) {
         onPress={() => navigation.goBack()}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         style={{ marginTop: spacing.sm, marginBottom: spacing.md }}>
-        <Text style={[typography.body, { color: colors.accent }]}>‹ Volver</Text>
+        <Text style={[typography.body, { color: colors.textHighlight }]}>‹ Volver</Text>
       </TouchableOpacity>
 
       <View style={styles.topRow}>
@@ -319,7 +319,7 @@ export function SeriesScreen({ route, navigation }: Props) {
               accessibilityState={{ selected: isFavorite }}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               style={{ marginLeft: spacing.sm }}>
-              <Text style={{ fontSize: 22, color: isFavorite ? colors.progress : colors.secondaryLabel }}>
+              <Text style={[typography.title, { color: isFavorite ? colors.progress : colors.secondaryLabel }]}>
                 {isFavorite ? '★' : '☆'}
               </Text>
             </TouchableOpacity>
@@ -329,7 +329,7 @@ export function SeriesScreen({ route, navigation }: Props) {
               accessibilityLabel="Más opciones de la serie"
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               style={{ marginLeft: spacing.sm }}>
-              <Text style={{ fontSize: 22, color: colors.secondaryLabel }}>⋯</Text>
+              <Text style={[typography.title, { color: colors.secondaryLabel }]}>⋯</Text>
             </TouchableOpacity>
           </View>
 
@@ -385,7 +385,7 @@ export function SeriesScreen({ route, navigation }: Props) {
             numberOfLines={summaryExpanded ? undefined : 4}>
             {metadata.summary}
           </Text>
-          <Text style={[typography.footnote, { color: colors.accent, marginTop: spacing.xs }]}>
+          <Text style={[typography.footnote, { color: colors.textHighlight, marginTop: spacing.xs }]}>
             {summaryExpanded ? 'Leer menos' : 'Leer más'}
           </Text>
         </TouchableOpacity>
@@ -486,9 +486,9 @@ export function SeriesScreen({ route, navigation }: Props) {
   ];
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
+    <ScreenBackground style={{ paddingTop: insets.top }}>
       {booksQuery.isLoading ? (
-        <ActivityIndicator style={styles.loader} color={colors.accent} />
+        <ActivityIndicator style={styles.loader} color={colors.textHighlight} />
       ) : (
         <FlatList
           data={visibleBooks}
@@ -509,7 +509,7 @@ export function SeriesScreen({ route, navigation }: Props) {
                 booksQuery.refetch();
                 seriesQuery.refetch();
               }}
-              tintColor={colors.accent}
+              tintColor={colors.textHighlight}
             />
           }
           ItemSeparatorComponent={() => (
@@ -539,12 +539,12 @@ export function SeriesScreen({ route, navigation }: Props) {
       )}
       <Modal visible={showMenu} transparent animationType="fade" onRequestClose={() => setShowMenu(false)}>
         <TouchableOpacity
-          style={styles.menuBackdrop}
+          style={[styles.menuBackdrop, { backgroundColor: colors.overlay }]}
           activeOpacity={1}
           onPress={() => setShowMenu(false)}>
           <TouchableOpacity
             activeOpacity={1}
-            style={[styles.menuSheet, { backgroundColor: colors.secondaryBackground, borderRadius: radii.lg }]}>
+            style={[styles.menuSheet, { backgroundColor: colors.floatingSurface, borderRadius: radii.lg }]}>
             <Text style={[typography.headline, { color: colors.label, marginBottom: spacing.sm }]}>
               Opciones de la serie
             </Text>
@@ -564,7 +564,7 @@ export function SeriesScreen({ route, navigation }: Props) {
         </TouchableOpacity>
       </Modal>
       <CustomListsModal visible={showLists} onClose={() => setShowLists(false)} seriesId={seriesId} />
-    </View>
+    </ScreenBackground>
   );
 }
 
@@ -582,7 +582,7 @@ const styles = StyleSheet.create({
   groupTitle: { textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 },
   noteInput: { minHeight: 70, padding: 12, textAlignVertical: 'top' },
   controlChip: { paddingHorizontal: 12, paddingVertical: 6, marginRight: 8, marginBottom: 4 },
-  menuBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end', padding: 16 },
+  menuBackdrop: { flex: 1, justifyContent: 'flex-end', padding: 16 },
   menuSheet: { padding: 16 },
   menuRow: { paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth },
 });

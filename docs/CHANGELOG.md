@@ -2,6 +2,14 @@
 
 Cambios por fecha, lo más nuevo arriba. Lo publicado en cada versión está en las [Releases](https://github.com/ale-dm/bunker616/releases).
 
+## 2026-12-24 (base del rediseño)
+
+- Nuevo tema en `src/shared/theme/`: paleta clara y oscura de la referencia (degradado vertical en oscuro, blanco liso en claro, textos, botones, líneas, etiqueta de portada y barra inferior), escala tipográfica con Geist 400/500/600 y Anton solo para el logotipo, y medidas de márgenes y piezas en `layout`. Se añade `floatingSurface` opaca (oscuro `#101736`, claro `#EEF0FA`) para menús, hojas modales, tarjetas de Ajustes y filas que flotan, de modo que no se lea el texto de detrás; los botones, chips y campos siguen con el blanco al 10 % de `buttonSecondary`. Se mantienen alias de los nombres anteriores mientras #123 unifica las pantallas, y los colores sueltos fuera del lector pasan al tema.
+- Fuentes Geist y Anton incluidas en `android/app/src/main/assets/fonts/` con sus licencias OFL. Cada peso carga su propio fichero por `fontFamily`, sin `fontWeight`, para que Android aplique de verdad 400, 500 y 600; la barra inferior no escala la etiqueta y el resto respeta la letra grande del sistema.
+- `ScreenBackground` (`src/shared/components/`) pinta el fondo común fijo en la raíz de las pantallas: el contenido se desplaza por encima sin moverlo ni cortarlo en móviles altos o tabletas, y cada pantalla sigue siendo opaca en las transiciones. En oscuro usa `backgroundImage: 'linear-gradient(...)'` de React Native 0.87, sin librería nueva; el lector conserva sus colores fijos.
+- Barra inferior en `src/navigation/Tabs.tsx` con cuatro pestañas: Inicio, Explorar, Biblioteca y Ajustes. Es opaca (degradado `#141D68` → `#283DBA` en oscuro; blanca con línea arriba en claro) y respeta los márgenes seguros de Android, ocultándose al abrir el teclado; «Explorar» abre el buscador actual hasta #122 sin «Volver» ni foco automático como pestaña. El botón Buscar de Inicio sigue abriendo la pantalla de búsqueda del Stack, que conserva «Volver» y el foco.
+- Tests nuevos en `__tests__/theme.test.ts` (incluye que `floatingSurface` sea opaca), `__tests__/screenBackground.test.tsx`, `__tests__/tabs.test.tsx` y `__tests__/searchScreenModes.test.tsx` (buscador en Stack y como pestaña Explorar); `nice -n 19 npm run check -- --maxWorkers=2` en verde: tipos, lint sin errores (quedan avisos antiguos) y 132 tests.
+
 ## 2026-12-24 (serie y «Tomo N» o «Nº N»)
 
 - Nueva pieza común en `src/shared/utils/comicNaming.ts`: separa los años entre paréntesis del nombre de una serie (también `(2024-Actual)` → «2024 – hoy» y respeta otros paréntesis), decide «Tomo N» o «Nº N» según las etiquetas `tomo` / `grapa` o, sin ellas, a partir de 81 páginas, deja sin número los `oneshot`, cuenta tomos, números o cómics y calcula el progreso («62 %» en tomos, «Quedan 8 págs.» en números). Tolera datos parciales de descargas antiguas sin enseñar «undefined» (#113).

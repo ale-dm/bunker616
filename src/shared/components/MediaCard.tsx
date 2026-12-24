@@ -40,8 +40,8 @@ export function MediaCard({ coverUri, title, subtitle, subtitleTone = 'secondary
       {!!subtitle && (
         <Text
           style={[
-            typography.caption,
-            { color: subtitleTone === 'progress' ? colors.progress : colors.secondaryLabel, fontWeight: '700', marginTop: 2 },
+            typography.captionStrong,
+            { color: subtitleTone === 'progress' ? colors.progress : colors.secondaryLabel, marginTop: 2 },
           ]}>
           {subtitle}
         </Text>

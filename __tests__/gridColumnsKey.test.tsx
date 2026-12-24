@@ -31,6 +31,10 @@ jest.mock('../src/shared/components', () => ({
   EmptyState: () => null,
   ErrorState: () => null,
   MediaRail: () => null,
+  ScreenBackground: ({ children }: { children: React.ReactNode }) => {
+    const { View: MockView } = require('react-native');
+    return require('react').createElement(MockView, null, children);
+  },
   SectionHeader: () => null,
   Chip: () => null,
   SegmentedControl: () => null,

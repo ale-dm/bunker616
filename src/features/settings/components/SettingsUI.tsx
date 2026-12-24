@@ -1,6 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ScreenBackground } from '@shared/components';
 import { useTheme } from '@shared/theme';
 
 interface PageProps {
@@ -13,13 +14,13 @@ export function SettingsPage({ title, onBack, children }: PageProps) {
   const { colors, spacing, typography } = useTheme();
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.page, { backgroundColor: colors.background, paddingTop: insets.top }]}>
+    <ScreenBackground style={{ paddingTop: insets.top }}>
       <View style={{ paddingHorizontal: spacing.lg }}>
         <TouchableOpacity
           accessibilityRole="button"
           onPress={onBack}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-          <Text style={[typography.body, { color: colors.accent }]}>‹ Volver</Text>
+          <Text style={[typography.body, { color: colors.textHighlight }]}>‹ Volver</Text>
         </TouchableOpacity>
         <Text style={[typography.largeTitle, { color: colors.label, marginTop: spacing.sm }]}>{title}</Text>
       </View>
@@ -31,19 +32,19 @@ export function SettingsPage({ title, onBack, children }: PageProps) {
         }}>
         {children}
       </ScrollView>
-    </View>
+    </ScreenBackground>
   );
 }
 
 export function SectionLabel({ children }: { children: React.ReactNode }) {
-  const { colors } = useTheme();
-  return <Text style={[styles.sectionLabel, { color: colors.secondaryLabel }]}>{children}</Text>;
+  const { colors, typography } = useTheme();
+  return <Text style={[styles.sectionLabel, typography.metaStrong, { color: colors.secondaryLabel }]}>{children}</Text>;
 }
 
 export function SettingsCard({ children }: { children: React.ReactNode }) {
   const { colors, radii } = useTheme();
   return (
-    <View style={[styles.card, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md }]}>
+    <View style={[styles.card, { backgroundColor: colors.floatingSurface, borderRadius: radii.md }]}>
       {children}
     </View>
   );
@@ -88,12 +89,12 @@ export function ActionRow({ label, onPress, danger, first }: ActionRowProps) {
       style={[
         styles.card,
         {
-          backgroundColor: colors.secondaryBackground,
+          backgroundColor: colors.floatingSurface,
           borderRadius: 12,
           marginTop: first ? 0 : spacing.xs,
         },
       ]}>
-      <Text style={[typography.body, { color: danger ? colors.danger : colors.accent, fontWeight: '600' }]}>
+      <Text style={[typography.bodyStrong, { color: danger ? colors.danger : colors.textHighlight }]}>
         {label}
       </Text>
     </TouchableOpacity>
@@ -103,8 +104,6 @@ export function ActionRow({ label, onPress, danger, first }: ActionRowProps) {
 const styles = StyleSheet.create({
   page: { flex: 1 },
   sectionLabel: {
-    fontSize: 12,
-    fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginTop: 20,

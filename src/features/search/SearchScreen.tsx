@@ -1,22 +1,24 @@
 import { seriesCoverUri } from '@features/library/coverStore';
 import React, { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { addSearchTerm, clearSearchHistory, getSearchHistory } from './searchHistory';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@navigation/types';
 import { useAuth } from '@features/auth/AuthContext';
 import { bookThumbnailUrl, getSeries, searchBooks } from '@shared/api/komga';
-import { CoverImage, EmptyState, ErrorState } from '@shared/components';
+import { CoverImage, EmptyState, ErrorState, ScreenBackground } from '@shared/components';
 import { useTheme } from '@shared/theme';
-
-type Props = NativeStackScreenProps<RootStackParamList, 'Search'>;
 
 const DEBOUNCE_MS = 300;
 const RESULT_LIMIT = 12;
 
-export function SearchScreen({ navigation }: Props) {
+export function SearchScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const route = useRoute();
+  const isTab = route.name === 'ExploreTab';
   const { api, credentials } = useAuth();
   const { colors, spacing, radii, typography } = useTheme();
   const insets = useSafeAreaInsets();
@@ -71,13 +73,15 @@ export function SearchScreen({ navigation }: Props) {
   );
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
+    <ScreenBackground style={{ paddingTop: insets.top }}>
       <View style={[styles.header, { paddingHorizontal: spacing.lg }]}>
-        <TouchableOpacity accessibilityRole="button" onPress={() => navigation.goBack()} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-          <Text style={[typography.body, { color: colors.accent }]}>‹ Volver</Text>
-        </TouchableOpacity>
+        {!isTab && (
+          <TouchableOpacity accessibilityRole="button" onPress={() => navigation.goBack()} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <Text style={[typography.body, { color: colors.textHighlight }]}>‹ Volver</Text>
+          </TouchableOpacity>
+        )}
         <TextInput
-          autoFocus
+          autoFocus={!isTab}
           value={input}
           onChangeText={setInput}
           onSubmitEditing={() => remember(input)}
@@ -104,7 +108,7 @@ export function SearchScreen({ navigation }: Props) {
                 }}
                 accessibilityRole="button"
                 accessibilityLabel="Borrar búsquedas recientes">
-                <Text style={[typography.footnote, { color: colors.accent }]}>Borrar</Text>
+                <Text style={[typography.footnote, { color: colors.textHighlight }]}>Borrar</Text>
               </TouchableOpacity>
             </View>
             {history.map(item => (
@@ -122,7 +126,7 @@ export function SearchScreen({ navigation }: Props) {
           <EmptyState message="Escribe para buscar en tu servidor." />
         )
       ) : isLoading ? (
-        <ActivityIndicator style={styles.loader} color={colors.accent} />
+        <ActivityIndicator style={styles.loader} color={colors.textHighlight} />
       ) : searchFailed ? (
         <ErrorState
           onRetry={() => {
@@ -181,7 +185,7 @@ export function SearchScreen({ navigation }: Props) {
           )}
         </ScrollView>
       )}
-    </View>
+    </ScreenBackground>
   );
 }
 

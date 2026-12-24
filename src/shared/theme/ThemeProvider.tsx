@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ColorPalette, darkColors, lightColors } from './colors';
-import { radii, spacing } from './spacing';
+import { layout, radii, spacing } from './spacing';
 import { typography } from './typography';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
@@ -13,6 +13,7 @@ export interface Theme {
   colors: ColorPalette;
   spacing: typeof spacing;
   radii: typeof radii;
+  layout: typeof layout;
   typography: typeof typography;
   isDark: boolean;
   preference: ThemePreference;
@@ -45,6 +46,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       colors: isDark ? darkColors : lightColors,
       spacing,
       radii,
+      layout,
       typography,
       isDark,
       preference,

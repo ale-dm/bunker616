@@ -15,6 +15,7 @@ src/
                          # react-query, auth) — mantiene App.tsx trivial
   navigation/
     RootNavigator.tsx   # Stack raíz (Tabs / detalle / lector / buscador)
+    Tabs.tsx            # barra inferior de cuatro pestañas y su fondo opaco
     TabIcon.tsx         # iconos de la barra inferior, sin librerías externas
     types.ts            # tipos de params de cada navigator
   features/
@@ -32,9 +33,11 @@ src/
     settings/           # ajustes, copia de seguridad y gestión de servidores
   shared/
     api/                 # cliente axios + llamadas REST a Komga
-    components/          # UI genérica reutilizable (CoverImage, Badge, MediaRail, ...)
+    components/          # UI genérica reutilizable (CoverImage, Badge, MediaRail,
+                         # ScreenBackground, ...)
     native/              # puentes nativos opcionales (notificaciones, compartir)
-    theme/               # design tokens + ThemeProvider (ver docs/DESIGN.md)
+    theme/               # paleta, tipografía Geist/Anton, medidas y ThemeProvider
+                         # (ver docs/DESIGN.md)
     types/               # tipos de las entidades de Komga
     utils/               # utilidades sin dependencias de UI (base64, ...)
 ```
@@ -78,11 +81,12 @@ solo cuando lo usen 2+ sitios" ya evita la duplicación sin la ceremonia extra.
 
 ```
 RootNavigator (Stack)
- ├─ Tabs (Bottom Tabs)
- │   ├─ HomeTab     → HomeScreen
- │   ├─ LibraryTab  → LibraryScreen
+ ├─ Tabs (Bottom Tabs, barra opaca con degradado o blanca con línea)
+ │   ├─ HomeTab    → HomeScreen
+ │   ├─ ExploreTab → SearchScreen (buscador actual hasta #122)
+ │   ├─ LibraryTab → LibraryScreen
  │   └─ SettingsTab → SettingsScreen
- ├─ Search     (búsqueda global)
+ ├─ Search     (búsqueda global, desde el botón Buscar de Inicio)
  ├─ AddServer  (añadir/editar servidor)
  ├─ SettingsServers / SettingsReading / SettingsAppearance / SettingsOffline
  │           / SettingsData / SettingsSecurity / SettingsAbout (subpantallas)
