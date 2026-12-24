@@ -103,15 +103,25 @@ function buscarCarpetaFlujo(dirResultados, nombre) {
   if (!dirResultados || !fs.existsSync(dirResultados)) {
     return undefined;
   }
-  const directa = path.join(dirResultados, nombre);
-  if (fs.existsSync(directa) && fs.statSync(directa).isDirectory()) {
-    return directa;
+  const pendientes = [dirResultados];
+  while (pendientes.length > 0) {
+    const actual = pendientes.shift();
+    const entradas = fs
+      .readdirSync(actual, { withFileTypes: true })
+      .filter(entrada => entrada.isDirectory());
+    const directa = entradas.find(entrada => entrada.name === nombre);
+    if (directa) {
+      return path.join(actual, directa.name);
+    }
+    const conSufijo = entradas.find(entrada => entrada.name.startsWith(`${nombre}-`));
+    if (conSufijo) {
+      return path.join(actual, conSufijo.name);
+    }
+    for (const entrada of entradas) {
+      pendientes.push(path.join(actual, entrada.name));
+    }
   }
-  const entradas = fs
-    .readdirSync(dirResultados, { withFileTypes: true })
-    .filter(entrada => entrada.isDirectory());
-  const encontrada = entradas.find(entrada => entrada.name === nombre || entrada.name.startsWith(`${nombre}-`));
-  return encontrada ? path.join(dirResultados, encontrada.name) : undefined;
+  return undefined;
 }
 
 function listarArchivos(dir) {

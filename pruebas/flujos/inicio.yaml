@@ -135,14 +135,18 @@ appId: com.comicreader
 - tapOn:
     text: "Seguir leyendo Los guardianes del faro"
     label: "Abrir el lector desde la tarjeta"
-- extendedWaitUntil:
-    visible: "El faro de Mara"
-    timeout: 20000
-    label: "Esperar a que abra el lector"
+- tapOn:
+    text: "Got it"
+    optional: true
+    label: "Cerrar el aviso de pantalla completa si aparece"
 - tapOn:
     text: "Entendido"
     optional: true
     label: "Cerrar la ayuda de gestos si aparece"
+- extendedWaitUntil:
+    visible: "El faro de Mara"
+    timeout: 20000
+    label: "Esperar a que abra el lector"
 - assertVisible:
     text: "4 / 10"
     label: "Ver la página en la que se quedó"
