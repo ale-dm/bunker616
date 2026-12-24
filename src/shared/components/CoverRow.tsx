@@ -28,6 +28,11 @@ export function getCoverRowWidth(
   columns: number,
   values: { screenPadding: number; coverGap: number; coverWidth: number },
 ): number {
+  // En móvil las columnas no deben estirar la portada más allá de 112; solo
+  // en tableta (cuando useGridColumns ya da más de 3 columnas) crece.
+  if (columns <= 3) {
+    return values.coverWidth;
+  }
   const available =
     (windowWidth - values.screenPadding * 2 - values.coverGap * (columns - 1)) / columns;
   return Math.max(values.coverWidth, Math.floor(available));

@@ -116,6 +116,7 @@ function render(element: React.ReactElement) {
 }
 
 describe('GuidesSection de Inicio', () => {
+  const navigation = { navigate: jest.fn() } as never;
   const onOpenGuide = jest.fn();
   const onSeeAll = jest.fn();
 
@@ -133,14 +134,18 @@ describe('GuidesSection de Inicio', () => {
   });
 
   it('sin guías no pinta ningún apartado vacío', () => {
-    const tree = render(<HomeGuidesSection onOpenGuide={onOpenGuide} onSeeAll={onSeeAll} />);
+    const tree = render(
+      <HomeGuidesSection navigation={navigation} onOpenGuide={onOpenGuide} onSeeAll={onSeeAll} />,
+    );
     expect(tree.toJSON()).toBeNull();
     act(() => tree.unmount());
   });
 
   it('si falla la carga lo dice y deja reintentar', () => {
     mockGuidesState.isError = true;
-    const tree = render(<HomeGuidesSection onOpenGuide={onOpenGuide} onSeeAll={onSeeAll} />);
+    const tree = render(
+      <HomeGuidesSection navigation={navigation} onOpenGuide={onOpenGuide} onSeeAll={onSeeAll} />,
+    );
     const texts = tree.root.findAllByType(Text).map(node => node.props.children);
     expect(texts).toContain('Guías de lectura');
     expect(texts).toContain('No se pudieron cargar las guías.');
@@ -153,22 +158,48 @@ describe('GuidesSection de Inicio', () => {
   });
 
   it('pinta las guías, abre una y lleva a todas', () => {
+    const guide1 = { id: 'g1', name: 'Evento: La noche sin luz', bookIds: ['b1'] };
+    const guide2 = { id: 'g2', name: 'La Zarpa', bookIds: ['b2'] };
     mockGuidesState.data = [
-      { id: 'g1', name: 'Evento: La noche sin luz', bookIds: ['b1'] },
-      { id: 'g2', name: 'La Zarpa', bookIds: ['b2'] },
+      {
+        guide: guide2,
+        books: [{ id: 'b2', metadata: { title: 'b2', number: '1' }, readProgress: undefined }],
+        readCount: 0,
+        totalCount: 1,
+        hasOwnCover: false,
+      },
+      {
+        guide: guide1,
+        books: [
+          {
+            id: 'b1',
+            metadata: { title: 'b1', number: '1' },
+            readProgress: { completed: true, page: 24 },
+          },
+        ],
+        readCount: 1,
+        totalCount: 2,
+        hasOwnCover: false,
+      },
     ];
-    const tree = render(<HomeGuidesSection onOpenGuide={onOpenGuide} onSeeAll={onSeeAll} />);
-    expect(tree.root.findAllByType(Text).map(node => node.props.children)).toContain('Evento: La noche sin luz');
+    const tree = render(
+      <HomeGuidesSection navigation={navigation} onOpenGuide={onOpenGuide} onSeeAll={onSeeAll} />,
+    );
+    const texts = tree.root.findAllByType(Text).map(node => node.props.children);
+    expect(texts).toContain('Evento: La noche sin luz');
     const first = tree.root
       .findAll(node => node.props.accessibilityLabel === 'abrir g1' && typeof node.props.onPress === 'function')
       .at(-1);
     act(() => first!.props.onPress());
-    expect(onOpenGuide).toHaveBeenCalledWith(mockGuidesState.data[0]);
+    expect(onOpenGuide).toHaveBeenCalledWith(guide1);
     const seeAll = tree.root
       .findAll(node => node.props.accessibilityLabel === 'Ver todas las guías' && typeof node.props.onPress === 'function')
       .at(-1);
     act(() => seeAll!.props.onPress());
     expect(onSeeAll).toHaveBeenCalledTimes(1);
+    // La guía empezada va delante de la que no se ha empezado.
+    const items = tree.root.findAll(node => typeof node.props.accessibilityLabel === 'string' && node.props.accessibilityLabel.startsWith('abrir '));
+    expect(items[0].props.accessibilityLabel).toBe('abrir g1');
     act(() => tree.unmount());
   });
 });

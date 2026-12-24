@@ -20,7 +20,7 @@ src/
     types.ts            # tipos de params de cada navigator
   features/
     auth/               # login, sesión multi-servidor, Keychain, bloqueo biométrico
-    home/               # Inicio: sigue leyendo, raíles, guías, recomendaciones, novedades
+    home/               # Inicio: tarjeta, seguir leyendo, novedades, guías, autor y recientes
     library/            # biblioteca, grid/lista, filtros, favoritos, listas, descargas
     guides/             # guías de lectura de Komga (listas de lectura)
     collections/        # colecciones de Komga y sus series
@@ -90,7 +90,7 @@ RootNavigator (Stack)
  │   ├─ ExploreTab → SearchScreen (buscador actual hasta #122)
  │   ├─ LibraryTab → LibraryScreen
  │   └─ SettingsTab → SettingsScreen
- ├─ Search     (búsqueda global, desde el botón Buscar de Inicio)
+ ├─ Search     (búsqueda global con «Volver» y foco; Inicio ya no lleva botón Buscar)
  ├─ AddServer  (añadir/editar servidor)
  ├─ SettingsServers / SettingsReading / SettingsAppearance / SettingsOffline
  │           / SettingsData / SettingsSecurity / SettingsAbout (subpantallas)
