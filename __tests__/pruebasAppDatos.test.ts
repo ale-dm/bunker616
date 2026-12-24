@@ -3,6 +3,9 @@ const imagen = require('../pruebas/datos/imagen');
 const zip = require('../pruebas/datos/zip');
 const komga = require('../pruebas/datos/komga');
 const resumen = require('../pruebas/resumen');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const zlib = require('zlib');
 const NodeBuffer = require('buffer').Buffer;
 
@@ -364,5 +367,107 @@ describe('resumen de la ejecución', () => {
     expect(resumen.parsearJunit('')).toEqual([]);
     const markdown = resumen.generarResumen({ casos: [] });
     expect(markdown).toContain('No hay resultados de Maestro');
+  });
+
+  it('junta los JUnit de varias partes, sus capturas y sus registros', () => {
+    const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'bunker-pruebas-'));
+    try {
+      const escribir = (ruta: string, contenido: string) => {
+        const destino = path.join(raiz, ruta);
+        fs.mkdirSync(path.dirname(destino), { recursive: true });
+        fs.writeFileSync(destino, contenido, 'utf8');
+      };
+      escribir(
+        'pruebas/partes/pruebas-parte-1/junit/entrar.xml',
+        `<testsuites><testsuite tests="1"><testcase name="entrar" time="12.3" status="SUCCESS"/></testsuite></testsuites>`,
+      );
+      escribir(
+        'pruebas/partes/pruebas-parte-1/resultados/2026-12-24_170000/entrar/takeScreenshot/01-entrar-formulario.png',
+        'png-1',
+      );
+      escribir('pruebas/partes/pruebas-parte-1/maestro.txt', 'Parte uno ok');
+      escribir('pruebas/partes/pruebas-parte-1/logcat.txt', 'logcat uno');
+      escribir(
+        'pruebas/partes/pruebas-parte-2/junit/inicio-guias.xml',
+        `<testsuites><testsuite tests="1"><testcase name="inicio-guias" time="40" status="SUCCESS"/></testsuite></testsuites>`,
+      );
+      escribir(
+        'pruebas/partes/pruebas-parte-2/resultados/2026-12-24_170000/inicio-guias/takeScreenshot/03-inicio-guias.png',
+        'png-2',
+      );
+      escribir('pruebas/partes/pruebas-parte-2/maestro.txt', 'Parte dos ok');
+      escribir('pruebas/partes/pruebas-parte-2/logcat.txt', 'logcat dos');
+
+      const resultado = resumen.ejecutarResumen({
+        raiz,
+        partesEsperadas: [1, 2],
+        resultadoCompilar: 'success',
+        resultadoProbar: 'success',
+      });
+
+      expect(resultado.ok).toBe(true);
+      expect(resultado.casos.map((caso: any) => caso.name)).toEqual(['entrar', 'inicio-guias']);
+      expect(resultado.capturas).toEqual(['01-entrar-formulario.png', '03-inicio-guias.png']);
+      expect(fs.readFileSync(path.join(raiz, 'capturas', '01-entrar-formulario.png'), 'utf8')).toBe('png-1');
+      expect(fs.readFileSync(path.join(raiz, 'pruebas', 'salida', 'maestro.txt'), 'utf8')).toContain(
+        'Parte uno ok',
+      );
+      expect(fs.readFileSync(path.join(raiz, 'pruebas', 'salida', 'logcat.txt'), 'utf8')).toContain(
+        'logcat dos',
+      );
+      expect(resultado.markdown).toContain('✅ **2 de 2 recorridos bien.**');
+      expect(resultado.markdown).toContain('- Parte 1: 1 de 1 recorridos, ✅ bien');
+      expect(resultado.markdown).toContain('- Parte 2: 1 de 1 recorridos, ✅ bien');
+      expect(resultado.markdown).toContain('`pruebas/partes/`');
+    } finally {
+      fs.rmSync(raiz, { recursive: true, force: true });
+    }
+  });
+
+  it('apunta el paso fallido y se pone en rojo si falta una parte o no da resultados', () => {
+    const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'bunker-pruebas-'));
+    try {
+      const escribir = (ruta: string, contenido: string) => {
+        const destino = path.join(raiz, ruta);
+        fs.mkdirSync(path.dirname(destino), { recursive: true });
+        fs.writeFileSync(destino, contenido, 'utf8');
+      };
+      escribir(
+        'pruebas/partes/pruebas-parte-1/junit/inicio-guias.xml',
+        `<testsuites><testsuite tests="1"><testcase name="inicio-guias" time="40" status="ERROR"><failure>No visible element found</failure></testcase></testsuite></testsuites>`,
+      );
+      escribir(
+        'pruebas/partes/pruebas-parte-1/resultados/2026-12-24_170000/inicio-guias/commands.json',
+        JSON.stringify([
+          {
+            command: { assertConditionCommand: { label: 'Ver la segunda guía' } },
+            metadata: { status: 'FAILED', error: { message: 'No visible element found' } },
+          },
+        ]),
+      );
+
+      const resultado = resumen.ejecutarResumen({
+        raiz,
+        partesEsperadas: [1, 3],
+        resultadoCompilar: 'success',
+        resultadoProbar: 'failure',
+      });
+
+      expect(resultado.ok).toBe(false);
+      expect(resultado.partesSinResultados).toEqual([3]);
+      expect(resultado.markdown).toContain('1 de 1 recorridos con fallo');
+      expect(resultado.markdown).toContain('sin resultados de la parte 3');
+      expect(resultado.markdown).toContain('**inicio-guias** en el paso «Ver la segunda guía»');
+      expect(resultado.markdown).toContain('- Parte 3: ❌ sin resultados');
+    } finally {
+      fs.rmSync(raiz, { recursive: true, force: true });
+    }
+  });
+
+  it('lee las partes esperadas del entorno con espacios o comas', () => {
+    expect(resumen.parsearPartesEsperadas('1, 2')).toEqual([1, 2]);
+    expect(resumen.parsearPartesEsperadas('1 2')).toEqual([1, 2]);
+    expect(resumen.parsearPartesEsperadas('')).toBeUndefined();
+    expect(resumen.parsearPartesEsperadas('uno')).toBeUndefined();
   });
 });

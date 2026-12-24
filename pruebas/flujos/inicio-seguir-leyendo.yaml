@@ -1,0 +1,27 @@
+appId: com.comicreader
+---
+- runFlow:
+    file: "comun/entrar.yaml"
+    label: "Entrar en el Komga de prueba"
+- scrollUntilVisible:
+    element:
+      text: "Noche de faros, Nº 2, Sin leer, Siguiente"
+    direction: DOWN
+    visibilityPercentage: 100
+    label: "Buscar la fila Seguir leyendo"
+- assertVisible:
+    text: "Seguir leyendo"
+    label: "Ver la sección Seguir leyendo"
+- assertVisible:
+    text: "Noche de faros, Nº 2, Sin leer, Siguiente"
+    label: "Ver el siguiente en Seguir leyendo"
+- assertVisible:
+    text: "Siguiente"
+    label: "Ver la etiqueta Siguiente"
+- swipe:
+    direction: UP
+    duration: 400
+    label: "Bajar para ver la fila Seguir leyendo completa"
+- takeScreenshot:
+    path: "02-inicio-seguir-leyendo"
+    label: "Captura de Seguir leyendo"

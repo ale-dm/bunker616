@@ -1,0 +1,23 @@
+appId: com.comicreader
+---
+- runFlow:
+    file: "comun/entrar.yaml"
+    label: "Entrar en el Komga de prueba"
+- scrollUntilVisible:
+    element:
+      text: "Guías de lectura"
+    direction: DOWN
+    centerElement: true
+    label: "Bajar hasta Guías de lectura"
+- assertVisible:
+    text: "Guías de lectura"
+    label: "Ver la sección Guías de lectura"
+- assertVisible:
+    text: "El faro de Mara, Personaje, 1 de 3 leídos"
+    label: "Ver la guía de lo último leído"
+- assertVisible:
+    text: "La gran marea, Evento, 1 de 3 leídos"
+    label: "Ver la segunda guía"
+- takeScreenshot:
+    path: "03-inicio-guias"
+    label: "Captura de Guías de lectura"

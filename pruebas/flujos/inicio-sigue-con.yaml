@@ -1,0 +1,26 @@
+appId: com.comicreader
+---
+- runFlow:
+    file: "comun/entrar.yaml"
+    label: "Entrar en el Komga de prueba"
+- scrollUntilVisible:
+    element:
+      text: "Los guardianes del faro, Tomo 2, 2 de 3, Vas por aquí"
+    direction: DOWN
+    centerElement: true
+    label: "Bajar hasta Sigue con la guía"
+- assertVisible:
+    text: "Sigue con El faro de Mara"
+    label: "Ver la sección Sigue con"
+- assertVisible:
+    text: "Los guardianes del faro, Tomo 2, 2 de 3, Vas por aquí"
+    label: "Ver la guía elegida en el cómic actual"
+- assertVisible:
+    text: "Vas por aquí"
+    label: "Ver la etiqueta Vas por aquí"
+- assertVisible:
+    text: "2 de 3"
+    label: "Ver la posición en la guía"
+- takeScreenshot:
+    path: "04-inicio-sigue-con"
+    label: "Captura de Sigue con"

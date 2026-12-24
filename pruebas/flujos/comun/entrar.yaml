@@ -1,0 +1,44 @@
+appId: com.comicreader
+---
+- launchApp:
+    clearState: true
+    label: "Abrir la app sin sesión"
+- extendedWaitUntil:
+    visible: "Conéctate a tu servidor Komga"
+    timeout: 20000
+    label: "Ver la pantalla de entrada"
+- tapOn:
+    text: "URL del servidor"
+    label: "Tocar la URL del servidor"
+- inputText:
+    text: "http://10.0.2.2:25600"
+    label: "Escribir la URL del Komga de prueba"
+- hideKeyboard:
+    label: "Cerrar el teclado tras la URL"
+- tapOn:
+    text: "Email"
+    label: "Tocar el email"
+- inputText:
+    text: "lector@bunker616.test"
+    label: "Escribir el email de prueba"
+- hideKeyboard:
+    label: "Cerrar el teclado tras el email"
+- tapOn:
+    text: "Contraseña"
+    label: "Tocar la contraseña"
+- inputText:
+    text: "clave-de-pruebas-616"
+    label: "Escribir la contraseña correcta"
+- hideKeyboard:
+    label: "Cerrar el teclado tras la contraseña correcta"
+- tapOn:
+    text: "Conectar"
+    label: "Conectar con el Komga de prueba"
+- extendedWaitUntil:
+    visible: "BUNKER616"
+    timeout: 30000
+    label: "Esperar a que abra Inicio"
+- extendedWaitUntil:
+    visible: "Página 4 de 10"
+    timeout: 30000
+    label: "Esperar la tarjeta de lo último leído"

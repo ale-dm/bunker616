@@ -110,7 +110,7 @@ npx react-native run-ios
 ## CI y releases (GitHub Actions)
 
 - **`.github/workflows/ci.yml`** ejecuta typecheck, lint y tests en cada push o PR a `main` y `developer`.
-- **`.github/workflows/pruebas-app.yml`** levanta un Komga de prueba inventado (`gotson/komga:1.30.3`), compila el APK solo para `x86_64` y recorre Entrar e Inicio con Maestro en un emulador Android; sube las capturas (`capturas/`), los registros y el resumen como artefacto. No usa secretos.
+- **`.github/workflows/pruebas-app.yml`** levanta un Komga de prueba inventado (`gotson/komga:1.30.3`), compila el APK solo para `x86_64` (en caché por hash de los ficheros que entran en él; si acierta no compila, y `workflow_dispatch` permite forzarlo) y reparte los recorridos de Maestro en dos partes en paralelo, cada una con su simulador y su Komga (el emulador, la imagen y el AVD con snapshot también en caché). Un job final junta capturas (`capturas/`), registros y un solo resumen en el artefacto; no usa secretos y no se lanza por cambios solo de documentación.
 - **`.github/workflows/release.yml`** compila el APK release (`arm64-v8a`, minificado con R8) al pushear un tag `vX.Y.Z` y lo adjunta a un GitHub Release con notas generadas automáticamente:
 
 ```bash

@@ -85,28 +85,29 @@ jobs:
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
 
-      - name: Cache Gradle
-        uses: actions/cache@v6
+      - name: Restaurar caché de Gradle
+        id: gradle-cache
+        uses: actions/cache/restore@v6
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          # La clave cambia en cada ejecución para guardar lo recién compilado; se recupera la más reciente.
-          key: gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}-${{ github.run_id }}
+          # Clave estable: solo se guarda cuando cambian los ficheros de Gradle,
+          # no en cada ejecución, para no llenar el límite de 10 GB del repo.
+          key: gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
-            gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}-
             gradle-
 
       - name: Install ccache
         run: sudo apt-get install -y --no-install-recommends ccache
 
-      - name: Cache ccache
-        uses: actions/cache@v6
+      - name: Restaurar caché de ccache
+        id: ccache-cache
+        uses: actions/cache/restore@v6
         with:
           path: ~/.cache/ccache
-          key: ccache-${{ hashFiles('package-lock.json') }}-${{ github.run_id }}
+          key: ccache-${{ hashFiles('package-lock.json') }}
           restore-keys: |
-            ccache-${{ hashFiles('package-lock.json') }}-
             ccache-
 
       - name: Identificar el APK de prueba
@@ -151,3 +152,19 @@ jobs:
         with:
           files: android/app/build/outputs/apk/release/app-release.apk
           generate_release_notes: true
+
+      - name: Guardar caché de Gradle
+        if: steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
+
+      - name: Guardar caché de ccache
+        if: steps.ccache-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/ccache
+          key: ${{ steps.ccache-cache.outputs.cache-primary-key }}

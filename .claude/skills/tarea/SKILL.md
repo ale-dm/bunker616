@@ -27,6 +27,7 @@ Después viene: #<siguiente>, que usará <qué>. Déjalo preparado, sin hacerlo
 Skills: <pantallas, lector, datos-offline, android-nativo>, git-pr
 Hecho cuando:
 - <criterio comprobable>
+- Si cambia una pantalla, actualiza el recorrido de `pruebas/flujos/` que la cubre o añade uno nuevo, con su captura; «Pruebas de la app» tiene que salir en verde (se vigila aparte, no bloquea el merge)
 - Hay un test del caso que podría romperlo y `npm run check` pasa
 No toques: <límites>
 Plan: en esta misma PR, borra la fila de #<n> en docs/SIGUIENTES_PASOS.md y apunta en «Lo que ya está hecho» qué dejas, en qué fichero y cómo se usa
@@ -42,6 +43,7 @@ Compara el diff con «Hecho cuando» y mira:
 - Error, vacío y sin conexión tratados en cada carga nueva.
 - Sin dependencias ni permisos de Android que no se hayan pedido.
 - `package-lock.json` y ficheros nativos cambian solo si hacía falta.
+- Si cambia una pantalla, el diff actualiza o añade su recorrido en `pruebas/flujos/` con su captura.
 - El plan está al día: sin la fila de la tarea y con lo que deja para la siguiente.
 
 Una ronda de correcciones, al mismo hilo. **Pregunta antes de mergear** si puede perder datos de quien ya usa la app, pide un permiso nuevo o se sale de lo pedido.
@@ -50,6 +52,8 @@ Una ronda de correcciones, al mismo hilo. **Pregunta antes de mergear** si puede
 
 Con el check `checks` en verde: squash, cierra la issue (GitHub no lo hace al mergear en `developer`), borra la rama y deja la carpeta en `developer` al día. Si la tarea sale en #125, marca su casilla.
 
+No esperes a «Pruebas de la app» para mergear. En la PR solo corre si toca `pruebas/**` o el workflow (con el cambio de la app de la PR); al entrar el merge en `developer` corre si el diff toca app, `pruebas/**` o el workflow. Vigila esa ejecución en segundo plano (`gh run watch <id> --exit-status`) y avisa al terminar; si sale en rojo, avisa al usuario y se arregla antes de publicar una versión. Si la cancela un cambio posterior (`concurrency`), vale la siguiente.
+
 ## 5. Resumen al usuario
 
-Breve: qué cambia, PR, qué probar en el móvil, qué queda sin comprobar y la siguiente del plan (`/tarea <n>`), en un hilo nuevo. Si con esta termina una fase, haz antes lo que dice el plan al final de esa fase. Si hay cosas que solo se ven en el móvil, ofrece un APK de prueba (skill `release`).
+Breve: qué cambia, PR, qué probar en el móvil, qué queda sin comprobar y la siguiente del plan (`/tarea <n>`), en un hilo nuevo. Si con esta termina una fase, haz antes lo que dice el plan al final de esa fase. Si hay cosas que solo se ven en el móvil, ofrece un APK de prueba (skill `release`). Di si «Pruebas de la app» se lanzó al mergear: si sigue corriendo, no bloquees el resumen, vigílala en segundo plano y avisa al terminar con el enlace y, si sale en rojo, el recorrido y el paso; si no se lanzó por ser solo documentación, dilo.

@@ -1,0 +1,32 @@
+appId: com.comicreader
+---
+- runFlow:
+    file: "comun/entrar.yaml"
+    label: "Entrar en el Komga de prueba"
+- assertVisible:
+    text: "BUNKER616"
+    label: "Ver la cabecera BUNKER616"
+- assertNotVisible:
+    text: "Buscar"
+    label: "Inicio sin botón Buscar"
+- assertVisible:
+    text: "Los guardianes del faro"
+    label: "Ver la serie en la tarjeta"
+- assertVisible:
+    text: "Tomo 2"
+    label: "Ver el tomo en la tarjeta"
+- assertVisible:
+    text: "Página 4 de 10"
+    label: "Ver la página en curso en la tarjeta"
+- assertVisible:
+    text: "Seguir leyendo Los guardianes del faro"
+    label: "Ver el botón de leer la tarjeta"
+- assertVisible:
+    text: "Ver ficha de Los guardianes del faro"
+    label: "Ver el botón de ficha de la tarjeta"
+- assertNotVisible:
+    text: "Algo ha fallado"
+    label: "Inicio sin pantalla de error"
+- takeScreenshot:
+    path: "01-inicio-tarjeta"
+    label: "Captura de la tarjeta de Inicio"

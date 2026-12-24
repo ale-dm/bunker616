@@ -371,7 +371,12 @@ async function ejecutar({ dirDatos, baseUrl, fetchImpl = fetch, sleep, log = con
         series: resultado.series,
         libros: resultado.libros,
         guias: resultado.guias,
-        progreso: resultado.progreso.map(item => ({ clave: item.clave, page: item.page, completed: item.completed })),
+        progreso: resultado.progreso.map(item => ({
+          clave: item.clave,
+          bookId: item.bookId,
+          page: item.page,
+          completed: item.completed,
+        })),
       },
       null,
       2,

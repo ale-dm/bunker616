@@ -16,12 +16,24 @@ on:
       - "android/**"
       - "pruebas/**"
       - ".github/workflows/pruebas-app.yml"
+      # Documentación o tests de Jest no cambian el APK.
+      - "!**/*.md"
+      - "!**/*.test.*"
+      - "!**/*.spec.*"
+      - "!**/__tests__/**"
   pull_request:
     branches: [developer]
     paths:
       - ".github/workflows/pruebas-app.yml"
       - "pruebas/**"
-  workflow_dispatch: {}
+      - "!pruebas/**/*.md"
+      - "!pruebas/**/*.test.*"
+  workflow_dispatch:
+    inputs:
+      forzar_compilacion:
+        description: "Recompilar el APK aunque esté en la caché"
+        type: boolean
+        default: false
 
 concurrency:
   group: pruebas-app-${{ github.ref }}
@@ -31,23 +43,36 @@ permissions:
   contents: read
 
 jobs:
-  pruebas:
+  compilar:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Recuperar APK de la caché
+        id: apk-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: android/app/build/outputs/apk/release/app-release.apk
+          # Clave exacta con todo lo que entra en el APK; sin restore-keys: o
+          # acierta o se compila. El nombre de la clave incluye la forma de
+          # compilar (este workflow).
+          key: apk-x86_64-${{ hashFiles('App.tsx', 'index.js', 'app.json', 'package.json', 'package-lock.json', 'babel.config.js', 'metro.config.js', 'src/**', 'types/**', 'android/**', '.github/workflows/pruebas-app.yml') }}${{ inputs.forzar_compilacion == true && format('-forzar-{0}', github.run_id) || '' }}
+
       - name: Set up Node
+        if: steps.apk-cache.outputs.cache-hit != 'true'
         uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
 
       - name: Install JS dependencies
+        if: steps.apk-cache.outputs.cache-hit != 'true'
         run: npm ci
 
       - name: Set up JDK 17
+        if: steps.apk-cache.outputs.cache-hit != 'true'
         uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -55,6 +80,7 @@ jobs:
 
       - name: Cache Android SDK
         id: android-sdk-cache
+        if: steps.apk-cache.outputs.cache-hit != 'true'
         uses: actions/cache@v6
         with:
           path: |
@@ -68,7 +94,7 @@ jobs:
           key: android-sdk-37.0-ndk27.1.12297006
 
       - name: Set up Android SDK
-        if: steps.android-sdk-cache.outputs.cache-hit != 'true'
+        if: steps.apk-cache.outputs.cache-hit != 'true' && steps.android-sdk-cache.outputs.cache-hit != 'true'
         # Mismo montaje que release.yml: el paquete legacy "tools" ya no existe
         # y android-actions/setup-android falla.
         run: |
@@ -90,36 +116,41 @@ jobs:
             "cmake;3.22.1"
 
       - name: Export Android SDK env vars
+        if: steps.apk-cache.outputs.cache-hit != 'true'
         run: |
           SDK_ROOT="$HOME/android-sdk"
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
 
-      - name: Cache Gradle
-        uses: actions/cache@v6
+      - name: Restaurar caché de Gradle
+        id: gradle-cache
+        if: steps.apk-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v6
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}-${{ github.run_id }}
+          key: gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
-            gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}-
             gradle-
 
       - name: Install ccache
+        if: steps.apk-cache.outputs.cache-hit != 'true'
         run: sudo apt-get install -y --no-install-recommends ccache
 
-      - name: Cache ccache
-        uses: actions/cache@v6
+      - name: Restaurar caché de ccache
+        id: ccache-cache
+        if: steps.apk-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v6
         with:
           path: ~/.cache/ccache
-          key: ccache-x86_64-${{ hashFiles('package-lock.json') }}-${{ github.run_id }}
+          key: ccache-x86_64-${{ hashFiles('package-lock.json') }}
           restore-keys: |
-            ccache-x86_64-${{ hashFiles('package-lock.json') }}-
             ccache-x86_64-
 
       - name: Build release APK for emulator
+        if: steps.apk-cache.outputs.cache-hit != 'true'
         working-directory: android
         env:
           CMAKE_C_COMPILER_LAUNCHER: ccache
@@ -133,6 +164,84 @@ jobs:
         run: |
           ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon --build-cache
           ccache -s
+
+      - name: Guardar APK en la caché
+        if: steps.apk-cache.outputs.cache-hit != 'true' && inputs.forzar_compilacion != true
+        uses: actions/cache/save@v6
+        with:
+          path: android/app/build/outputs/apk/release/app-release.apk
+          key: ${{ steps.apk-cache.outputs.cache-primary-key }}
+
+      - name: Guardar caché de Gradle
+        if: steps.apk-cache.outputs.cache-hit != 'true' && steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
+
+      - name: Guardar caché de ccache
+        if: steps.apk-cache.outputs.cache-hit != 'true' && steps.ccache-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/ccache
+          key: ${{ steps.ccache-cache.outputs.cache-primary-key }}
+
+      - name: Subir APK para las pruebas
+        uses: actions/upload-artifact@v7
+        with:
+          name: apk-pruebas
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  probar:
+    needs: compilar
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Descargar APK
+        uses: actions/download-artifact@v7
+        with:
+          name: apk-pruebas
+          path: android/app/build/outputs/apk/release
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Cache Android del simulador y AVD
+        id: emulador-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/android-sdk/cmdline-tools
+            ~/android-sdk/platform-tools
+            ~/android-sdk/platforms
+            ~/android-sdk/build-tools
+            ~/android-sdk/licenses
+            ~/android-sdk/emulator
+            ~/android-sdk/system-images
+            ~/.android/avd
+            ~/.android/adb*
+          key: android-emulador-35-google_apis-x86_64-pixel_6-v1
+
+      - name: Export Android SDK env vars
+        run: |
+          SDK_ROOT="$HOME/android-sdk"
+          mkdir -p "$SDK_ROOT"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
 
       - name: Komga de prueba y datos inventados
         run: |
@@ -161,6 +270,19 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Crear AVD y snapshot si no hay caché
+        if: steps.emulador-cache.outputs.cache-hit != 'true'
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: echo "AVD y snapshot listos para la caché."
+
       - name: Probar la app en el simulador
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
@@ -170,20 +292,65 @@ jobs:
           profile: pixel_6
           ram-size: 2048M
           heap-size: 512M
+          force-avd-creation: false
           disable-animations: true
           disable-spellchecker: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
-          script: bash pruebas/ejecutar.sh
-
-      - name: Resumir resultados
-        if: always()
-        run: node pruebas/resumen.js
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash pruebas/ejecutar.sh ${{ matrix.parte }} ${{ strategy.job-total }}
 
       - name: Guardar registro de Komga
         if: always()
-        run: docker logs komga-pruebas > pruebas/salida/komga.log 2>&1 || true
+        run: |
+          mkdir -p pruebas/salida
+          docker logs komga-pruebas > pruebas/salida/komga.log 2>&1 || true
 
-      - name: Subir capturas y registros
+      - name: Subir resultados de esta parte
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pruebas-parte-${{ matrix.parte }}
+          path: |
+            pruebas/salida/junit/
+            pruebas/salida/resultados/
+            pruebas/salida/maestro.txt
+            pruebas/salida/logcat.txt
+            pruebas/salida/komga.log
+          if-no-files-found: warn
+          retention-days: 1
+
+      - name: Parar Komga
+        if: always()
+        run: docker rm -f komga-pruebas || true
+
+  resumen:
+    needs: [compilar, probar]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PARTES_ESPERADAS: "1 2"
+      RESULTADO_COMPILAR: ${{ needs.compilar.result }}
+      RESULTADO_PROBAR: ${{ needs.probar.result }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Descargar resultados de las partes
+        uses: actions/download-artifact@v7
+        continue-on-error: true
+        with:
+          pattern: pruebas-parte-*
+          path: pruebas/partes
+
+      - name: Resumir resultados
+        run: node pruebas/resumen.js
+
+      - name: Subir capturas y resumen
         if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -191,9 +358,6 @@ jobs:
           path: |
             capturas/
             pruebas/salida/
+            pruebas/partes/
           if-no-files-found: warn
           retention-days: 14
-
-      - name: Parar Komga
-        if: always()
-        run: docker rm -f komga-pruebas || true

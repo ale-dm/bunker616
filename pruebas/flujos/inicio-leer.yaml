@@ -1,0 +1,59 @@
+appId: com.comicreader
+---
+- runFlow:
+    file: "comun/entrar.yaml"
+    label: "Entrar en el Komga de prueba"
+- scrollUntilVisible:
+    element:
+      text: "Seguir leyendo Los guardianes del faro"
+    direction: UP
+    visibilityPercentage: 100
+    label: "Volver arriba a la tarjeta"
+- tapOn:
+    text: "Seguir leyendo Los guardianes del faro"
+    label: "Abrir el lector desde la tarjeta"
+- tapOn:
+    text: "Got it"
+    optional: true
+    label: "Cerrar el aviso de pantalla completa si aparece"
+- tapOn:
+    text: "Entendido"
+    optional: true
+    label: "Cerrar la ayuda de gestos si aparece"
+- extendedWaitUntil:
+    visible: "El faro de Mara"
+    timeout: 20000
+    label: "Esperar a que abra el lector"
+- assertVisible:
+    text: "4 / 10"
+    label: "Ver la página en la que se quedó"
+- takeScreenshot:
+    path: "05-inicio-lector"
+    label: "Captura del lector antes de pasar página"
+- tapOn:
+    point: "90%,50%"
+    label: "Tocar el borde derecho para pasar página"
+- extendedWaitUntil:
+    visible: "5 / 10"
+    timeout: 5000
+    label: "Comprobar que ha pasado a la página 5"
+- takeScreenshot:
+    path: "06-inicio-lector-pagina"
+    label: "Captura del lector en la página 5"
+- tapOn:
+    text: "‹ Volver"
+    label: "Volver de la lectura a Inicio"
+- extendedWaitUntil:
+    visible: "BUNKER616"
+    timeout: 20000
+    label: "Esperar a que vuelva a Inicio"
+- extendedWaitUntil:
+    visible: "Página 5 de 10"
+    timeout: 15000
+    label: "Comprobar que la tarjeta guarda la página leída"
+- assertNotVisible:
+    text: "Algo ha fallado"
+    label: "Inicio sin pantalla de error al volver"
+- takeScreenshot:
+    path: "07-inicio-vuelta"
+    label: "Captura de Inicio tras volver de leer"
