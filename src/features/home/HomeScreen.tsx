@@ -21,6 +21,7 @@ import { getFavoriteIds } from '@features/library/favorites';
 import { getSeriesLastSeen } from '@features/library/seriesSeen';
 import { checkNewIssueAlerts } from '@features/notifications/newIssueAlerts';
 import { refreshHomeOnFocus } from './homeRefresh';
+import { GuidesSection } from './components/GuidesSection';
 import { useOfflineMode } from '@features/offline/offlineMode';
 import { useOfflineRecords } from '@features/offline/useOfflineBook';
 import { localPageUri } from '@features/offline/offlineStore';
@@ -266,6 +267,13 @@ function OnlineHome({ navigation }: HomeScreenProps) {
         {continueItems.length > 0 && <CoverRow title="En curso" items={continueItems} />}
 
         {onDeckItems.length > 0 && <CoverRow title="A continuación" items={onDeckItems} />}
+
+        <GuidesSection
+          onOpenGuide={guide =>
+            navigation.navigate('Guide', { readListId: guide.id, title: guide.name })
+          }
+          onSeeAll={() => navigation.navigate('LibraryTab', { section: 'guias' })}
+        />
 
         <SectionTitle title="Añadidas recientemente" />
         {hasRecent ? (

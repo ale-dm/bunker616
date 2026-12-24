@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   ActivityIndicator,
@@ -14,8 +14,9 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LibraryScreenProps } from '@navigation/types';
+import { LibraryScreenProps, LibraryTabSection } from '@navigation/types';
 import { useAuth } from '@features/auth/AuthContext';
+import { flushPendingProgress } from '@features/sync/progressQueue';
 import {
   getLibraries,
   getSeries,
@@ -27,7 +28,8 @@ import { seriesCoverUri } from './coverStore';
 import { useGridColumns } from '@shared/utils/useGridColumns';
 import { Chip, CoverCard, EmptyState, ErrorState, ScreenBackground, SegmentedControl } from '@shared/components';
 import { DownloadsSection } from './components/DownloadsSection';
-import { ListsSection } from './components/ListsSection';
+import { GuidesSection } from './components/GuidesSection';
+import { CollectionsSection, useCollectionsQuery } from './components/CollectionsSection';
 import { useTheme } from '@shared/theme';
 import { Series } from '@shared/types/komga';
 import {
@@ -43,11 +45,12 @@ const VIEW_MODE_KEY = 'bunker616.libraryViewMode';
 
 type ViewMode = 'grid' | 'list';
 
-type LibrarySection = 'biblioteca' | 'listas' | 'descargas';
+type LibrarySection = LibraryTabSection;
 
 const SECTION_OPTIONS: { value: LibrarySection; label: string }[] = [
-  { value: 'biblioteca', label: 'Biblioteca' },
-  { value: 'listas', label: 'Mis listas' },
+  { value: 'biblioteca', label: 'Series' },
+  { value: 'guias', label: 'Guías' },
+  { value: 'colecciones', label: 'Colecciones' },
   { value: 'descargas', label: 'Descargas' },
 ];
 
@@ -66,7 +69,7 @@ const READ_FILTERS: { value: ReadFilter; label: string }[] = [
   { value: 'READ', label: 'Leídas' },
 ];
 
-export function LibraryScreen({ navigation }: LibraryScreenProps) {
+export function LibraryScreen({ navigation, route }: LibraryScreenProps) {
   const { api, credentials } = useAuth();
   const { colors, layout, spacing, radii, typography } = useTheme();
   const insets = useSafeAreaInsets();
@@ -84,11 +87,36 @@ export function LibraryScreen({ navigation }: LibraryScreenProps) {
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [section, setSection] = useState<LibrarySection>('biblioteca');
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    const requested = route.params?.section;
+    if (requested) {
+      setSection(requested);
+      navigation.setParams({ section: undefined });
+    }
+  }, [route.params?.section, navigation]);
 
   useFocusEffect(
     useCallback(() => {
+      let active = true;
       getFavoriteIds().then(setFavoriteIds);
-    }, []),
+      const refreshLibrary = async () => {
+        if (api) {
+          await flushPendingProgress(api).catch(() => undefined);
+        }
+        if (active) {
+          queryClient.invalidateQueries({ queryKey: ['readlists'] });
+          queryClient.invalidateQueries({ queryKey: ['readlist'] });
+          queryClient.invalidateQueries({ queryKey: ['collections'] });
+          queryClient.invalidateQueries({ queryKey: ['reader', 'next'] });
+        }
+      };
+      refreshLibrary().catch(() => undefined);
+      return () => {
+        active = false;
+      };
+    }, [api, queryClient]),
   );
 
   useEffect(() => {
@@ -134,6 +162,28 @@ export function LibraryScreen({ navigation }: LibraryScreenProps) {
     enabled: !!api && favoritesOnly && favoriteIds.length > 0,
   });
 
+  const collectionsQuery = useCollectionsQuery();
+  const collections = useMemo(
+    () => collectionsQuery.data?.pages.flatMap(page => page.content) ?? [],
+    [collectionsQuery.data],
+  );
+  const hideCollections = collectionsQuery.isSuccess && collections.length === 0;
+  const sectionOptions = useMemo(
+    () =>
+      hideCollections
+        ? SECTION_OPTIONS.filter(option => option.value !== 'colecciones')
+        : SECTION_OPTIONS,
+    [hideCollections],
+  );
+  const activeSection: LibrarySection =
+    section === 'colecciones' && hideCollections ? 'biblioteca' : section;
+
+  useEffect(() => {
+    if (section === 'colecciones' && hideCollections) {
+      setSection('biblioteca');
+    }
+  }, [section, hideCollections]);
+
   const handleRefresh = () => {
     librariesQuery.refetch();
     if (favoritesOnly) {
@@ -156,15 +206,30 @@ export function LibraryScreen({ navigation }: LibraryScreenProps) {
   const openSeriesFromList = (seriesId: string, seriesTitle: string) =>
     navigation.navigate('Series', { seriesId, title: seriesTitle });
 
-  if (section !== 'biblioteca') {
+  if (activeSection !== 'biblioteca') {
     return (
       <ScreenBackground style={{ paddingTop: insets.top }}>
         <View style={{ paddingHorizontal: layout.screenPadding }}>
           <Text style={[typography.largeTitle, { color: colors.label, marginTop: spacing.sm }]}>Biblioteca</Text>
-          <SegmentedControl options={SECTION_OPTIONS} value={section} onChange={setSection} />
+          <SegmentedControl options={sectionOptions} value={activeSection} onChange={setSection} />
         </View>
-        {section === 'listas' ? (
-          <ListsSection onOpenSeries={openSeriesFromList} />
+        {activeSection === 'guias' ? (
+          <GuidesSection
+            onOpenSeries={openSeriesFromList}
+            onOpenGuide={guide =>
+              navigation.navigate('Guide', { readListId: guide.id, title: guide.name })
+            }
+          />
+        ) : activeSection === 'colecciones' ? (
+          <CollectionsSection
+            query={collectionsQuery}
+            onOpenCollection={collection =>
+              navigation.navigate('Collection', {
+                collectionId: collection.id,
+                title: collection.name,
+              })
+            }
+          />
         ) : (
           <DownloadsSection />
         )}
@@ -178,7 +243,7 @@ export function LibraryScreen({ navigation }: LibraryScreenProps) {
         <Text style={[typography.largeTitle, { color: colors.label, marginTop: spacing.sm }]}>
           Biblioteca
         </Text>
-        <SegmentedControl options={SECTION_OPTIONS} value={section} onChange={setSection} />
+        <SegmentedControl options={sectionOptions} value={activeSection} onChange={setSection} />
 
         <View style={[styles.searchRow, { marginTop: spacing.md }]}>
           <TextInput

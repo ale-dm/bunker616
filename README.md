@@ -14,14 +14,15 @@ Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con Re
 ### Inicio
 
 - Tarjeta **Sigue leyendo** con portada, progreso y botón para reanudar.
-- Raíles de **En curso**, **A continuación** (el siguiente número pendiente de cada serie empezada, con el On Deck de Komga), **Siguiendo** (series favoritas con números nuevos) y **Terminadas recientemente**.
+- Raíles de **En curso**, **A continuación** (el siguiente número pendiente de cada serie empezada, con el On Deck de Komga), **Guías de lectura**, **Siguiendo** (series favoritas con números nuevos) y **Terminadas recientemente**.
 - Grid de **Añadidas recientemente**.
 - Avisos locales de números nuevos de tus favoritos al abrir la app.
 
 ### Biblioteca
 
 - Pestañas por biblioteca con su progreso de lectura, buscador y orden por título, recientes o actualizadas.
-- Favoritos y listas personalizadas.
+- **Guías de lectura** y **colecciones** de Komga (solo lectura): una guía muestra su progreso, «Seguir por el N» y los cómics en orden para leer sagas; las colecciones agrupan series.
+- Favoritos y **Mis listas** personalizadas, que viven solo en el móvil y comparten sitio con las guías.
 - Vista de cuadrícula o lista, con columnas adaptadas al ancho de pantalla.
 - Portadas personalizadas por serie y badges de no leídos.
 - Descargas por serie o por número.
@@ -42,7 +43,7 @@ Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con Re
 - Barra de progreso con salto directo, grid de miniaturas, tiempo de lectura restante y precarga de páginas.
 - Marcadores, guardar página en la galería, fondo de lectura, brillo, atenuación nocturna y modo incógnito.
 - Ajustes de lectura guardables por serie o por biblioteca.
-- Auto-siguiente número y paso de página con los botones de volumen.
+- Auto-siguiente número y paso de página con los botones de volumen. Si el cómic se abrió desde una guía, el siguiente es el de la guía.
 - Lectura sin conexión y cola de progreso pendiente que se sincroniza al volver la red.
 
 ### Ajustes
