@@ -2,6 +2,11 @@
 
 Cambios por fecha, lo más nuevo arriba. Lo publicado en cada versión está en las [Releases](https://github.com/ale-dm/bunker616/releases).
 
+## 2026-12-24 (plan con contexto)
+
+- `docs/SIGUIENTES_PASOS.md` pasa a ser el plan completo: todas las issues abiertas por orden, qué deja cada una para las siguientes, dónde empieza y qué hay que preguntar. La ficha (#117) va ahora antes que Inicio (#116), porque Inicio lleva el botón «Ver ficha».
+- La skill `tarea` sigue ese plan: coge la primera fila, pasa el contexto al programador y lo deja al día en la misma PR. Solo documentación.
+
 ## 2026-12-24 (rejillas al girar)
 
 - Girar el móvil o cambiar el ancho de la ventana ya no muestra «Algo ha fallado» con «Changing numColumns on the fly is not supported» (#128). La rejilla de Inicio y la de Biblioteca se vuelven a montar cuando cambia el número de columnas; la vista de lista de Biblioteca no se remonta al girar. El lector mantiene sus cuatro columnas fijas y no cambia.

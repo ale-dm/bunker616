@@ -8,12 +8,13 @@ Aplica «Si eres Claude» de `AGENTS.md`. Pedir la tarea autoriza la issue, la r
 
 ## 0. Sin número ni descripción
 
-Mira `docs/SIGUIENTES_PASOS.md` y las issues y PR abiertas (`gh issue list`, `gh pr list`). Propón hasta tres tareas con tu recomendación y espera a que elija.
+La siguiente es la primera fila que quede en «Orden» de `docs/SIGUIENTES_PASOS.md`. Comprueba con `gh pr list` que no está ya en marcha, di cuál es y qué deja para las siguientes, y espera a que diga que sí. Si ha pedido seguir con el plan («sigue», «la siguiente»), empieza sin preguntar.
 
 ## 1. Entender
 
 - Con número: `gh issue view <n> --comments`. Si está cerrada o ya tiene PR, dilo y para. Sin número: crea la issue con la skill `idea`.
-- Pregunta, en un solo mensaje, solo lo que cambie el resultado. Si no cabe en una PR, propón las partes.
+- Si está en el plan, lee su fila de `docs/SIGUIENTES_PASOS.md` y «Lo que ya está hecho». Si le falta algo que va antes, dilo y propone esa primero.
+- Pregunta, en un solo mensaje, solo lo que cambie el resultado: lo que la fila marque con «Preguntar». En lo demás vale la «Propuesta» de la issue. Si no cabe en una PR, propón las partes.
 
 ## 2. Encargar
 
@@ -21,12 +22,14 @@ Plantilla (quita lo que no aplique):
 
 ```
 Objetivo: <qué debe pasar, visto por quien usa la app>. Issue #<n>.
-Contexto: <decisiones tomadas y dónde empezar>
+Contexto: <decisiones tomadas, dónde empezar y piezas que ya existen, con su fichero>
+Después viene: #<siguiente>, que usará <qué>. Déjalo preparado, sin hacerlo
 Skills: <pantallas, lector, datos-offline, android-nativo>, git-pr
 Hecho cuando:
 - <criterio comprobable>
 - Hay un test del caso que podría romperlo y `npm run check` pasa
 No toques: <límites>
+Plan: en esta misma PR, borra la fila de #<n> en docs/SIGUIENTES_PASOS.md y apunta en «Lo que ya está hecho» qué dejas, en qué fichero y cómo se usa
 Entrega: rama desde origin/developer y PR a developer con «Closes #<n>» y qué probar en el móvil. Espera al CI. No mergees.
 ```
 
@@ -39,13 +42,14 @@ Compara el diff con «Hecho cuando» y mira:
 - Error, vacío y sin conexión tratados en cada carga nueva.
 - Sin dependencias ni permisos de Android que no se hayan pedido.
 - `package-lock.json` y ficheros nativos cambian solo si hacía falta.
+- El plan está al día: sin la fila de la tarea y con lo que deja para la siguiente.
 
 Una ronda de correcciones, al mismo hilo. **Pregunta antes de mergear** si puede perder datos de quien ya usa la app, pide un permiso nuevo o se sale de lo pedido.
 
 ## 4. Mergear
 
-Con el check `checks` en verde: squash, cierra la issue (GitHub no lo hace al mergear en `developer`), borra la rama y deja la carpeta en `developer` al día.
+Con el check `checks` en verde: squash, cierra la issue (GitHub no lo hace al mergear en `developer`), borra la rama y deja la carpeta en `developer` al día. Si la tarea sale en #125, marca su casilla.
 
 ## 5. Resumen al usuario
 
-Breve: qué cambia, PR, qué probar en el móvil, qué queda sin comprobar y la siguiente tarea recomendada, en un hilo nuevo. Si hay cosas que solo se ven en el móvil, ofrece un APK de prueba (skill `release`).
+Breve: qué cambia, PR, qué probar en el móvil, qué queda sin comprobar y la siguiente del plan (`/tarea <n>`), en un hilo nuevo. Si con esta termina una fase, haz antes lo que dice el plan al final de esa fase. Si hay cosas que solo se ven en el móvil, ofrece un APK de prueba (skill `release`).

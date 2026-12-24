@@ -9,7 +9,7 @@ Todo en español, directo y con fecha absoluta (`AAAA-MM-DD`).
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | Sea cual sea                                             | `docs/CHANGELOG.md`: entrada nueva arriba, `## AAAA-MM-DD (tema)`, con viñetas y el resultado real de las comprobaciones. |
 | Hay que probarlo a mano                                  | `docs/planificacion/TAREAS.md`: una fila `T-NN` con los pasos y el resultado esperado.                                    |
-| Cambia el estado, las prioridades o una decisión abierta | `docs/SIGUIENTES_PASOS.md`. Lo hecho se borra de ahí.                                                                     |
+| Cambia el estado, las prioridades o una decisión abierta | `docs/SIGUIENTES_PASOS.md`. Se borra la fila de lo hecho y se apunta en «Lo que ya está hecho» lo que usará la siguiente. |
 | Descubre o resuelve un problema                          | `docs/planificacion/ERRORES.md` (fallos) o `DEUDA_TECNICA.md` (funciona, pero está mal resuelto).                         |
 | Cambia cómo se instala, se configura o se usa            | `README.md`, y `.env.example` si hay una variable nueva (nunca `.env`).                                                   |
 | Cambia la estructura, la navegación o el diseño          | `docs/ARCHITECTURE.md` o `docs/DESIGN.md`.                                                                                |

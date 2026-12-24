@@ -1,18 +1,97 @@
 # Siguientes pasos
 
-Para quien coja el proyecto ahora: dónde está, qué toca primero y qué queda por decidir. Actualizado el 2026-12-23. Lo que ya esté hecho se borra de aquí y se apunta en el [CHANGELOG](CHANGELOG.md).
+El plan: qué toca, en qué orden y qué necesita saber quien lo encarga. Actualizado el 2026-12-24. Lo hecho se borra de aquí y se apunta en el [CHANGELOG](CHANGELOG.md).
 
 ## 1. Dónde estamos
 
-- Última versión publicada: v0.4.1.
-- `developer` lleva sin publicar un arreglo de un cierre en Android (`a6a353c`) y una mejora de lectura.
+- Última versión publicada: v0.5.0 (2026-12-24). `developer` no lleva cambios de la app sin publicar.
+- Empieza el rediseño (#125). La referencia es [diseno/REDISENO.md](diseno/REDISENO.md): colores, medidas, textos y pantallas.
+- Quedan casos sueltos de T-05 y T-06 en [TAREAS.md](planificacion/TAREAS.md). No frenan nada.
 
-## 2. Qué toca primero
+## 2. Cómo se sigue este plan
 
-- Generar un APK de prueba y pasar T-01.
-- Publicar una versión con lo anterior.
-- Rediseño de la app: #125 lleva el orden de las tareas; la referencia es [diseno/REDISENO.md](diseno/REDISENO.md). La primera es #113.
+- **La siguiente tarea es siempre la primera fila que quede en «Orden».** Una por hilo y sin saltar: casi todas usan piezas de la anterior.
+- **Al encargarla**, pasa al programador lo que dice su fila, lo que haya en «Lo que ya está hecho» y qué tarea viene después, para que no le cierre la puerta.
+- **En la misma PR** se borra la fila y se apunta en «Lo que ya está hecho» lo que la siguiente necesita: nombre de la pieza, fichero y cómo se usa, en una o dos líneas.
+- **Decisiones**: vale la «Propuesta» de cada issue, salvo donde la fila dice «Preguntar».
+- Si cambia el orden, se cambia aquí y en #125.
 
-## 3. Decisiones abiertas
+## 3. Orden
 
-- Las del rediseño están en cada issue, con su propuesta. La que más cambia el uso: que tocar una portada abra su ficha y no el lector (#117).
+### Fase 1 · Lo que más se ve
+
+| Issue | Qué deja para las siguientes | Dónde empieza | A tener en cuenta |
+|---|---|---|---|
+| #113 Serie y «Tomo N» o «Nº N» | La función con los textos de cualquier cómic o serie. La usan todas las pantallas nuevas | `src/shared/utils/`; se aplica en `HomeScreen` y en el final del lector | Solo textos, sin tocar el aspecto. Komga manda las etiquetas en `metadata.tags`, que aún no está en `src/shared/types/komga.ts` |
+| #114 Colores, letra, fondo y barra | Tema, fondo común y las cuatro pestañas | `src/shared/theme/`, `src/navigation/RootNavigator.tsx` | El degradado va con `backgroundImage`, sin librería: hay que verlo en un móvil antes de seguir. «Explorar» abre el buscador actual hasta #122 |
+| #115 Portadas, filas y tarjeta grande | Las piezas con las que se monta todo lo demás | `src/shared/components/` (`MediaCard`, `MediaRail`, `StackedCover`, `SectionHeader`) | Conservar `CoverImage` y su carga sin parpadeos (#106) y el arreglo de las rejillas al girar (#128) |
+| #103 Guías y colecciones de Komga | Llamadas a listas y colecciones, y la pantalla de una guía | `git show 81c7e89` tiene el código que se quitó; `src/shared/api/komga.ts` | Solo leerlas. «El siguiente» de una guía lo usan después #116 y #105 |
+| #117 Ficha de un cómic | La pantalla a la que lleva tocar cualquier portada | `src/navigation/`; los datos, en «Datos de Komga» de la referencia | Decidido: tocar una portada abre la ficha; solo «Seguir leyendo» y la tarjeta grande abren el lector. Va antes que Inicio porque su tarjeta lleva «Ver ficha» |
+| #116 Inicio nuevo | La tarjeta «Seguir leyendo» y las secciones, que después ordena #111 | `src/features/home/` | **Preguntar:** ¿se quita «Terminadas recientemente» de Inicio? Cada sección, por separado y con nombre, para que #111 pueda moverlas |
+| #118 Serie nueva | Las pestañas de una ficha, que se repiten en #121 | `src/features/series/SeriesScreen.tsx` (584 líneas: partirla) | No perder nada de lo que hoy se puede hacer; la lista está en sus criterios |
+
+**Al terminar la fase 1:** APK de prueba, y proponer al usuario publicar versión. No antes, para no mezclar dos aspectos.
+
+### Fase 2 · Sin conexión
+
+| Issue | Qué deja para las siguientes | Dónde empieza | A tener en cuenta |
+|---|---|---|---|
+| #91 Modo sin conexión automático | Un solo sitio que dice si hay servidor | `src/features/network/serverStatus.ts` y `src/features/offline/offlineMode.ts` | Ya se detecta el servidor caído: se puede hacer sin dependencia nueva. No pelear con el modo activado a mano |
+
+### Fase 3 · Lector
+
+| Issue | Qué deja para las siguientes | Dónde empieza | A tener en cuenta |
+|---|---|---|---|
+| #119 Barras y controles | Los controles del lector en piezas aparte | `src/features/reader/ReaderScreen.tsx` (1.142 líneas: sacar los controles antes de cambiarlos) | Es lo más delicado: se conservan ajustes, marcadores, presets y zonas de toque |
+| #105 Fin del cómic | La página final | La cuenta atrás ya está en `ReaderScreen` | Si se abrió desde una guía, el siguiente es el de la guía (#103) |
+| #94 Fondo del color de la página | | `src/features/reader/readerBackground.ts` | **Preguntar** si pide código nativo o una dependencia: valorarlo antes de encargarla |
+| #96 Recortar márgenes | | `src/features/reader/components/` | **Preguntar**, igual que #94. Antes, una prueba de rendimiento |
+
+### Fase 4 · Biblioteca y explorar
+
+| Issue | Qué deja para las siguientes | Dónde empieza | A tener en cuenta |
+|---|---|---|---|
+| #78 Ordenar por última lectura o llegada | Los órdenes que enseña la Biblioteca nueva | `getSeries` en `src/shared/api/komga.ts` | Comprobar en la API qué órdenes admite Komga |
+| #120 Biblioteca nueva | Apartados de series, guías y colecciones | `src/features/library/` | Se conserva «Mis listas», que vive solo en el móvil, al lado de las guías |
+| #121 Personaje y autor | Las páginas a las que llevan los buscadores y la ficha | `metadata.notableEntities` y autores | Si el servidor no tiene personajes, no aparece nada de personajes |
+| #122 Explorar | | `src/features/search/` | Sustituye al buscador que dejó #114 en la pestaña |
+
+### Fase 5 · Ajustes y servidores
+
+Las tres primeras añaden opciones a pantallas que #123 cambia de aspecto: por eso van antes.
+
+| Issue | Qué deja para las siguientes | Dónde empieza | A tener en cuenta |
+|---|---|---|---|
+| #82 Caché de imágenes | Una opción nueva en Ajustes | `src/features/settings/OfflineSettingsScreen.tsx` | Puede necesitar código nativo para saber cuánto ocupa. **Preguntar** si es así |
+| #92 Entrar con clave de API | Dos formas de entrar en un servidor | `src/features/auth/` | Toca contraseñas: revisar el diff entero. Los servidores guardados siguen entrando |
+| #93 Segunda dirección | | `src/features/auth/`, `ServersScreen` | Usa la detección de #91. Mismos datos guardados con las dos direcciones |
+| #123 Lo que queda, con el aspecto nuevo | La app entera con un solo aspecto | `src/features/settings/` | Borrar las piezas y los colores viejos |
+| #124 Seguir a un personaje | | Páginas de #121 e Inicio (#116) | Se guarda en el móvil: tiene que entrar en `BACKUP_KEYS` |
+
+**Al terminar la fase 5:** repasar la app entera en el móvil con los criterios de #125, cerrarla y proponer publicar versión.
+
+### Fase 6 · Remates
+
+| Issue | A tener en cuenta |
+|---|---|
+| #104 Menú rápido | Primero, porque sus acciones las usa #107 |
+| #107 Deslizar un número | Las mismas acciones que el menú |
+| #108 Vibración | Sin permisos que la persona tenga que aceptar |
+| #111 Ordenar Inicio | Usa las secciones de #116 |
+| #109 Transición desde la portada | Empezar con una prueba en Inicio; seguir solo si va fluida |
+| #95 Atajo en el icono | Código nativo. Abre la última lectura en su página |
+| #110 Widget | Código nativo. **Preguntar** antes de empezar |
+
+### Sin fecha
+
+iOS (#17), EPUB (#19) y más tests (#20). Cada tarea ya añade los suyos.
+
+## 4. Lo que ya está hecho
+
+Lo que las tareas de arriba pueden usar. Cada PR añade aquí lo suyo.
+
+- **Portadas** (#106): `CoverImage`, en `src/shared/components/`, reserva el hueco y entra con un fundido. Toda portada nueva pasa por ella.
+- **Rejillas** (#128): el número de columnas sale de `useGridColumns`; la rejilla se vuelve a montar cuando cambia, y hay un test que lo vigila.
+- **Sigue leyendo** (#87): `getOnDeck` y `getBooksInProgress`, en `src/shared/api/komga.ts`.
+- **Progreso sin conexión**: se guarda en `src/features/sync/progressQueue.ts` y se envía al volver.
+- **Datos ricos de Komga**: un servidor puede traer personajes, equipos, lugares, eventos, arcos, primeras apariciones y los números que contiene un tomo. Los tipos están en «Datos de Komga» de la referencia. La app aún no los lee.
