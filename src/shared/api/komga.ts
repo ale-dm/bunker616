@@ -76,6 +76,7 @@ export async function getSeries(
     page?: number;
     size?: number;
     sort?: SeriesSort;
+    readStatus?: 'UNREAD' | 'IN_PROGRESS' | 'READ';
   },
 ): Promise<Page<Series>> {
   const { data } = await api.get<Page<Series>>('/api/v1/series', {
@@ -85,6 +86,7 @@ export async function getSeries(
       page: opts.page ?? 0,
       size: opts.size ?? 24,
       sort: SERIES_SORT_PARAMS[opts.sort ?? 'title'],
+      read_status: opts.readStatus,
     },
   });
   return toPage(data);
@@ -100,6 +102,14 @@ export async function getBooksInProgress(api: AxiosInstance, size = 10): Promise
 export async function getBooksRead(api: AxiosInstance, size = 10): Promise<Page<Book>> {
   const { data } = await api.get<Page<Book>>('/api/v1/books', {
     params: { read_status: 'READ', sort: 'readProgress.readDate,desc', size },
+  });
+  return toPage(data);
+}
+
+// Primera lectura pendiente de las series que ya se han empezado (On Deck de Komga).
+export async function getOnDeck(api: AxiosInstance, size = 10): Promise<Page<Book>> {
+  const { data } = await api.get<Page<Book>>('/api/v1/books/ondeck', {
+    params: { page: 0, size },
   });
   return toPage(data);
 }

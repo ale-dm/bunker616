@@ -32,3 +32,9 @@ export async function toggleBookmark(bookId: string, pageIndex: number): Promise
   await AsyncStorage.setItem(KEY, JSON.stringify(all));
   return true;
 }
+
+export async function removeBookmark(bookId: string, pageIndex: number): Promise<void> {
+  const all = await readAll();
+  const next = all.filter(b => !(b.bookId === bookId && b.pageIndex === pageIndex));
+  await AsyncStorage.setItem(KEY, JSON.stringify(next));
+}

@@ -1,5 +1,6 @@
 package com.comicreader
 
+import android.os.Bundle
 import android.view.KeyEvent
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
@@ -16,6 +17,15 @@ class MainActivity : ReactActivity() {
    * rendering of the component.
    */
   override fun getMainComponentName(): String = "ComicReader"
+
+  /**
+   * react-native-screens no puede restaurar sus fragments tras una muerte del
+   * proceso; Android recrea la Activity con estado guardado y la app crashea.
+   * Pasar null evita esa restauración: React Navigation reconstruye su estado.
+   */
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(null)
+  }
 
   /**
    * Returns the instance of the [ReactActivityDelegate]. We use [DefaultReactActivityDelegate]

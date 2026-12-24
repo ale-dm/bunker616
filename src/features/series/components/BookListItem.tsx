@@ -10,9 +10,10 @@ interface Props {
   book: Book;
   onPress: () => void;
   onToggleRead: () => void;
+  isNext?: boolean;
 }
 
-export function BookListItem({ book, onPress, onToggleRead }: Props) {
+export function BookListItem({ book, onPress, onToggleRead, isNext }: Props) {
   const { credentials } = useAuth();
   const { colors, radii, spacing, typography } = useTheme();
   if (!credentials) {
@@ -36,6 +37,11 @@ export function BookListItem({ book, onPress, onToggleRead }: Props) {
         <Text style={[typography.headline, { color: colors.label }]} numberOfLines={1}>
           {book.metadata.title || book.name}
         </Text>
+        {isNext && (
+          <View style={[styles.nextBadge, { backgroundColor: colors.accent, borderRadius: 4 }]}>
+            <Text style={[typography.caption, { color: '#FFFFFF', fontWeight: '700' }]}>SIGUIENTE</Text>
+          </View>
+        )}
         <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: 2 }]}>
           {book.media.pagesCount} páginas
           {isRead ? ' · Leído' : progress ? ` · ${percent}%` : ''}
@@ -70,6 +76,7 @@ const styles = StyleSheet.create({
   coverWrapper: { width: 56, aspectRatio: 2 / 3, overflow: 'hidden' },
   cover: { width: '100%', height: '100%' },
   info: { flex: 1 },
+  nextBadge: { alignSelf: 'flex-start', marginTop: 3, paddingHorizontal: 6, paddingVertical: 1 },
   progressTrack: { height: 4, borderRadius: 2, overflow: 'hidden' },
   progressFill: { height: '100%' },
   readToggle: {

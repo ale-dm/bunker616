@@ -20,7 +20,9 @@ import { RootStackParamList } from '@navigation/types';
 import { useAuth } from '@features/auth/AuthContext';
 import { getBookPages, getSeriesBooks, getSeriesById, updateReadProgress } from '@shared/api/komga';
 import { getAuthHeader } from '@shared/api/client';
-import { downloadBook, getOfflineRecords } from '@features/offline/offlineStore';
+import { downloadBook, getOfflineRecords, markDownloadManual } from '@features/offline/offlineStore';
+import { isSeriesAutoDownloadEnabled, setSeriesAutoDownload } from '@features/offline/autoDownloadPrefs';
+import { syncSeriesAutoDownloads } from '@features/offline/autoDownload';
 import { markSeriesSeen } from '@features/library/seriesSeen';
 import { getSeriesNote, setSeriesNote } from './seriesNotes';
 import { CustomListsModal } from '@features/library/components/CustomListsModal';
@@ -58,7 +60,24 @@ export function SeriesScreen({ route, navigation }: Props) {
   const [showLists, setShowLists] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
+  const [autoDownload, setAutoDownload] = useState(false);
   const [, setCoverVersion] = useState(0);
+
+  useEffect(() => {
+    if (!credentials) {
+      setAutoDownload(false);
+      return;
+    }
+    let active = true;
+    isSeriesAutoDownloadEnabled(credentials.id, seriesId).then(enabled => {
+      if (active) {
+        setAutoDownload(enabled);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [credentials, seriesId]);
 
   const onChangeCover = async () => {
     try {
@@ -107,6 +126,18 @@ export function SeriesScreen({ route, navigation }: Props) {
     setIsFavorite(ids.includes(seriesId));
   };
 
+  const onToggleAutoDownload = async () => {
+    if (!credentials) {
+      return;
+    }
+    const next = !autoDownload;
+    setAutoDownload(next);
+    await setSeriesAutoDownload(credentials.id, seriesId, next);
+    if (next && api) {
+      syncSeriesAutoDownloads({ api, credentials, seriesId }).catch(() => undefined);
+    }
+  };
+
   const seriesQuery = useQuery({
     queryKey: ['series', seriesId],
     queryFn: () => getSeriesById(api!, seriesId),
@@ -120,6 +151,15 @@ export function SeriesScreen({ route, navigation }: Props) {
     queryFn: () => getSeriesBooks(api!, seriesId, 0, 500),
     enabled: !!api,
   });
+
+  // Al abrir o recargar una serie activada se reintenta lo que quedara
+  // pendiente (por ejemplo tras recuperar la wifi).
+  useEffect(() => {
+    if (!autoDownload || !api || !credentials || !booksQuery.data) {
+      return;
+    }
+    syncSeriesAutoDownloads({ api, credentials, seriesId }).catch(() => undefined);
+  }, [autoDownload, api, credentials, seriesId, booksQuery.data]);
 
   const continueBook =
     booksQuery.data?.content.find(book => book.readProgress && !book.readProgress.completed) ??
@@ -153,7 +193,13 @@ export function SeriesScreen({ route, navigation }: Props) {
       return;
     }
     const authHeader = getAuthHeader(credentials);
-    const downloaded = new Set((await getOfflineRecords()).map(record => record.bookId));
+    const records = await getOfflineRecords();
+    const downloaded = new Set(records.map(record => record.bookId));
+    for (const record of records) {
+      if (record.autoDownloaded && record.seriesId === seriesId && record.serverId === credentials.id) {
+        await markDownloadManual(record.bookId);
+      }
+    }
     const pending = booksQuery.data.content.filter(book => !downloaded.has(book.id));
     cancelDownloadRef.current = false;
     setSeriesDownload({ done: 0, total: pending.length });
@@ -169,6 +215,7 @@ export function SeriesScreen({ route, navigation }: Props) {
           authHeader,
           bookId: book.id,
           seriesId,
+          serverId: credentials.id,
           title: book.metadata.title || book.name,
           pages,
         });
@@ -234,6 +281,11 @@ export function SeriesScreen({ route, navigation }: Props) {
 
   const metadata = seriesQuery.data?.metadata;
   const statusLabel = metadata?.status ? STATUS_LABELS[metadata.status] ?? metadata.status : null;
+  const seriesReadPercent =
+    seriesQuery.data && seriesQuery.data.booksCount > 0
+      ? Math.min(100, Math.round((seriesQuery.data.booksReadCount / seriesQuery.data.booksCount) * 100))
+      : 0;
+  const nextBookIsInProgress = !!continueBook?.readProgress && !continueBook.readProgress.completed;
 
   const infoHeader = (
     <View style={{ paddingHorizontal: spacing.lg, marginBottom: spacing.lg }}>
@@ -290,6 +342,11 @@ export function SeriesScreen({ route, navigation }: Props) {
           <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: 2 }]}>
             {seriesQuery.data?.booksCount ?? 0} números
           </Text>
+          {seriesReadPercent > 0 && (
+            <Text style={[typography.footnote, { color: colors.progress, marginTop: 2 }]}>
+              {seriesQuery.data?.booksReadCount ?? 0} leídos · {seriesReadPercent}%
+            </Text>
+          )}
         </View>
       </View>
 
@@ -333,7 +390,7 @@ export function SeriesScreen({ route, navigation }: Props) {
       <View style={[styles.controlRow, { marginTop: spacing.lg }]}>
         {continueBook && (
           <Chip
-            label="Continuar"
+            label={nextBookIsInProgress ? 'Continuar' : 'Empezar'}
             onPress={() =>
               navigation.navigate('Reader', {
                 bookId: continueBook.id,
@@ -403,6 +460,12 @@ export function SeriesScreen({ route, navigation }: Props) {
     { label: 'Añadir a lista', onPress: () => setShowLists(true) },
     { label: 'Cambiar portada', onPress: onChangeCover },
     ...(hasCustomCover(seriesId) ? [{ label: 'Quitar portada', onPress: onRemoveCover }] : []),
+    {
+      label: autoDownload
+        ? 'Descargas automáticas: activadas (quitar)'
+        : 'Descargar solos los siguientes números',
+      onPress: onToggleAutoDownload,
+    },
     seriesDownload
       ? {
           label: `Descargando ${seriesDownload.done}/${seriesDownload.total} · Cancelar`,
@@ -451,6 +514,7 @@ export function SeriesScreen({ route, navigation }: Props) {
           renderItem={({ item }) => (
             <BookListItem
               book={item}
+              isNext={item.id === continueBook?.id}
               onPress={() =>
                 navigation.navigate('Reader', {
                   bookId: item.id,

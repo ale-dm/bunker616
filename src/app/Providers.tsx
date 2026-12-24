@@ -3,6 +3,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '@features/auth/AuthContext';
+import { AutoDownloadWatcher } from '@features/offline/AutoDownloadWatcher';
 import { ThemeProvider } from '@shared/theme';
 import { loadCustomCovers } from '@features/library/coverStore';
 import { reportQueryResult } from '@features/network/serverStatus';
@@ -36,6 +37,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
           <QueryClientProvider client={queryClient}>
             <AuthProvider>
               <ErrorBoundary>{children}</ErrorBoundary>
+              <AutoDownloadWatcher />
             </AuthProvider>
             <OfflineBanner />
           </QueryClientProvider>

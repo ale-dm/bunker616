@@ -14,6 +14,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import { dayKey, getReadStats } from '../src/features/history/readingLog';
+import type { EdgeTapAction, TapZones } from '../src/features/reader/tapZones';
 import { getBookmarks, toggleBookmark } from '../src/features/reader/bookmarks';
 import { createCustomList, getCustomLists, toggleSeriesInList } from '../src/features/library/customLists';
 
@@ -94,18 +95,87 @@ describe('reader presets', () => {
     const { savePreset, resolvePrefs } = require('../src/features/reader/readerPresets');
     const base = await resolvePrefs('lib-1', 'series-1');
     expect(base.rtl).toBe(false);
-    expect(base.doublePage).toBe(false);
+    expect(base.pageLayout).toBe('single');
 
     await savePreset({ type: 'library', id: 'lib-1' }, { ...base, rtl: true });
-    await savePreset({ type: 'series', id: 'series-1' }, { ...base, rtl: false, doublePage: true });
+    await savePreset({ type: 'series', id: 'series-1' }, { ...base, rtl: false, pageLayout: 'double' });
 
     const inSeries = await resolvePrefs('lib-1', 'series-1');
     expect(inSeries.rtl).toBe(false);
-    expect(inSeries.doublePage).toBe(true);
+    expect(inSeries.pageLayout).toBe('double');
 
     const otherSeries = await resolvePrefs('lib-1', 'series-2');
     expect(otherSeries.rtl).toBe(true);
-    expect(otherSeries.doublePage).toBe(false);
+    expect(otherSeries.pageLayout).toBe('single');
+  });
+
+  it('lee los presets antiguos guardados con doublePage booleano', async () => {
+    const { savePreset, resolvePrefs } = require('../src/features/reader/readerPresets');
+    mockStore.set(
+      'bunker616.readerPresets',
+      JSON.stringify({
+        libraries: { 'lib-1': { doublePage: true, rtl: true } },
+        series: {
+          'series-1': { doublePage: false, fitMode: 'cover' },
+          'series-2': { doublePage: true, pageLayout: 'single' },
+        },
+      }),
+    );
+
+    const fromLibrary = await resolvePrefs('lib-1', 'series-other');
+    expect(fromLibrary.rtl).toBe(true);
+    expect(fromLibrary.pageLayout).toBe('double');
+
+    const fromSeries = await resolvePrefs('lib-1', 'series-1');
+    expect(fromSeries.fitMode).toBe('cover');
+    expect(fromSeries.pageLayout).toBe('single');
+
+    const explicitNewValue = await resolvePrefs('lib-1', 'series-2');
+    expect(explicitNewValue.pageLayout).toBe('single');
+
+    await savePreset({ type: 'series', id: 'series-3' }, { ...fromLibrary, pageLayout: 'auto' });
+    expect((await resolvePrefs('lib-1', 'series-3')).pageLayout).toBe('auto');
+    const stored = JSON.parse(mockStore.get('bunker616.readerPresets')!);
+    expect(stored.series['series-3'].pageLayout).toBe('auto');
+    expect(stored.series['series-3'].doublePage).toBeUndefined();
+  });
+});
+
+describe('tap zones', () => {
+  const { getTapZones, setTapZones, resolveEdgeTap, TAP_ZONES_KEY } = require('../src/features/reader/tapZones');
+
+  it('defaults to normal when nothing or an unknown or corrupt value is stored', async () => {
+    expect(await getTapZones()).toBe('normal');
+    mockStore.set(TAP_ZONES_KEY, 'desconocida');
+    expect(await getTapZones()).toBe('normal');
+    mockStore.set(TAP_ZONES_KEY, '{roto');
+    expect(await getTapZones()).toBe('normal');
+  });
+
+  it('saves and reads each disposition', async () => {
+    await setTapZones('inverted');
+    expect(await getTapZones()).toBe('inverted');
+    await setTapZones('bothAdvance');
+    expect(await getTapZones()).toBe('bothAdvance');
+    await setTapZones('normal');
+    expect(await getTapZones()).toBe('normal');
+  });
+
+  it('resolves each edge for every disposition and reading direction', () => {
+    const cases: [TapZones, boolean, EdgeTapAction, EdgeTapAction][] = [
+      // disposición, rtl, borde izquierdo, borde derecho
+      ['normal', false, 'previous', 'next'],
+      ['normal', true, 'next', 'previous'],
+      ['inverted', false, 'next', 'previous'],
+      ['inverted', true, 'previous', 'next'],
+      ['bothAdvance', false, 'next', 'next'],
+      ['bothAdvance', true, 'next', 'next'],
+    ];
+    for (const [tapZones, rtl, left, right] of cases) {
+      expect(resolveEdgeTap(0.1, rtl, tapZones)).toBe(left);
+      expect(resolveEdgeTap(0.9, rtl, tapZones)).toBe(right);
+      expect(resolveEdgeTap(0.5, rtl, tapZones)).toBe('center');
+    }
   });
 });
 

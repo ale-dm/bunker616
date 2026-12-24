@@ -14,7 +14,7 @@ Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con Re
 ### Inicio
 
 - Tarjeta **Sigue leyendo** con portada, progreso y botón para reanudar.
-- Raíles de **En curso**, **Siguiendo** (series favoritas con números nuevos) y **Terminadas recientemente**.
+- Raíles de **En curso**, **A continuación** (el siguiente número pendiente de cada serie empezada, con el On Deck de Komga), **Siguiendo** (series favoritas con números nuevos) y **Terminadas recientemente**.
 - Grid de **Añadidas recientemente**.
 - Avisos locales de números nuevos de tus favoritos al abrir la app.
 
@@ -31,13 +31,14 @@ Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con Re
 - Ficha con metadatos, autores, géneros, resumen y notas propias.
 - Continuar la lectura, marcar la serie como leída o sin leer y compartirla.
 - Filtrar los números por estado y descargar la serie completa.
+- Descargas automáticas por serie: mantiene descargados los siguientes números sin leer tras el último leído o en curso y borra solo los ya leídos que descargó ella, conservando el último leído.
 
 ### Lector
 
 - Modo **paginado** o **webtoon** (scroll vertical continuo).
-- Dirección occidental o **manga RTL**, una o dos páginas, y división de páginas dobles (con bloqueo horizontal).
+- Dirección occidental o **manga RTL**, una, dos o **automático** páginas (una en vertical y dos en horizontal al girar, sin bloquear la orientación) y división de páginas dobles (con bloqueo horizontal en el modo manual de dos páginas).
 - Zoom con pinch y doble toque, desplazamiento con la imagen ampliada.
-- Toque en los bordes para pasar página y en el centro para mostrar/ocultar controles.
+- Toque en los bordes para pasar página (normal, invertido o avanzar con ambos bordes) y en el centro para mostrar/ocultar controles.
 - Barra de progreso con salto directo, grid de miniaturas, tiempo de lectura restante y precarga de páginas.
 - Marcadores, guardar página en la galería, fondo de lectura, brillo, atenuación nocturna y modo incógnito.
 - Ajustes de lectura guardables por serie o por biblioteca.
@@ -49,7 +50,7 @@ Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con Re
 - Tema del sistema, claro u oscuro y dirección de lectura por defecto.
 - Estadísticas: páginas hoy, racha, últimos 7 días y sesiones de lectura.
 - Exportar e importar copia de seguridad de ajustes, marcadores, favoritos, listas y notas.
-- Gestión de descargas, caché de precarga y servidores.
+- Gestión de descargas, descarga automática (cuántos números y solo wifi), caché de precarga y servidores.
 
 ## Stack
 
@@ -85,10 +86,8 @@ src/
 ```bash
 npm install
 
-# Calidad
-npx tsc --noEmit
-npm run lint
-npm test
+# Calidad: tipos, lint y tests
+npm run check
 
 # Android (con un emulador corriendo o un dispositivo conectado)
 npx react-native run-android
@@ -100,12 +99,12 @@ npx react-native run-ios
 
 ## CI y releases (GitHub Actions)
 
-- **`.github/workflows/ci.yml`** ejecuta typecheck, lint y tests en cada push o PR a `main` y `develop`.
+- **`.github/workflows/ci.yml`** ejecuta typecheck, lint y tests en cada push o PR a `main` y `developer`.
 - **`.github/workflows/release.yml`** compila el APK release (`arm64-v8a`, minificado con R8) al pushear un tag `vX.Y.Z` y lo adjunta a un GitHub Release con notas generadas automáticamente:
 
 ```bash
-git tag v0.4.1
-git push origin v0.4.1
+git tag v0.5.0
+git push origin v0.5.0
 ```
 
 También se puede lanzar manualmente desde la pestaña Actions (`workflow_dispatch`) sin crear un tag; en ese caso el APK queda como artefacto del run, sin adjuntarse a ningún Release.
@@ -118,7 +117,9 @@ La app usa autenticación HTTP Basic en cada petición (no sesión/cookie), comp
 
 Si tu versión de Komga cambia algún endpoint (p. ej. `/api/v2/users/me`), ajusta `src/shared/api/komga.ts`.
 
-## Flujo de trabajo (git)
+## Contribuir
 
-- `main` — rama estable; cada release se etiqueta aquí.
-- `develop` — rama de trabajo para nuevas features; se abre PR a `main` cuando está listo.
+- `main`: lo publicado; cada versión se etiqueta aquí.
+- `developer`: rama de trabajo; las PR van a esta.
+
+Ramas, PR, pruebas y versiones, en [`CONTRIBUTING.md`](CONTRIBUTING.md). Instrucciones para agentes, en [`AGENTS.md`](AGENTS.md).

@@ -19,7 +19,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@navigation/types';
 import { useAuth } from '@features/auth/AuthContext';
 import { getAuthHeader } from '@shared/api/client';
-import { bookPageUrl, bookThumbnailUrl, getBook, getBookPages, getSeriesById, getSeriesBooks } from '@shared/api/komga';
+import { bookPageUrl, bookThumbnailUrl, getBook, getBookPages, getLibraries, getSeriesById, getSeriesBooks } from '@shared/api/komga';
 import { CoverImage } from '@shared/components';
 import { BookPage } from '@shared/types/komga';
 import {
@@ -30,6 +30,8 @@ import {
   localPagePath,
   localPageUri,
 } from '@features/offline/offlineStore';
+import { syncSeriesAutoDownloads } from '@features/offline/autoDownload';
+import { clearOpenBookId, setOpenBookId } from '@features/offline/openBook';
 import { useOfflineBook } from '@features/offline/useOfflineBook';
 import { savePageToGallery } from '@features/offline/gallery';
 import { PagedReader, PagedReaderRef } from './components/PagedReader';
@@ -51,10 +53,12 @@ import {
   savePreset,
 } from './readerPresets';
 import { ReaderChip } from './components/ReaderChip';
-import { Bookmark, getBookmarks, toggleBookmark } from './bookmarks';
+import { getTapZones, setTapZones as saveTapZones, TapZones } from './tapZones';
+import { Bookmark, getBookmarks, removeBookmark, toggleBookmark } from './bookmarks';
 import { cachedPagePath, prefetchPages } from './pagePrefetch';
 import {
   FitMode,
+  PageLayout,
   getAutoNextEnabled,
   getNightDimmingEnabled,
   getSplitSpreads,
@@ -108,7 +112,8 @@ export function ReaderScreen({ route, navigation }: Props) {
   const [prefsLoaded, setPrefsLoaded] = useState(false);
   const [pendingStart, setPendingStart] = useState<number | undefined>(undefined);
   const [presetStatus, setPresetStatus] = useState({ series: false, library: false });
-  const [doublePage, setDoublePage] = useState(false);
+  const [pageLayout, setPageLayout] = useState<PageLayout>('single');
+  const [tapZones, setTapZonesState] = useState<TapZones>('normal');
   const [readerMode, setReaderMode] = useState<ReaderMode>('paged');
   const [saving, setSaving] = useState(false);
   const [showGestureHints, setShowGestureHints] = useState(false);
@@ -164,7 +169,7 @@ export function ReaderScreen({ route, navigation }: Props) {
   const applyPrefs = (prefs: ReaderPrefs) => {
     setReaderMode(prefs.readerMode);
     setRtl(prefs.rtl);
-    setDoublePage(prefs.doublePage);
+    setPageLayout(prefs.pageLayout);
     setFitModeState(prefs.fitMode);
     setBackground(prefs.background);
   };
@@ -173,18 +178,31 @@ export function ReaderScreen({ route, navigation }: Props) {
     if (!seriesSettled || prefsLoaded) {
       return;
     }
-    Promise.all([resolvePrefs(libraryId, seriesId), getPendingProgress(bookId)]).then(([prefs, pending]) => {
-      applyPrefs(prefs);
+    Promise.all([
+      resolvePrefs(libraryId, seriesId),
+      getPendingProgress(bookId),
+      getPresetStatus(libraryId, seriesId),
+      api ? getLibraries(api) : Promise.resolve([]),
+      getTapZones(),
+    ]).then(([prefs, pending, presetStatus, libraries, storedTapZones]) => {
+      // En la biblioteca de manga se lee en RTL salvo que haya un preset
+      // explícito de serie o biblioteca.
+      const isMangaLibrary = libraryId
+        ? /manga/i.test(libraries.find(library => library.id === libraryId)?.name ?? '')
+        : false;
+      const autoRtl = isMangaLibrary && !presetStatus.series && !presetStatus.library;
+      applyPrefs(autoRtl ? { ...prefs, rtl: true } : prefs);
+      setTapZonesState(storedTapZones);
       setPendingStart(pending ? (pending.completed ? 0 : pending.page - 1) : undefined);
       setPrefsLoaded(true);
     });
-  }, [seriesSettled, libraryId, seriesId, bookId, prefsLoaded]);
+  }, [seriesSettled, libraryId, seriesId, bookId, prefsLoaded, api]);
 
   useEffect(() => {
     getPresetStatus(libraryId, seriesId).then(setPresetStatus);
   }, [libraryId, seriesId, prefsLoaded]);
 
-  const currentPrefs: ReaderPrefs = { readerMode, rtl, doublePage, fitMode, background };
+  const currentPrefs: ReaderPrefs = { readerMode, rtl, pageLayout, fitMode, background };
 
   const saveForScope = async (type: 'series' | 'library') => {
     await savePreset({ type, id: type === 'series' ? seriesId : libraryId! }, currentPrefs);
@@ -235,6 +253,10 @@ export function ReaderScreen({ route, navigation }: Props) {
     setBackground(next);
     setReaderBackground(next);
   };
+  const selectTapZones = (next: TapZones) => {
+    setTapZonesState(next);
+    saveTapZones(next);
+  };
   const backgroundColor = READER_BACKGROUND_COLORS[background];
 
   const bookQuery = useQuery({
@@ -250,13 +272,24 @@ export function ReaderScreen({ route, navigation }: Props) {
   });
 
   const pages: BookPage[] = pagesQuery.data ?? record?.pages ?? [];
-  const { reportPage } = useReaderProgress(api, bookId, pages.length);
+  const reportBookCompleted = () => {
+    if (!api || !credentials) {
+      return;
+    }
+    syncSeriesAutoDownloads({ api, credentials, seriesId, openBookId: bookId }).catch(() => undefined);
+  };
+  const { reportPage } = useReaderProgress(api, bookId, pages.length, reportBookCompleted);
 
   useEffect(() => {
     if (api) {
       flushPendingProgress(api);
     }
   }, [api]);
+
+  useEffect(() => {
+    setOpenBookId(bookId);
+    return () => clearOpenBookId(bookId);
+  }, [bookId]);
 
   const initialIndex = useMemo(() => {
     if (pendingStart !== undefined && pages.length > 0) {
@@ -307,12 +340,13 @@ export function ReaderScreen({ route, navigation }: Props) {
   useEffect(() => {
     getVolumePageTurnEnabled().then(setVolumePageTurn);
   }, []);
-  // Con dobles páginas el lector se queda en horizontal; al salir o cambiar a
-  // webtoon se libera la orientación.
+  // Con «2 páginas» el lector se queda en horizontal; en «Automático» la
+  // orientación queda libre para girar según el dispositivo. Al salir o
+  // cambiar a webtoon se libera la orientación.
   useEffect(() => {
-    setReaderLandscapeLock(readerMode === 'paged' && doublePage);
+    setReaderLandscapeLock(readerMode === 'paged' && pageLayout === 'double');
     return () => setReaderLandscapeLock(false);
-  }, [readerMode, doublePage]);
+  }, [readerMode, pageLayout]);
   useEffect(() => {
     if (!volumePageTurn || readerMode !== 'paged') {
       return;
@@ -405,6 +439,11 @@ export function ReaderScreen({ route, navigation }: Props) {
     setBookmarks(await getBookmarks(bookId));
   };
 
+  const onRemoveBookmark = async (pageIndex: number) => {
+    await removeBookmark(bookId, pageIndex);
+    setBookmarks(await getBookmarks(bookId));
+  };
+
   scrubLatest.current = {
     count: pages.length,
     goTo: (index: number) => goToPageRef.current(index),
@@ -464,6 +503,7 @@ export function ReaderScreen({ route, navigation }: Props) {
       authHeader,
       bookId,
       seriesId,
+      serverId: credentials.id,
       title: bookTitle,
       pages: pagesQuery.data,
     }).catch(error =>
@@ -487,10 +527,11 @@ export function ReaderScreen({ route, navigation }: Props) {
           pages={pages}
           getPageSource={getPageSource}
           rtl={rtl}
-          doublePage={doublePage}
+          pageLayout={pageLayout}
           splitSpreads={splitSpreads}
           backgroundColor={backgroundColor}
           fitMode={fitMode}
+          tapZones={tapZones}
           initialPageIndex={initialIndex}
           onPageIndexChange={handlePageIndexChange}
           onTapCenter={() => setShowOverlay(v => !v)}
@@ -665,15 +706,24 @@ export function ReaderScreen({ route, navigation }: Props) {
             {bookmarks.length > 0 && (
               <ScrollView style={styles.bookmarkList}>
                 {bookmarks.map(bookmark => (
-                  <TouchableOpacity accessibilityRole="button"
-                    key={bookmark.pageIndex}
-                    style={styles.bookmarkItem}
-                    onPress={() => {
-                      setShowInfo(false);
-                      goToPage(bookmark.pageIndex);
-                    }}>
-                    <Text style={styles.bookmarkText}>★ Página {bookmark.pageIndex + 1}</Text>
-                  </TouchableOpacity>
+                  <View key={bookmark.pageIndex} style={styles.bookmarkRow}>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      style={styles.bookmarkJump}
+                      onPress={() => {
+                        setShowInfo(false);
+                        goToPage(bookmark.pageIndex);
+                      }}>
+                      <Text style={styles.bookmarkText}>★ Página {bookmark.pageIndex + 1}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel={`Borrar marcador de la página ${bookmark.pageIndex + 1}`}
+                      onPress={() => onRemoveBookmark(bookmark.pageIndex)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                      <Text style={styles.bookmarkRemove}>Borrar</Text>
+                    </TouchableOpacity>
+                  </View>
                 ))}
               </ScrollView>
             )}
@@ -732,10 +782,42 @@ export function ReaderScreen({ route, navigation }: Props) {
                     <ReaderChip label="Manga (RTL)" active={rtl} onPress={() => setRtl(true)} />
                   </View>
 
+                  <Text style={styles.settingsGroup}>BORDES</Text>
+                  <View style={styles.settingsChips}>
+                    <ReaderChip
+                      label="Normal"
+                      active={tapZones === 'normal'}
+                      onPress={() => selectTapZones('normal')}
+                    />
+                    <ReaderChip
+                      label="Invertida"
+                      active={tapZones === 'inverted'}
+                      onPress={() => selectTapZones('inverted')}
+                    />
+                    <ReaderChip
+                      label="Ambos avanzan"
+                      active={tapZones === 'bothAdvance'}
+                      onPress={() => selectTapZones('bothAdvance')}
+                    />
+                  </View>
+
                   <Text style={styles.settingsGroup}>PÁGINAS</Text>
                   <View style={styles.settingsChips}>
-                    <ReaderChip label="1 página" active={!doublePage} onPress={() => setDoublePage(false)} />
-                    <ReaderChip label="2 páginas" active={doublePage} onPress={() => setDoublePage(true)} />
+                    <ReaderChip
+                      label="1 página"
+                      active={pageLayout === 'single'}
+                      onPress={() => setPageLayout('single')}
+                    />
+                    <ReaderChip
+                      label="2 páginas"
+                      active={pageLayout === 'double'}
+                      onPress={() => setPageLayout('double')}
+                    />
+                    <ReaderChip
+                      label="Automático"
+                      active={pageLayout === 'auto'}
+                      onPress={() => setPageLayout('auto')}
+                    />
                     <ReaderChip
                       label="Dividir dobles"
                       active={splitSpreads}
@@ -907,8 +989,10 @@ const styles = StyleSheet.create({
   infoPages: { color: '#9b9ba1', fontSize: 12, marginBottom: 12 },
   offlineText: { color: '#9b9ba1', fontSize: 13, marginBottom: 12 },
   bookmarkList: { maxHeight: 120, marginBottom: 12 },
-  bookmarkItem: { paddingVertical: 8 },
+  bookmarkRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8 },
+  bookmarkJump: { flex: 1 },
   bookmarkText: { color: READER_HIGHLIGHT, fontSize: 14, fontWeight: '600' },
+  bookmarkRemove: { color: '#FF453A', fontSize: 13 },
   offlineButton: {
     borderWidth: 1,
     borderColor: READER_ACCENT,

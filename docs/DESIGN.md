@@ -1,5 +1,7 @@
 # Sistema de diseño
 
+> Hay un rediseño en marcha: el destino está en [diseno/REDISENO.md](diseno/REDISENO.md). Este documento describe lo que la app tiene hoy.
+
 La interfaz está inspirada en **[Panels](https://www.panels.app/)**, uno de
 los lectores de Komga/Kavita más usados en iOS/Mac. No hay forma de replicar
 su interfaz al píxel sin acceso a la app o a sus capturas reales (su web es
@@ -16,7 +18,7 @@ navegación simple basada en pestañas.
 | Elemento Panels (según su web / App Store) | Cómo se tradujo aquí |
 |---|---|
 | Temas claro y oscuro | `ThemeProvider` acepta tema del sistema, claro u oscuro desde Ajustes, con paletas equivalentes a los colores de sistema de iOS |
-| Portadas como elemento central del grid | Grid con 2–4 columnas según el ancho (`useGridColumns`), `aspectRatio 2/3`, sombra sutil + esquinas redondeadas (`shared/components/CoverImage`) |
+| Portadas como elemento central del grid | Grid con 2–4 columnas según el ancho (`useGridColumns`), `aspectRatio 2/3`, sombra sutil + esquinas redondeadas (`shared/components/CoverImage`), hueco con `tertiaryBackground` desde el principio y fundido corto al cargar (instantáneo si ya estaba en caché o hay animaciones reducidas) |
 | Progreso de lectura por serie/libro | Badge de no-leídos sobre la portada (`shared/components/Badge`) + barra de progreso en la lista de capítulos |
 | Lector a pantalla completa con overlay | `ReaderScreen`: barras translúcidas que aparecen/desaparecen al tocar el centro, con contador de página, progreso, ajustes y grid de miniaturas |
 | Navegación simple | Bottom tabs con 3 pestañas (Inicio / Biblioteca / Ajustes); detalle, lector, búsqueda y colecciones se abren a pantalla completa sobre los tabs |

@@ -37,3 +37,86 @@ describe('findGroupIndex', () => {
     expect(findGroupIndex(groups, 99)).toBe(0);
   });
 });
+
+describe('resolveDoublePage', () => {
+  const { resolveDoublePage } = require('../src/features/reader/pageGroups');
+
+  it('respeta las opciones manuales aunque la orientación no coincida', () => {
+    expect(resolveDoublePage('single', 1600, 800)).toBe(false);
+    expect(resolveDoublePage('double', 800, 1600)).toBe(true);
+  });
+
+  it('en automático decide por las dimensiones de la ventana', () => {
+    expect(resolveDoublePage('auto', 800, 1200)).toBe(false);
+    expect(resolveDoublePage('auto', 1200, 800)).toBe(true);
+    expect(resolveDoublePage('auto', 1000, 1000)).toBe(false);
+    // Tableta en vertical/horizontal y pantalla dividida.
+    expect(resolveDoublePage('auto', 800, 1280)).toBe(false);
+    expect(resolveDoublePage('auto', 1280, 800)).toBe(true);
+    expect(resolveDoublePage('auto', 600, 900)).toBe(false);
+    expect(resolveDoublePage('auto', 900, 600)).toBe(true);
+  });
+});
+
+describe('findAnchorGroupIndex al girar', () => {
+  const {
+    buildReadingGroups,
+    findAnchorGroupIndex,
+  } = require('../src/features/reader/pageGroups');
+  const portrait = { width: 800, height: 1200 };
+  const spread = { width: 1600, height: 1200 };
+  const pages = [portrait, portrait, portrait, portrait, spread];
+
+  it('conserva la página de ida y vuelta entre una y dos páginas', () => {
+    const single = buildReadingGroups(pages, false, true, false);
+    const double = buildReadingGroups(pages, true, true, false);
+    const anchor = { pageIndex: 3 };
+
+    const singleGroup = findAnchorGroupIndex(single, anchor);
+    expect(single[singleGroup]).toEqual([{ pageIndex: 3 }]);
+
+    const doubleGroup = findAnchorGroupIndex(double, anchor);
+    expect(double[doubleGroup]).toEqual([{ pageIndex: 3 }, { pageIndex: 4 }]);
+
+    expect(single[findAnchorGroupIndex(single, anchor)]).toEqual([{ pageIndex: 3 }]);
+  });
+
+  it('deja sola la portada en ambos modos', () => {
+    const single = buildReadingGroups(pages, false, true, false);
+    const double = buildReadingGroups(pages, true, true, false);
+    const anchor = { pageIndex: 0 };
+    expect(double[findAnchorGroupIndex(double, anchor)]).toEqual([{ pageIndex: 0 }]);
+    expect(single[findAnchorGroupIndex(single, anchor)]).toEqual([{ pageIndex: 0 }]);
+  });
+
+  it('conserva la mitad al volver de dos páginas a una página apaisada dividida', () => {
+    const single = buildReadingGroups(pages, false, true, false);
+    const double = buildReadingGroups(pages, true, true, false);
+    const anchor = { pageIndex: 4, half: 'second' };
+
+    expect(single[findAnchorGroupIndex(single, anchor)]).toEqual([
+      { pageIndex: 4, half: 'second' },
+    ]);
+    expect(double[findAnchorGroupIndex(double, anchor)]).toEqual([
+      { pageIndex: 3 },
+      { pageIndex: 4 },
+    ]);
+    expect(single[findAnchorGroupIndex(single, anchor)]).toEqual([
+      { pageIndex: 4, half: 'second' },
+    ]);
+  });
+
+  it('respetan el orden de las mitades en manga RTL', () => {
+    const single = buildReadingGroups([spread], false, true, true);
+    const double = buildReadingGroups([spread], true, true, true);
+    const anchor = { pageIndex: 0, half: 'first' };
+
+    expect(single[findAnchorGroupIndex(single, anchor)]).toEqual([
+      { pageIndex: 0, half: 'first' },
+    ]);
+    expect(double[findAnchorGroupIndex(double, anchor)]).toEqual([{ pageIndex: 0 }]);
+    expect(single[findAnchorGroupIndex(single, anchor)]).toEqual([
+      { pageIndex: 0, half: 'first' },
+    ]);
+  });
+});

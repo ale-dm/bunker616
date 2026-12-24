@@ -10,6 +10,7 @@ import {
   bookThumbnailUrl,
   getBooksInProgress,
   getBooksRead,
+  getOnDeck,
   getSeries,
   getSeriesById,
   getSeriesBooks,
@@ -18,8 +19,8 @@ import { CoverImage, EmptyState, ErrorState, MediaRail, SectionHeader } from '@s
 import { useTheme } from '@shared/theme';
 import { getFavoriteIds } from '@features/library/favorites';
 import { getSeriesLastSeen } from '@features/library/seriesSeen';
-import { flushPendingProgress } from '@features/sync/progressQueue';
 import { checkNewIssueAlerts } from '@features/notifications/newIssueAlerts';
+import { refreshHomeOnFocus } from './homeRefresh';
 import { useOfflineMode } from '@features/offline/offlineMode';
 import { useOfflineRecords } from '@features/offline/useOfflineBook';
 import { localPageUri } from '@features/offline/offlineStore';
@@ -37,6 +38,13 @@ function OnlineHome({ navigation }: HomeScreenProps) {
   const inProgressQuery = useQuery({
     queryKey: ['home', 'in-progress'],
     queryFn: () => getBooksInProgress(api!, 10),
+    enabled: !!api,
+    retry: false,
+  });
+
+  const onDeckQuery = useQuery({
+    queryKey: ['home', 'on-deck'],
+    queryFn: () => getOnDeck(api!, 10),
     enabled: !!api,
     retry: false,
   });
@@ -77,9 +85,8 @@ function OnlineHome({ navigation }: HomeScreenProps) {
 
   useFocusEffect(
     useCallback(() => {
-      queryClient.invalidateQueries({ queryKey: ['home', 'following'] });
+      refreshHomeOnFocus(api, queryClient);
       if (api) {
-        flushPendingProgress(api);
         checkNewIssueAlerts(api).catch(() => undefined);
       }
     }, [queryClient, api]),
@@ -103,6 +110,14 @@ function OnlineHome({ navigation }: HomeScreenProps) {
   const openSeries = (seriesId: string, title: string) => navigation.navigate('Series', { seriesId, title });
 
   const continueItems = inProgressItems.slice(1).map(book => ({
+    id: book.id,
+    title: book.metadata.title || book.name,
+    coverUri: bookThumbnailUrl(baseUrl, book.id),
+    stack: { seriesId: book.seriesId, fromBookId: book.id },
+    onPress: () => openReader(book),
+  }));
+
+  const onDeckItems = (onDeckQuery.isError ? [] : onDeckQuery.data?.content ?? []).map(book => ({
     id: book.id,
     title: book.metadata.title || book.name,
     coverUri: bookThumbnailUrl(baseUrl, book.id),
@@ -194,9 +209,12 @@ function OnlineHome({ navigation }: HomeScreenProps) {
 
         {continueItems.length > 0 && <MediaRail title="En curso" items={continueItems} />}
 
+        {onDeckItems.length > 0 && <MediaRail title="A continuación" items={onDeckItems} />}
+
         <SectionHeader title="Añadidas recientemente" />
         {hasRecent ? (
           <FlatList
+            key={`grid-${columns}`}
             data={recentQuery.data?.content ?? []}
             keyExtractor={item => item.id}
             numColumns={columns}

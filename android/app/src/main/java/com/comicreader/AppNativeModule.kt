@@ -6,11 +6,14 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.pm.ActivityInfo
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.view.WindowManager
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
@@ -101,6 +104,27 @@ class AppNativeModule(private val reactContext: ReactApplicationContext) :
       )
     }
     manager.notify(id, builder.build())
+  }
+
+  /**
+   * true si hay conexión por una red no medida (wifi, ethernet…). Requiere
+   * ACCESS_NETWORK_STATE, que es un permiso normal. Ante cualquier error o si
+   * no hay red, resuelve false: nunca debe dejar descargar por datos móviles.
+   */
+  @ReactMethod
+  fun isUnmeteredNetwork(promise: Promise) {
+    try {
+      val manager = reactContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+      val network = manager?.activeNetwork
+      val capabilities = if (network != null) manager.getNetworkCapabilities(network) else null
+      val unmetered =
+          capabilities != null &&
+              capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+              capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+      promise.resolve(unmetered)
+    } catch (error: Exception) {
+      promise.reject("network_check_failed", error)
+    }
   }
 
   companion object {

@@ -1,3 +1,17 @@
+import type { PageLayout } from './readerPrefs';
+
+// «Automático» decide por las dimensiones de la ventana (no del sensor) para
+// que valga igual en móvil, tableta y pantalla dividida: horizontal = dos páginas.
+export function resolveDoublePage(layout: PageLayout, width: number, height: number): boolean {
+  if (layout === 'double') {
+    return true;
+  }
+  if (layout === 'single') {
+    return false;
+  }
+  return width > height;
+}
+
 // Agrupa índices de página (en orden de lectura) para el modo doble
 // página: la portada (página 0) va sola, el resto se empareja de dos en
 // dos. En modo simple, cada grupo tiene una sola página.
@@ -54,4 +68,14 @@ export function buildReadingGroups(
 export function findSlotGroupIndex(groups: PageSlot[][], pageIndex: number): number {
   const found = groups.findIndex(group => group.some(slot => slot.pageIndex === pageIndex));
   return found === -1 ? 0 : found;
+}
+
+// Busca el grupo del ancla que se estaba leyendo, conservando también la mitad
+// cuando la página apaisada está dividida. Si el nuevo diseño no tiene mitades
+// (o el ancla no la tenía), cae al grupo de la misma página.
+export function findAnchorGroupIndex(groups: PageSlot[][], anchor: PageSlot): number {
+  const exact = groups.findIndex(group =>
+    group.some(slot => slot.pageIndex === anchor.pageIndex && slot.half === anchor.half),
+  );
+  return exact === -1 ? findSlotGroupIndex(groups, anchor.pageIndex) : exact;
 }

@@ -1,0 +1,65 @@
+# Changelog — Bunker616
+
+Cambios por fecha, lo más nuevo arriba. Lo publicado en cada versión está en las [Releases](https://github.com/ale-dm/bunker616/releases).
+
+## 2026-12-24 (rejillas al girar)
+
+- Girar el móvil o cambiar el ancho de la ventana ya no muestra «Algo ha fallado» con «Changing numColumns on the fly is not supported» (#128). La rejilla de Inicio y la de Biblioteca se vuelven a montar cuando cambia el número de columnas; la vista de lista de Biblioteca no se remonta al girar. El lector mantiene sus cuatro columnas fijas y no cambia.
+- Test nuevo en `__tests__/gridColumnsKey.test.tsx` que cambia el ancho de la ventana en Inicio y en Biblioteca (cuadrícula y lista); `nice -n 19 npm run check -- --maxWorkers=2` en verde: tipos, lint sin errores (quedan avisos antiguos) y 89 tests.
+
+## 2026-12-24 (datos del rediseño)
+
+- `docs/diseno/REDISENO.md`: la app puede recibir también arcos (`arc`), primeras apariciones (`debut`), enlaces externos y el título original de la serie. Solo documentación.
+
+## 2026-12-23 (referencia del rediseño)
+
+- `docs/diseno/REDISENO.md`: colores, letra, piezas, textos y pantallas del rediseño, con sus imágenes. Es la referencia de sus issues (#125). Solo documentación.
+
+## 2026-12-23 (portadas sin parpadeos)
+
+- El componente compartido `CoverImage` pinta desde el principio el hueco de cada portada con su tamaño final y el color `tertiaryBackground` del tema, también si la portada está vacía o aún no hay credenciales. Las pantallas de Inicio, Biblioteca, Serie y el resto que lo usan ya no saltan ni colapsan al cargar las imágenes.
+- Las portadas nuevas entran con un fundido corto de 180 ms hecho con Reanimated en el hilo de UI, sin re-renderizados extra por celda; se desactiva el fundido nativo de Android (`fadeDuration={0}`) para que no se duplique.
+- Las portadas que ya estaban cargadas se muestran al momento y sin fundido, incluido volver a una pantalla, reciclar celdas de listas o cambiar la portada de una celda reciclada (la imagen nueva se monta con una clave por URL para no ver la anterior). Si el aviso de carga llega casi al instante (ya estaba en la caché nativa) tampoco hay fundido.
+- Con las animaciones reducidas o desactivadas en Android no hay fundido. Si la portada falla o no hay conexión queda el color liso; las portadas locales de descargas y personalizadas (`file://`) siguen funcionando igual.
+- Tests nuevos en `__tests__/coverImage.test.tsx`; `nice -n 19 npm run check -- --maxWorkers=2` en verde: tipos, lint sin errores (quedan avisos antiguos) y 86 tests.
+
+## 2026-12-23 (páginas automáticas al girar)
+
+- Nueva opción «Automático» en las páginas del lector, junto a «1 página» y «2 páginas»: en vertical muestra una página y en horizontal dos, según las dimensiones de la ventana (vale en móvil, tableta y pantalla dividida). No bloquea la orientación; al girar conserva la página (y la mitad si era una página apaisada dividida) sin registrar progreso ni marcar páginas como leídas por el cambio de disposición.
+- «1 página» y «2 páginas» mantienen el comportamiento manual anterior, incluido el bloqueo horizontal con «2 páginas». El valor predeterminado sigue siendo «1 página», también para instalaciones nuevas.
+- Los presets guardados con el antiguo `doublePage` booleano (por serie o biblioteca) se siguen leyendo: `true` = «2 páginas» y `false` = «1 página». Los nuevos guardan `pageLayout` (`single`, `double` o `auto`). `bunker616.readerPresets` no está en la copia de seguridad (ya pasaba antes), así que importar una copia no lo modifica.
+- Tests nuevos en `__tests__/pageGroups.test.ts` y `__tests__/localStores.test.ts`; `nice -n 19 npm run check -- --maxWorkers=2` en verde: tipos, lint sin errores (quedan avisos antiguos) y 78 tests.
+
+## 2026-12-23 (APK de prueba más rápido)
+
+- Cada cambio que entra en `developer` compila solo su APK de prueba, y se reutiliza lo ya compilado (ccache y caché de Gradle).
+- Los APK de prueba se identifican en Ajustes y en el nombre del fichero (`0.4.1-prueba.13`) y se descargan sin zip.
+
+## 2026-12-23 (zonas de toque en el lector)
+
+- Nuevo ajuste global de lectura «Bordes» con tres disposiciones: «Normal» (la de siempre y predeterminada), «Invertida» (intercambia lo que hace cada borde, también en manga RTL) y «Ambos avanzan» (los dos bordes pasan a la página siguiente). El centro sigue mostrando u ocultando los controles.
+- Solo afecta al modo paginado (incluye doble página y división de dobles); en webtoon tocar en cualquier zona sigue mostrando u ocultando los controles sin cambios. Zoom, gestos de deslizar y botones de volumen no cambian.
+- Se guarda en `bunker616.readerTapZones` (añadida a la copia de seguridad), no forma parte de los presets por serie o biblioteca y un valor desconocido o corrupto vuelve a «Normal».
+- Tests nuevos en `__tests__/localStores.test.ts`; `nice -n 19 npm run check -- --maxWorkers=2` en verde.
+
+## 2026-12-23 (descargas automáticas por serie)
+
+- Nueva opción por serie «Descargar solos los siguientes números», apagada por defecto: mantiene descargados los N números sin leer posteriores al último leído o en curso (Komga y progreso local pendiente); si no hay ninguno leído ni en curso empieza por los primeros y si después del último no queda ninguno no descarga nada. Respeta especiales y números en curso.
+- Solo borra los ya leídos que descargó ella y únicamente cuando el siguiente de la serie también está terminado, conservando el último leído; no borra números sin leer al bajar N o desmarcar uno, ni descargas manuales o antiguas, ni el número abierto en el lector (registrado por el lector para todos los disparos).
+- Ajustes de descarga automática en Sin conexión y descargas: cuántos números mantener (3 por defecto, de 1 a 10) y descargar solo por wifi (red no medida) por defecto, con opción de cualquier red. Las descargas manuales no se ven afectadas y la red se comprueba antes de cada número.
+- Tipo de red comprobado en Kotlin (`AppNative`) con el permiso `ACCESS_NETWORK_STATE`; si no se puede saber (iOS o módulo ausente) con «solo wifi» no se descarga. En este entorno no se ha compilado Android.
+- Se ejecuta con la app en uso (al abrir o volver, al recuperar el servidor, al abrir o activar la serie y al terminar un número); si llega un aviso mientras descarga, vuelve a planificar al acabar. Sin servicio en segundo plano.
+- Las modificaciones del índice de descargas se serializan para no perder registros y una descarga automática nunca pisa ni borra una manual, aunque estuviera en cola detrás.
+- Ajustes nuevos incluidos en la copia de seguridad; las descargas no se exportan y los registros existentes sin marca siguen siendo manuales.
+- Tests nuevos en `__tests__/autoDownload.test.ts`; `nice -n 19 npm run check -- --maxWorkers=2` en verde.
+
+## 2026-12-23 («A continuación» en Inicio)
+
+- Nuevo raíl «A continuación» en Inicio con el On Deck de Komga: tras terminar un número propone el siguiente de la serie. Si la petición falla o viene vacía, no se muestra y el resto de Inicio sigue igual.
+- Al volver a Inicio se envía antes el progreso pendiente y se refrescan «Sigue leyendo», «A continuación» y «Siguiendo».
+- Tests nuevos en `__tests__/homeOnDeck.test.ts`; `npm run check` en verde.
+
+## 2026-12-23 (siguientes pasos, planificación y skills)
+
+- `docs/SIGUIENTES_PASOS.md` y `docs/planificacion/` (errores, deuda y tareas a mano), con el mismo formato que el resto de proyectos.
+- Skills `docs-proyecto` (qué documento toca) y `probar` (pruebas a mano).

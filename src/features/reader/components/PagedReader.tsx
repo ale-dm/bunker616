@@ -1,16 +1,23 @@
 import React, {
   forwardRef,
-  useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import PagerView, { PagerViewOnPageSelectedEvent } from 'react-native-pager-view';
 import { BookPage } from '@shared/types/komga';
-import { buildReadingGroups, findSlotGroupIndex, PageSlot } from '../pageGroups';
+import {
+  buildReadingGroups,
+  findAnchorGroupIndex,
+  findSlotGroupIndex,
+  PageSlot,
+  resolveDoublePage,
+} from '../pageGroups';
 import { PageSource } from '../types';
-import { FitMode } from '../readerPrefs';
+import { FitMode, PageLayout } from '../readerPrefs';
+import { resolveEdgeTap, TapZones } from '../tapZones';
 import { ZoomablePage } from './ZoomablePage';
 
 
@@ -24,10 +31,11 @@ interface Props {
   pages: BookPage[];
   getPageSource: (page: BookPage) => PageSource;
   rtl: boolean;
-  doublePage: boolean;
+  pageLayout: PageLayout;
   splitSpreads: boolean;
   backgroundColor: string;
   fitMode: FitMode;
+  tapZones: TapZones;
   initialPageIndex: number;
   onPageIndexChange: (pageIndex: number) => void;
   onTapCenter: () => void;
@@ -38,10 +46,11 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
     pages,
     getPageSource,
     rtl,
-    doublePage,
+    pageLayout,
     splitSpreads,
     backgroundColor,
     fitMode,
+    tapZones,
     initialPageIndex,
     onPageIndexChange,
     onTapCenter,
@@ -49,34 +58,49 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
   ref,
 ) {
   const { width: SCREEN_W, height: SCREEN_H } = useWindowDimensions();
+  const doublePage = resolveDoublePage(pageLayout, SCREEN_W, SCREEN_H);
   const pagerRef = useRef<PagerView>(null);
-  const representativePageRef = useRef(initialPageIndex);
+  const anchorSlotRef = useRef<PageSlot>({ pageIndex: initialPageIndex });
+  const layoutSyncPositionRef = useRef<number | null>(null);
   const isFirstRenderRef = useRef(true);
 
   const groups = buildReadingGroups(pages, doublePage, splitSpreads, rtl);
 
   const [pagerPosition, setPagerPosition] = useState(() => {
-    const initialGroupIndex = findSlotGroupIndex(groups, initialPageIndex);
+    const initialGroupIndex = findAnchorGroupIndex(groups, anchorSlotRef.current);
     return rtl ? groups.length - 1 - initialGroupIndex : initialGroupIndex;
   });
+  const pagerPositionRef = useRef(pagerPosition);
 
-  // Si cambia el modo, la dirección o la división de dobles páginas a mitad de
-  // lectura, hay que recolocar el PagerView en la página que se estaba viendo,
-  // porque el significado de "posición" cambia por completo.
-  useEffect(() => {
+  // Si cambia la disposición (modo manual, orientación en automático, dirección
+  // o división de dobles páginas) a mitad de lectura, hay que recolocar el
+  // PagerView en la página que se estaba viendo, porque el significado de
+  // "posición" cambia por completo. El ancla conserva la página (y la mitad si
+  // estaba dividida), y los eventos de esta recolocación no cuentan como giro.
+  useLayoutEffect(() => {
     if (isFirstRenderRef.current) {
       isFirstRenderRef.current = false;
       return;
     }
     const newGroups = buildReadingGroups(pages, doublePage, splitSpreads, rtl);
-    const newGroupIndex = findSlotGroupIndex(newGroups, representativePageRef.current);
+    const newGroupIndex = findAnchorGroupIndex(newGroups, anchorSlotRef.current);
     const newPosition = rtl ? newGroups.length - 1 - newGroupIndex : newGroupIndex;
+    const previousPosition = pagerPositionRef.current;
+    pagerPositionRef.current = newPosition;
+    setPagerPosition(newPosition);
+    layoutSyncPositionRef.current = newPosition !== previousPosition ? newPosition : null;
     requestAnimationFrame(() => {
       pagerRef.current?.setPageWithoutAnimation(newPosition);
-      setPagerPosition(newPosition);
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doublePage, rtl, splitSpreads]);
+    // Si el PagerView no emite el evento (p. ej. misma posición), no dejar
+    // bloqueados los giros de la persona.
+    const timer = setTimeout(() => {
+      if (layoutSyncPositionRef.current === newPosition) {
+        layoutSyncPositionRef.current = null;
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [doublePage, rtl, splitSpreads, pages]);
 
   useImperativeHandle(ref, () => ({
     goToPage: (pageIndex: number) => {
@@ -90,6 +114,33 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
   const activeGroupReadingIndex = rtl ? groups.length - 1 - pagerPosition : pagerPosition;
   const displayGroups = rtl ? [...groups].reverse() : groups;
 
+  const handlePageSelected = (position: number) => {
+    if (layoutSyncPositionRef.current !== null) {
+      if (position === layoutSyncPositionRef.current) {
+        layoutSyncPositionRef.current = null;
+      }
+      return;
+    }
+    const groupReadingIndex = rtl ? groups.length - 1 - position : position;
+    const anchorGroupIndex = findAnchorGroupIndex(groups, anchorSlotRef.current);
+    if (groupReadingIndex === anchorGroupIndex) {
+      // Misma posición lógica (montaje, re-render o cambio de disposición):
+      // no es un giro de página y no debe registrar progreso.
+      pagerPositionRef.current = position;
+      setPagerPosition(position);
+      return;
+    }
+    const group = groups[groupReadingIndex] ?? [{ pageIndex: 0 }];
+    const representativePage = Math.max(...group.map(slot => slot.pageIndex));
+    anchorSlotRef.current =
+      group.length === 1
+        ? { pageIndex: group[0].pageIndex, half: group[0].half }
+        : { pageIndex: representativePage };
+    pagerPositionRef.current = position;
+    setPagerPosition(position);
+    onPageIndexChange(representativePage);
+  };
+
   const goToGroupReadingIndex = (groupReadingIndex: number) => {
     if (groupReadingIndex < 0 || groupReadingIndex >= groups.length) {
       return;
@@ -99,10 +150,11 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
   };
 
   const handleTap = (xRatio: number) => {
-    if (xRatio < 0.3) {
-      goToGroupReadingIndex(rtl ? activeGroupReadingIndex + 1 : activeGroupReadingIndex - 1);
-    } else if (xRatio > 0.7) {
-      goToGroupReadingIndex(rtl ? activeGroupReadingIndex - 1 : activeGroupReadingIndex + 1);
+    const action = resolveEdgeTap(xRatio, rtl, tapZones);
+    if (action === 'next') {
+      goToGroupReadingIndex(activeGroupReadingIndex + 1);
+    } else if (action === 'previous') {
+      goToGroupReadingIndex(activeGroupReadingIndex - 1);
     } else {
       onTapCenter();
     }
@@ -134,13 +186,7 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
       style={{ flex: 1 }}
       initialPage={pagerPosition}
       onPageSelected={(e: PagerViewOnPageSelectedEvent) => {
-        const position = e.nativeEvent.position;
-        setPagerPosition(position);
-        const groupReadingIndex = rtl ? groups.length - 1 - position : position;
-        const group = groups[groupReadingIndex] ?? [{ pageIndex: 0 }];
-        const representativePage = Math.max(...group.map(slot => slot.pageIndex));
-        representativePageRef.current = representativePage;
-        onPageIndexChange(representativePage);
+        handlePageSelected(e.nativeEvent.position);
       }}>
       {displayGroups.map(group => {
         const key = group.map(slot => `${slot.pageIndex}${slot.half ?? ''}`).join('-');
