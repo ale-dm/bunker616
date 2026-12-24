@@ -35,8 +35,10 @@ export function ServerStatusWatcher() {
 
   useEffect(() => {
     const prev = previous.current;
-    previous.current = { api, down: serverDown };
-    if (!api || prev.api !== api || !prev.down || serverDown) {
+    const sameServer = prev.api === api;
+    // Al cambiar de servidor el estado se reinicia: no es una recuperación.
+    previous.current = { api, down: sameServer ? serverDown : false };
+    if (!api || !sameServer || !prev.down || serverDown) {
       return;
     }
     flushPendingProgress(api)

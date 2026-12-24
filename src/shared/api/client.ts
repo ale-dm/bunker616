@@ -20,9 +20,7 @@ export function createApiClient(
       Authorization: getAuthHeader(credentials),
       Accept: 'application/json',
     },
-    // Las descargas de páginas tienen su propio tiempo límite más largo; la
-    // API no debe tardar tanto en dar el servidor por caído.
-    timeout: 5000,
+    timeout: 15000,
   });
 
   if (onUnauthorized) {

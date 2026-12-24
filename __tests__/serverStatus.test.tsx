@@ -41,6 +41,16 @@ function makeApi(reachable: boolean) {
   };
 }
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
 let state: { offline: boolean; manual: boolean; auto: boolean } = {
   offline: false,
   manual: false,
@@ -109,9 +119,42 @@ describe('estado del servidor', () => {
 
   it('confirma un fallo de red suelto antes de dar el servidor por caído', async () => {
     const api = makeApi(true);
+    let down = false;
+    function ProbeDown() {
+      down = useServerDown();
+      return null;
+    }
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(<ProbeDown />);
+    });
     await act(async () => {
       setActiveServer(api as never);
     });
+    await flush();
+    expect(api.get).toHaveBeenCalledTimes(1);
+    expect(down).toBe(false);
+
+    await act(async () => {
+      reportQueryResult(networkError);
+    });
+    await flush();
+    expect(api.get).toHaveBeenCalledTimes(2);
+    expect(down).toBe(false);
+
+    api.get.mockImplementation(() => Promise.reject(networkError));
+    await act(async () => {
+      reportQueryResult(networkError);
+    });
+    await flush();
+    expect(api.get).toHaveBeenCalledTimes(3);
+    expect(down).toBe(true);
+    act(() => tree.unmount());
+  });
+
+  it('al abrir la app con un servidor que no contesta lo marca caído sin esperar a una consulta', async () => {
+    const pending = deferred<{ status: number }>();
+    const api = { get: jest.fn(() => pending.promise) };
     let down = false;
     function ProbeDown() {
       down = useServerDown();
@@ -123,19 +166,45 @@ describe('estado del servidor', () => {
     });
 
     await act(async () => {
-      reportQueryResult(networkError);
+      setActiveServer(api as never);
     });
-    await flush();
     expect(api.get).toHaveBeenCalledTimes(1);
+    await flush();
     expect(down).toBe(false);
 
-    api.get.mockImplementation(() => Promise.reject(networkError));
     await act(async () => {
-      reportQueryResult(networkError);
+      pending.reject(networkError);
     });
     await flush();
-    expect(api.get).toHaveBeenCalledTimes(2);
     expect(down).toBe(true);
+    act(() => tree.unmount());
+  });
+
+  it('si una consulta va bien mientras se comprueba, descarta la comprobación', async () => {
+    const pending = deferred<{ status: number }>();
+    const api = { get: jest.fn(() => pending.promise) };
+    let down = false;
+    function ProbeDown() {
+      down = useServerDown();
+      return null;
+    }
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(<ProbeDown />);
+    });
+    await act(async () => {
+      setActiveServer(api as never);
+    });
+    expect(api.get).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      reportQueryResult(null);
+    });
+    await act(async () => {
+      pending.reject(networkError);
+    });
+    await flush();
+    expect(down).toBe(false);
     act(() => tree.unmount());
   });
 

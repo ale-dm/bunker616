@@ -188,6 +188,7 @@ describe('ServerStatusWatcher', () => {
     });
     await flush();
     expect(down).toBe(false);
+    expect(mockFlush).not.toHaveBeenCalled();
     act(() => tree.unmount());
   });
 });

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { isAxiosError, AxiosInstance } from 'axios';
 
-// Tiempo límite corto para saber si un servidor responde, sin retrasar el
-// paso al modo sin conexión.
-export const SERVER_PROBE_TIMEOUT_MS = 2500;
+// Tiempo límite para saber si un servidor responde, con margen para un móvil
+// lento o un servidor que despierta, sin esperar al tiempo límite de la API.
+export const SERVER_PROBE_TIMEOUT_MS = 5000;
 
 // Mientras el servidor está caído se vuelve a probar cada poco en primer plano.
 export const SERVER_RECHECK_INTERVAL_MS = 10_000;
@@ -31,8 +31,27 @@ function invalidateVerification() {
   verifying = false;
 }
 
+function startProbe() {
+  const api = activeApi;
+  if (!api || verifying) {
+    return;
+  }
+  verifying = true;
+  const token = ++verifyToken;
+  checkServerReachable(api)
+    .catch(() => false)
+    .then(reachable => {
+      if (token !== verifyToken) {
+        return;
+      }
+      verifying = false;
+      setServerDown(!reachable);
+    });
+}
+
 // El estado es del servidor activo: al cambiar o editar el servidor se
-// descarta el anterior y se empieza de cero.
+// descarta el anterior y se comprueba la nueva dirección sin esperar a que
+// una consulta agote su tiempo límite.
 export function setActiveServer(api: AxiosInstance | null) {
   if (api === activeApi) {
     return;
@@ -40,6 +59,7 @@ export function setActiveServer(api: AxiosInstance | null) {
   activeApi = api;
   invalidateVerification();
   setServerDown(false);
+  startProbe();
 }
 
 // ¿Responde esta dirección? Sirve para confirmar un fallo suelto antes de dar
@@ -78,23 +98,10 @@ export function isServerDownError(error: unknown): boolean {
 }
 
 function confirmServerDown() {
-  const api = activeApi;
-  if (!api || serverDown || verifying) {
+  if (!activeApi || serverDown) {
     return;
   }
-  verifying = true;
-  const token = ++verifyToken;
-  checkServerReachable(api)
-    .catch(() => false)
-    .then(reachable => {
-      if (token !== verifyToken) {
-        return;
-      }
-      verifying = false;
-      if (!reachable) {
-        setServerDown(true);
-      }
-    });
+  startProbe();
 }
 
 export function reportQueryResult(error: unknown | null) {
