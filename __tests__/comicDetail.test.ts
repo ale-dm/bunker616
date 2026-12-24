@@ -5,10 +5,10 @@ import {
   getGuidePosition,
   getNotableGroups,
   groupAuthors,
-  offlineRecordToBook,
   resolveSwipeBook,
   splitSummary,
-} from '../src/features/comic/comicDetail';
+} from '../src/shared/utils/comicDetail';
+import { offlineRecordToBook } from '../src/features/comic/offlineRecord';
 import type { Book } from '../src/shared/types/komga';
 
 function book(overrides: Partial<Book> = {}): Book {

@@ -9,6 +9,7 @@ export const BACKUP_KEYS = [
   'bunker616.readerTapZones',
   'bunker616.nightDimming',
   'bunker616.libraryViewMode',
+  'bunker616.seriesViewMode',
   'bunker616.favoriteSeriesIds',
   'bunker616.seriesLastSeen',
   'bunker616.bookmarks',

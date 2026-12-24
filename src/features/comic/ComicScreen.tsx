@@ -64,10 +64,10 @@ import {
   getNotableGroups,
   getPrimaryAuthor,
   groupAuthors,
-  offlineRecordToBook,
   resolveSwipeBook,
   splitSummary,
-} from './comicDetail';
+} from '@shared/utils/comicDetail';
+import { offlineRecordToBook } from './offlineRecord';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Comic'>;
 

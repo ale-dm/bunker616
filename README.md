@@ -37,10 +37,11 @@ Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con Re
 
 ### Series
 
-- Ficha con metadatos, autores, géneros, resumen y notas propias.
-- Continuar la lectura, marcar la serie como leída o sin leer y compartirla.
-- Filtrar los números por estado y descargar la serie completa.
+- Ficha nueva con portada centrada y bandas, título, años, cuántos tiene y cuántos leídos, «Seguir leyendo» al cómic que toca y «Siguiendo» (el favorito de siempre).
+- Pestañas «Tomos», «Números» o «Cómics» según lo que haya, «Guías» (solo si Komga tiene guías con algún cómic de la serie) y «Detalles», con cuadrícula o lista; en la cuadrícula cada cómic lleva visto, progreso y «Vas por aquí» en el actual, y en una serie larga se salta a él al entrar.
+- Ordenar por número o fecha, filtrar por estado, notas propias, sinopsis, géneros y autores; compartir, añadir a lista, cambiar o quitar la portada propia, marcar la serie como leída o sin leer y descargar la serie completa (o cancelar la descarga).
 - Descargas automáticas por serie: mantiene descargados los siguientes números sin leer tras el último leído o en curso y borra solo los ya leídos que descargó ella, conservando el último leído.
+- Sin conexión se muestran los números descargados de la serie.
 
 ### Lector
 

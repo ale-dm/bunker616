@@ -21,11 +21,13 @@ interface Props {
   onPress: () => void;
   /** Datos ya cargados por la pantalla que la pinta (Inicio, #116). */
   details?: GuideCardDetails;
+  /** Ancho de la tarjeta; por defecto el de la referencia (188). */
+  width?: number;
 }
 
 // Tarjeta de una guía de Komga: cuenta los leídos con una petición ligera y
 // usa la portada propia si existe; si no, tres portadas de sus cómics.
-export function GuideCardItem({ guide, onPress, details }: Props) {
+export function GuideCardItem({ guide, onPress, details, width }: Props) {
   const { api, credentials } = useAuth();
   const baseUrl = credentials?.baseUrl ?? '';
   const totalCount = guide.bookIds.length;
@@ -67,6 +69,7 @@ export function GuideCardItem({ guide, onPress, details }: Props) {
       coverUri={coverUri}
       comicCoverUris={comicCoverUris}
       onPress={onPress}
+      width={width}
     />
   );
 }
