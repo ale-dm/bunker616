@@ -27,7 +27,7 @@ El plan: qué toca, en qué orden y qué necesita saber quien lo encarga. Actual
 | #115 Portadas, filas y tarjeta grande | Las piezas con las que se monta todo lo demás | `src/shared/components/` (`MediaCard`, `MediaRail`, `StackedCover`, `SectionHeader`) | Conservar `CoverImage` y su carga sin parpadeos (#106) y el arreglo de las rejillas al girar (#128) |
 | #103 Guías y colecciones de Komga | Llamadas a listas y colecciones, y la pantalla de una guía | `git show 81c7e89` tiene el código que se quitó; `src/shared/api/komga.ts` | Solo leerlas. «El siguiente» de una guía lo usan después #116 y #105 |
 | #117 Ficha de un cómic | La pantalla a la que lleva tocar cualquier portada | `src/navigation/`; los datos, en «Datos de Komga» de la referencia | Decidido: tocar una portada abre la ficha; solo «Seguir leyendo» y la tarjeta grande abren el lector. Va antes que Inicio porque su tarjeta lleva «Ver ficha» |
-| #116 Inicio nuevo | La tarjeta «Seguir leyendo» y las secciones, que después ordena #111 | `src/features/home/` | **Preguntar:** ¿se quita «Terminadas recientemente» de Inicio? Cada sección, por separado y con nombre, para que #111 pueda moverlas |
+| #116 Inicio nuevo | La tarjeta «Seguir leyendo» y las secciones, que después ordena #111 | `src/features/home/` | Decidido: «Terminadas recientemente» se quita de Inicio y sigue en el historial. Cada sección, por separado y con nombre, para que #111 pueda moverlas |
 | #118 Serie nueva | Las pestañas de una ficha, que se repiten en #121 | `src/features/series/SeriesScreen.tsx` (584 líneas: partirla) | No perder nada de lo que hoy se puede hacer; la lista está en sus criterios |
 
 **Al terminar la fase 1:** APK de prueba, y proponer al usuario publicar versión. No antes, para no mezclar dos aspectos.
