@@ -1,0 +1,72 @@
+appId: com.comicreader
+---
+- launchApp:
+    clearState: true
+    label: "Abrir la app sin sesión"
+- extendedWaitUntil:
+    visible: "Conéctate a tu servidor Komga"
+    timeout: 20000
+    label: "Ver la pantalla de entrada"
+- assertVisible:
+    text: "Bunker616"
+    label: "Ver el título de la app"
+- takeScreenshot:
+    path: "01-entrar-formulario"
+    label: "Captura del formulario de entrada"
+- tapOn:
+    text: "URL del servidor"
+    label: "Tocar la URL del servidor"
+- inputText:
+    text: "http://10.0.2.2:25600"
+    label: "Escribir la URL del Komga de prueba"
+- tapOn:
+    text: "Email"
+    label: "Tocar el email"
+- inputText:
+    text: "lector@bunker616.test"
+    label: "Escribir el email de prueba"
+- tapOn:
+    text: "Contraseña"
+    label: "Tocar la contraseña"
+- inputText:
+    text: "clave-mala"
+    label: "Escribir una contraseña incorrecta"
+- tapOn:
+    text: "Conectar"
+    label: "Intentar conectar con la contraseña incorrecta"
+- extendedWaitUntil:
+    visible: "Usuario o contraseña incorrectos."
+    timeout: 15000
+    label: "Ver el error de contraseña incorrecta"
+- assertNotVisible:
+    text: "Algo ha fallado"
+    label: "Sin pantalla de error inesperado"
+- takeScreenshot:
+    path: "02-entrar-error"
+    label: "Captura del error de contraseña"
+- tapOn:
+    text: "Contraseña"
+    label: "Volver a tocar la contraseña"
+- eraseText:
+    charactersToErase: 20
+    label: "Borrar la contraseña incorrecta"
+- inputText:
+    text: "clave-de-pruebas-616"
+    label: "Escribir la contraseña correcta"
+- tapOn:
+    text: "Conectar"
+    label: "Conectar con la contraseña correcta"
+- extendedWaitUntil:
+    visible: "BUNKER616"
+    timeout: 30000
+    label: "Esperar a que abra Inicio"
+- extendedWaitUntil:
+    visible: "Página 4 de 10"
+    timeout: 30000
+    label: "Esperar los datos de Inicio"
+- assertNotVisible:
+    text: "Algo ha fallado"
+    label: "Inicio sin pantalla de error"
+- takeScreenshot:
+    path: "03-entrar-inicio"
+    label: "Captura de Inicio tras entrar"
