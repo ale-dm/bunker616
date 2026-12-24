@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ActivityIndicator,
   Alert,
@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useIsFocused } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@navigation/types';
 import { useAuth } from '@features/auth/AuthContext';
@@ -18,35 +19,51 @@ import { getAuthHeader } from '@shared/api/client';
 import {
   bookPageThumbnailUrl,
   bookPageUrl,
-  bookThumbnailUrl,
   getBook,
   getBookPages,
+  getBooksInProgress,
   getLibraries,
   getSeriesById,
 } from '@shared/api/komga';
-import { CoverImage } from '@shared/components';
-import { BookPage } from '@shared/types/komga';
+import { Book, BookPage, Page } from '@shared/types/komga';
 import {
   deleteOfflineBook,
   downloadBook,
   extensionFor,
+  getOfflineRecords,
   localPagePath,
   localPageUri,
 } from '@features/offline/offlineStore';
 import { syncSeriesAutoDownloads } from '@features/offline/autoDownload';
 import { clearOpenBookId, setOpenBookId } from '@features/offline/openBook';
-import { useOfflineBook } from '@features/offline/useOfflineBook';
+import { useOfflineBook, useOfflineRecords } from '@features/offline/useOfflineBook';
+import { useOfflineState } from '@features/offline/offlineMode';
+import { getOfflineBooksInProgress } from '@features/offline/offlineProgress';
+import { offlineRecordToBook } from '@features/comic/offlineRecord';
 import { savePageToGallery } from '@features/offline/gallery';
 import { PagedReader, PagedReaderRef } from './components/PagedReader';
 import { WebtoonReader, WebtoonReaderRef } from './components/WebtoonReader';
 import { ReaderTopBar } from './components/ReaderTopBar';
 import { ReaderBottomBar } from './components/ReaderBottomBar';
+import { EndScreen } from './components/EndScreen';
 import { PageGridSheet } from './components/PageGridSheet';
 import { MoreSheet } from './components/MoreSheet';
 import { SettingsSheet } from './components/SettingsSheet';
 import { useReaderProgress } from './hooks/useReaderProgress';
+import { useEndCountdown } from './hooks/useEndCountdown';
+import { returnToLibrary } from './readerNavigation';
 import { getNextBook, nextReaderParams } from './nextBook';
-import { flushPendingProgress, getPendingProgress } from '@features/sync/progressQueue';
+import {
+  buildNextBookInfo,
+  getFinishedLabel,
+  makeInProgressCoverItem,
+} from './endData';
+import { clampRealPageIndex, isReaderEndIndex, resolveReaderMove } from './readerEnd';
+import {
+  flushPendingProgress,
+  getAllPendingProgress,
+  getPendingProgress,
+} from '@features/sync/progressQueue';
 import { ErrorState } from '@shared/components';
 import {
   READER_BACKGROUND_COLORS,
@@ -93,7 +110,7 @@ import {
 
 const GESTURE_HINT_KEY = 'bunker616.gestureHintSeen';
 
-import { READER_ACCENT, READER_DIM_LEVELS, READER_HIGHLIGHT } from './readerTheme';
+import { READER_ACCENT, READER_DIM_LEVELS } from './readerTheme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Reader'>;
 type ReaderMode = 'paged' | 'webtoon';
@@ -101,6 +118,8 @@ type ReaderMode = 'paged' | 'webtoon';
 export function ReaderScreen({ route, navigation }: Props) {
   const { bookId, title, seriesId, guide } = route.params;
   const { api, credentials } = useAuth();
+  const queryClient = useQueryClient();
+  const isFocused = useIsFocused();
   const insets = useSafeAreaInsets();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const pagedRef = useRef<PagedReaderRef>(null);
@@ -131,7 +150,10 @@ export function ReaderScreen({ route, navigation }: Props) {
   const sessionStartRef = useRef(Date.now());
   const sessionTurnsRef = useRef(0);
   const incognitoRef = useRef(false);
+  const lastReportedRef = useRef<number | null>(null);
   const { record, progress } = useOfflineBook(bookId);
+  const offlineRecords = useOfflineRecords();
+  const { offline } = useOfflineState();
 
   const seriesQuery = useQuery({
     queryKey: ['series', seriesId],
@@ -282,6 +304,8 @@ export function ReaderScreen({ route, navigation }: Props) {
   }, [bookQuery.data, pages.length, pendingStart]);
 
   const currentIndex = activePageIndex ?? initialIndex;
+  const realCurrentIndex = clampRealPageIndex(currentIndex, pages.length);
+  const isEndScreen = isReaderEndIndex(currentIndex, pages.length);
   const credentialsBaseUrl = credentials?.baseUrl;
   useEffect(() => {
     if (record || !credentials || pages.length === 0) {
@@ -292,38 +316,68 @@ export function ReaderScreen({ route, navigation }: Props) {
       authHeader: getAuthHeader(credentials),
       bookId,
       pages,
-      fromIndex: currentIndex + 1,
+      fromIndex: realCurrentIndex + 1,
       count: 3,
       onReady: () => setPrefetchTick(tick => tick + 1),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentIndex, pages.length, record, credentialsBaseUrl, bookId]);
+  }, [realCurrentIndex, pages.length, record, credentialsBaseUrl, bookId]);
 
   const doublePage = resolveDoublePage(pageLayout, screenWidth, screenHeight);
   const readingGroups = useMemo(
-    () => buildReadingGroups(pages, doublePage, splitSpreads, rtl),
+    () => buildReadingGroups(pages, doublePage, splitSpreads, rtl, true),
     [pages, doublePage, splitSpreads, rtl],
   );
 
-  const isAtEnd = pages.length > 0 && (activePageIndex ?? initialIndex) === pages.length - 1;
   const nextBookQuery = useQuery({
     queryKey: [
       'reader',
       'next',
       bookId,
       guide ? `guide:${guide.readListId}` : `series:${seriesId}`,
+      offline ? 'offline' : 'online',
     ],
-    queryFn: () => getNextBook({ api: api!, bookId, seriesId, guide }),
-    enabled: !!api && isAtEnd,
+    queryFn: () => {
+      const cachedGuideBooks = guide
+        ? queryClient.getQueryData<Book[]>(['readlist', guide.readListId, 'books'])
+        : undefined;
+      return getNextBook({
+        api: api ?? null,
+        bookId,
+        seriesId,
+        guide,
+        offline,
+        guideBookIds: cachedGuideBooks?.map(book => book.id),
+      });
+    },
+    enabled: isEndScreen && (offline || !!api),
     retry: false,
     gcTime: 0,
     staleTime: 0,
   });
-  const nextBook = isAtEnd ? nextBookQuery.data : undefined;
+  const nextBook = isEndScreen ? nextBookQuery.data : undefined;
+  const inProgressQuery = useQuery({
+    queryKey: ['reader', 'in-progress', bookId, offline ? 'offline' : 'online'],
+    queryFn: async () => {
+      if (offline) {
+        const [offlineBooks, pending] = await Promise.all([
+          getOfflineRecords(),
+          getAllPendingProgress(),
+        ]);
+        const cachedInProgress =
+          queryClient.getQueryData<Page<Book>>(['home', 'in-progress'])?.content ?? [];
+        return getOfflineBooksInProgress(offlineBooks, pending, bookId, cachedInProgress);
+      }
+      const page = await getBooksInProgress(api!, 10);
+      return page.content.filter(book => book.id !== bookId);
+    },
+    enabled: isEndScreen && (offline || !!api),
+    retry: false,
+    gcTime: 0,
+    staleTime: 0,
+  });
 
   const [autoNext, setAutoNext] = useState(false);
-  const [countdown, setCountdown] = useState<number | null>(null);
-  const [autoNextCancelled, setAutoNextCancelled] = useState(false);
   useEffect(() => {
     getAutoNextEnabled().then(setAutoNext);
   }, []);
@@ -351,24 +405,17 @@ export function ReaderScreen({ route, navigation }: Props) {
       setVolumeKeysEnabled(false);
     };
   }, [volumePageTurn, readerMode]);
-  const shouldCountdown = autoNext && isAtEnd && !!nextBook && !autoNextCancelled;
-  useEffect(() => {
-    if (!shouldCountdown) {
-      setCountdown(null);
-      return;
-    }
-    setCountdown(5);
-    const timer = setInterval(() => {
-      setCountdown(value => (value === null || value <= 0 ? value : value - 1));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [shouldCountdown, nextBook?.id]);
-  useEffect(() => {
-    if (countdown === 0 && nextBook) {
-      navigation.replace('Reader', nextReaderParams(nextBook, guide));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [countdown]);
+  const { countdown, cancel: cancelCountdown } = useEndCountdown({
+    enabled: autoNext,
+    atEnd: isEndScreen && !!nextBook,
+    nextId: nextBook?.id,
+    focused: isFocused,
+    onDone: () => {
+      if (nextBook) {
+        navigation.replace('Reader', nextReaderParams(nextBook, guide));
+      }
+    },
+  });
 
   // Un capítulo descargado se abre aunque no haya conexión con el servidor.
   const waitingForServer = !record && (bookQuery.isLoading || pagesQuery.isLoading);
@@ -393,13 +440,14 @@ export function ReaderScreen({ route, navigation }: Props) {
   }
 
   const activeIndex = activePageIndex ?? initialIndex;
+  const realActiveIndex = clampRealPageIndex(activeIndex, pages.length);
   const authHeader = getAuthHeader(credentials);
   const currentGroupIndex = findSlotGroupIndex(readingGroups, activeIndex);
   const pageLabel =
     readerMode === 'paged'
-      ? getReadingGroupPageLabel(readingGroups, activeIndex, pages.length)
+      ? getReadingGroupPageLabel(readingGroups, realActiveIndex, pages.length)
       : pages.length > 0
-        ? `${activeIndex + 1} / ${pages.length}`
+        ? `${realActiveIndex + 1} / ${pages.length}`
         : '0 / 0';
   const activeGroupIndex =
     readerMode === 'paged' && pagedGroup && pagedGroup.count === readingGroups.length
@@ -409,30 +457,75 @@ export function ReaderScreen({ route, navigation }: Props) {
   const canNext =
     readerMode === 'paged'
       ? activeGroupIndex < readingGroups.length - 1
-      : activeIndex < pages.length - 1;
+      : activeIndex < pages.length;
   const bookTitle = bookQuery.data?.metadata.title || title;
-  const nextBookText = nextBook
-    ? getComicText(nextBook, {
+  const currentBook = bookQuery.data ?? (record ? offlineRecordToBook(record) : undefined);
+  const currentBookText = currentBook
+    ? getComicText(currentBook, {
+        series: currentBook.seriesId === seriesId ? seriesQuery.data : undefined,
+      })
+    : getComicText({ title, name: title });
+  const finishedLabel = getFinishedLabel(currentBookText);
+  const nextRecord = nextBook
+    ? offlineRecords.find(item => item.bookId === nextBook.id)
+    : undefined;
+  const nextBookInfo = nextBook
+    ? buildNextBookInfo({
+        book: nextBook,
         series: nextBook.seriesId === seriesId ? seriesQuery.data : undefined,
+        downloaded: !!nextRecord,
+        record: nextRecord,
+        baseUrl: credentials.baseUrl,
       })
     : undefined;
-  const nextBookName = nextBook
-    ? nextBookText?.seriesName || nextBookText?.title || nextBook.metadata.title || nextBook.name
-    : '';
-  const nextBookSubtitle = [nextBookText?.volumeLabel, nextBookText?.years].filter(Boolean).join(' · ');
+  const inProgressBooks = inProgressQuery.data ?? [];
+  const inProgressItems = inProgressBooks.map(book =>
+    makeInProgressCoverItem({
+      book,
+      record: offlineRecords.find(item => item.bookId === book.id),
+      baseUrl: credentials.baseUrl,
+      onPress: () =>
+        navigation.navigate('Comic', {
+          bookId: book.id,
+          title: book.metadata.title || book.name,
+        }),
+    }),
+  );
+  const nextStatus = nextBookQuery.isError
+    ? 'error'
+    : nextBookQuery.isPending
+      ? 'loading'
+      : nextBookInfo
+        ? 'ready'
+        : 'none';
+  const inProgressStatus = inProgressQuery.isError
+    ? 'error'
+    : inProgressQuery.isPending
+      ? 'loading'
+      : 'ready';
 
   incognitoRef.current = incognito;
 
   const handlePageIndexChange = (pageIndex: number) => {
-    if (!incognito && pageIndex !== activeIndex) {
+    const move = resolveReaderMove({
+      previousIndex: activeIndex,
+      nextIndex: pageIndex,
+      pageCount: pages.length,
+      lastReportedIndex: lastReportedRef.current,
+      incognito,
+    });
+    if (move.countTurn) {
       recordPageTurn();
       sessionTurnsRef.current += 1;
-      reportPage(pageIndex);
+    }
+    if (move.reportPageIndex !== undefined) {
+      reportPage(move.reportPageIndex);
+      lastReportedRef.current = move.reportPageIndex;
     }
     setActivePageIndex(pageIndex);
   };
 
-  const pagesLeft = pages.length - activeIndex - 1;
+  const pagesLeft = pages.length - realActiveIndex - 1;
   const minutesElapsed = (Date.now() - sessionStartRef.current) / 60000;
   const pagesPerMinute =
     minutesElapsed >= 2 && sessionTurnsRef.current >= 3 ? sessionTurnsRef.current / minutesElapsed : null;
@@ -443,10 +536,10 @@ export function ReaderScreen({ route, navigation }: Props) {
         ? `~${Math.ceil(pagesLeft / pagesPerMinute)} min restantes`
         : `${pagesLeft} páginas restantes`;
 
-  const isBookmarked = bookmarks.some(bookmark => bookmark.pageIndex === activeIndex);
+  const isBookmarked = bookmarks.some(bookmark => bookmark.pageIndex === realActiveIndex);
 
   const onToggleBookmark = async () => {
-    await toggleBookmark(bookId, activeIndex);
+    await toggleBookmark(bookId, realActiveIndex);
     setBookmarks(await getBookmarks(bookId));
   };
 
@@ -468,7 +561,7 @@ export function ReaderScreen({ route, navigation }: Props) {
       pagedRef.current?.turnPage(step);
       return;
     }
-    const target = Math.min(pages.length - 1, Math.max(0, activeIndex + step));
+    const target = Math.min(pages.length, Math.max(0, activeIndex + step));
     if (target !== activeIndex) {
       webtoonRef.current?.goToPage(target);
     }
@@ -510,7 +603,7 @@ export function ReaderScreen({ route, navigation }: Props) {
   };
 
   const savePage = async () => {
-    const page = pages[activeIndex];
+    const page = pages[realActiveIndex];
     if (!page || saving) {
       return;
     }
@@ -559,6 +652,53 @@ export function ReaderScreen({ route, navigation }: Props) {
     deleteOfflineBook(bookId);
   };
 
+  const renderEndPage = (onEdgeTap?: (xRatio: number) => void) => (
+    <EndScreen
+      finishedLabel={finishedLabel}
+      onEdgeTap={onEdgeTap}
+      topInset={insets.top}
+      bottomInset={insets.bottom}
+      leftInset={insets.left}
+      rightInset={insets.right}
+      onClose={() => navigation.goBack()}
+      nextStatus={nextStatus}
+      nextBook={nextBookInfo}
+      noNextMessage={
+        guide ? 'No hay más cómics en esta guía.' : 'No hay más cómics en esta serie.'
+      }
+      onRetryNext={() => {
+        nextBookQuery.refetch();
+      }}
+      onReadNext={() => {
+        if (nextBook) {
+          navigation.replace('Reader', nextReaderParams(nextBook, guide));
+        }
+      }}
+      onViewSeries={
+        nextBook && nextBook.seriesId
+          ? () =>
+              navigation.navigate('Series', {
+                seriesId: nextBook.seriesId,
+                title: nextBookInfo?.seriesTitle || nextBook.metadata.title || nextBook.name,
+              })
+          : undefined
+      }
+      countdown={countdown}
+      onCancelCountdown={cancelCountdown}
+      inProgressStatus={inProgressStatus}
+      inProgressItems={inProgressItems}
+      inProgressEmptyMessage={
+        offline
+          ? 'No tienes lecturas a medias entre las descargas.'
+          : 'No tienes otras lecturas a medias.'
+      }
+      onRetryInProgress={() => {
+        inProgressQuery.refetch();
+      }}
+      onOpenLibrary={() => returnToLibrary(navigation)}
+    />
+  );
+
   return (
     <View style={[styles.container, { backgroundColor }]}>
 
@@ -583,6 +723,7 @@ export function ReaderScreen({ route, navigation }: Props) {
             )
           }
           onTapCenter={() => setShowOverlay(v => !v)}
+          renderEndPage={renderEndPage}
         />
       ) : (
         <WebtoonReader
@@ -593,6 +734,7 @@ export function ReaderScreen({ route, navigation }: Props) {
           initialPageIndex={initialIndex}
           onPageIndexChange={handlePageIndexChange}
           onTapCenter={() => setShowOverlay(v => !v)}
+          renderEndPage={renderEndPage}
         />
       )}
 
@@ -603,42 +745,7 @@ export function ReaderScreen({ route, navigation }: Props) {
         />
       )}
 
-      {isAtEnd && nextBook && (
-        <View style={[styles.nextCard, { bottom: insets.bottom + 120 }]}>
-          <View style={styles.nextCover}>
-            <CoverImage uri={bookThumbnailUrl(credentials.baseUrl, nextBook.id)} style={styles.nextCoverImage} />
-          </View>
-          <View style={styles.nextInfo}>
-            <Text style={styles.nextLabel}>
-              {countdown !== null ? `SIGUIENTE EN ${countdown} s` : 'SIGUIENTE'}
-            </Text>
-            <Text style={styles.nextTitle} numberOfLines={2}>
-              {nextBookName}
-            </Text>
-            {!!nextBookSubtitle && (
-              <Text style={styles.nextSubtitle} numberOfLines={1}>
-                {nextBookSubtitle}
-              </Text>
-            )}
-            <TouchableOpacity accessibilityRole="button"
-              style={styles.nextButton}
-              onPress={() => navigation.replace('Reader', nextReaderParams(nextBook, guide))}>
-              <Text style={styles.nextButtonText}>Leer ▸</Text>
-            </TouchableOpacity>
-            {countdown !== null && (
-              <TouchableOpacity
-                onPress={() => setAutoNextCancelled(true)}
-                accessibilityRole="button"
-                accessibilityLabel="Cancelar apertura automática del siguiente número"
-                style={styles.nextCancel}>
-                <Text style={styles.nextCancelText}>Cancelar</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        </View>
-      )}
-
-      {showOverlay && (
+      {showOverlay && !isEndScreen && (
         <>
           <ReaderTopBar
             title={title}
@@ -653,7 +760,7 @@ export function ReaderScreen({ route, navigation }: Props) {
           />
           <ReaderBottomBar
             pageCount={pages.length}
-            activeIndex={activeIndex}
+            activeIndex={realActiveIndex}
             pageLabel={pageLabel}
             timeLeftLabel={timeLeftLabel}
             rtl={rtl}
@@ -696,7 +803,7 @@ export function ReaderScreen({ route, navigation }: Props) {
         bookTitle={bookTitle}
         book={bookQuery.data}
         pageCount={pages.length}
-        activeIndex={activeIndex}
+        activeIndex={realActiveIndex}
         isBookmarked={isBookmarked}
         bookmarks={bookmarks}
         downloadProgress={progress}
@@ -759,7 +866,7 @@ export function ReaderScreen({ route, navigation }: Props) {
         visible={showPageGrid}
         onClose={() => setShowPageGrid(false)}
         pages={pages}
-        activeIndex={activeIndex}
+        activeIndex={realActiveIndex}
         topInset={insets.top}
         leftInset={insets.left}
         rightInset={insets.right}
@@ -802,30 +909,4 @@ const styles = StyleSheet.create({
     bottom: 0,
     backgroundColor: '#000',
   },
-  nextCard: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    flexDirection: 'row',
-    backgroundColor: 'rgba(28,28,30,0.95)',
-    borderRadius: 14,
-    padding: 10,
-  },
-  nextCover: { width: 70, aspectRatio: 2 / 3, borderRadius: 6, overflow: 'hidden' },
-  nextCoverImage: { width: '100%', height: '100%' },
-  nextInfo: { flex: 1, marginLeft: 12, justifyContent: 'center' },
-  nextLabel: { color: READER_HIGHLIGHT, fontSize: 11, fontWeight: '700' },
-  nextTitle: { color: '#fff', fontSize: 15, fontWeight: '600', marginTop: 2 },
-  nextSubtitle: { color: '#c7c7d1', fontSize: 13, fontWeight: '600', marginTop: 2 },
-  nextButton: {
-    alignSelf: 'flex-start',
-    marginTop: 8,
-    backgroundColor: READER_ACCENT,
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-  },
-  nextButtonText: { color: '#fff', fontWeight: '700', fontSize: 13 },
-  nextCancel: { alignSelf: 'flex-start', marginTop: 6, paddingVertical: 4 },
-  nextCancelText: { color: '#8e8e93', fontSize: 13 },
 });

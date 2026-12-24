@@ -1,5 +1,5 @@
-import React, { forwardRef, useImperativeHandle, useRef } from 'react';
-import { FlatList, Image, TouchableOpacity, useWindowDimensions } from 'react-native';
+import React, { forwardRef, useImperativeHandle, useMemo, useRef } from 'react';
+import { FlatList, Image, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import type { ListViewToken as ViewToken } from '@react-native/virtualized-lists';
 import { BookPage } from '@shared/types/komga';
 import { PageSource } from '../types';
@@ -17,17 +17,44 @@ interface Props {
   initialPageIndex: number;
   onPageIndexChange: (pageIndex: number) => void;
   onTapCenter: () => void;
+  renderEndPage?: (onEdgeTap?: (xRatio: number) => void) => React.ReactElement;
 }
 
+type WebtoonItem = { kind: 'page'; page: BookPage } | { kind: 'end' };
+
 export const WebtoonReader = forwardRef<WebtoonReaderRef, Props>(function WebtoonReaderImpl(
-  { pages, getPageSource, backgroundColor, initialPageIndex, onPageIndexChange, onTapCenter },
+  {
+    pages,
+    getPageSource,
+    backgroundColor,
+    initialPageIndex,
+    onPageIndexChange,
+    onTapCenter,
+    renderEndPage,
+  },
   ref,
 ) {
-  const { width: SCREEN_W } = useWindowDimensions();
-  const listRef = useRef<FlatList<BookPage>>(null);
+  const { width: SCREEN_W, height: SCREEN_H } = useWindowDimensions();
+  const listRef = useRef<FlatList<WebtoonItem>>(null);
+  const hasEndPage = !!renderEndPage && pages.length > 0;
+  const data = useMemo<WebtoonItem[]>(
+    () => [
+      ...pages.map(page => ({ kind: 'page' as const, page })),
+      ...(hasEndPage ? [{ kind: 'end' as const }] : []),
+    ],
+    [pages, hasEndPage],
+  );
+  const pageCountRef = useRef(pages.length);
+  pageCountRef.current = pages.length;
+  const onPageIndexChangeRef = useRef(onPageIndexChange);
+  onPageIndexChangeRef.current = onPageIndexChange;
 
   useImperativeHandle(ref, () => ({
     goToPage: (pageIndex: number) => {
+      if (hasEndPage && pageIndex >= pageCountRef.current) {
+        listRef.current?.scrollToEnd({ animated: true });
+        return;
+      }
       listRef.current?.scrollToIndex({ index: pageIndex, animated: true });
     },
   }));
@@ -38,15 +65,15 @@ export const WebtoonReader = forwardRef<WebtoonReaderRef, Props>(function Webtoo
     }
     const topMost = viewableItems[0].index;
     if (topMost !== null && topMost !== undefined) {
-      onPageIndexChange(topMost);
+      onPageIndexChangeRef.current(topMost);
     }
   }).current;
 
   return (
     <FlatList
       ref={listRef}
-      data={pages}
-      keyExtractor={page => String(page.number)}
+      data={data}
+      keyExtractor={item => (item.kind === 'end' ? 'end' : String(item.page.number))}
       initialScrollIndex={initialPageIndex > 0 ? initialPageIndex : undefined}
       onScrollToIndexFailed={info => {
         // Sin layout exacto de cada imagen, el salto inicial es una
@@ -59,11 +86,17 @@ export const WebtoonReader = forwardRef<WebtoonReaderRef, Props>(function Webtoo
       viewabilityConfig={{ itemVisiblePercentThreshold: 60 }}
       onViewableItemsChanged={onViewableItemsChanged}
       renderItem={({ item }) => {
-        const aspect = item.width && item.height ? item.height / item.width : FALLBACK_ASPECT;
+        if (item.kind === 'end') {
+          return (
+            <View style={{ width: SCREEN_W, height: SCREEN_H }}>{renderEndPage?.()}</View>
+          );
+        }
+        const page = item.page;
+        const aspect = page.width && page.height ? page.height / page.width : FALLBACK_ASPECT;
         return (
           <TouchableOpacity accessibilityRole="button" activeOpacity={1} onPress={onTapCenter}>
             <Image
-              source={getPageSource(item)}
+              source={getPageSource(page)}
               style={{ width: SCREEN_W, height: SCREEN_W * aspect, backgroundColor }}
               resizeMode="contain"
             />
