@@ -24,9 +24,15 @@ import { refreshHomeOnFocus } from './homeRefresh';
 import { useOfflineMode } from '@features/offline/offlineMode';
 import { useOfflineRecords } from '@features/offline/useOfflineBook';
 import { localPageUri } from '@features/offline/offlineStore';
+import { getOfflineRecordText } from '@features/offline/offlineNaming';
 import { SeriesGridItem } from '@features/library/components/SeriesGridItem';
 import { useGridColumns } from '@shared/utils/useGridColumns';
 import { getComicText, getSeriesText } from '@shared/utils/comicNaming';
+
+function joinLabels(...parts: Array<string | undefined>): string | undefined {
+  const joined = parts.filter(Boolean).join(' · ');
+  return joined || undefined;
+}
 
 function OnlineHome({ navigation }: HomeScreenProps) {
   const { api, credentials } = useAuth();
@@ -118,7 +124,7 @@ function OnlineHome({ navigation }: HomeScreenProps) {
     return {
       id: book.id,
       title: text.seriesName || text.title || book.metadata.title || book.name,
-      subtitle: text.volumeLabel,
+      subtitle: joinLabels(text.volumeLabel, text.years),
       coverUri: bookThumbnailUrl(baseUrl, book.id),
       stack: { seriesId: book.seriesId, fromBookId: book.id },
       onPress: () => openReader(book),
@@ -130,7 +136,7 @@ function OnlineHome({ navigation }: HomeScreenProps) {
     return {
       id: book.id,
       title: text.seriesName || text.title || book.metadata.title || book.name,
-      subtitle: text.volumeLabel,
+      subtitle: joinLabels(text.volumeLabel, text.years),
       coverUri: bookThumbnailUrl(baseUrl, book.id),
       stack: { seriesId: book.seriesId, fromBookId: book.id },
       onPress: () => openReader(book),
@@ -143,7 +149,7 @@ function OnlineHome({ navigation }: HomeScreenProps) {
     return {
       id: book.id,
       title,
-      subtitle: text.volumeLabel,
+      subtitle: joinLabels(text.volumeLabel, text.years),
       coverUri: bookThumbnailUrl(baseUrl, book.id),
       onPress: () => openSeries(book.seriesId, title),
     };
@@ -156,7 +162,7 @@ function OnlineHome({ navigation }: HomeScreenProps) {
       id: series.id,
       title: text.name || series.metadata.title || series.name,
       coverUri: seriesCoverUri(baseUrl, series.id),
-      subtitle: [text.years, newLabel].filter(Boolean).join(' · '),
+      subtitle: joinLabels(text.years, newLabel),
       subtitleTone: 'progress' as const,
       stack: { seriesId: series.id },
       onPress: () => openSeries(series.id, text.name || series.metadata.title || series.name),
@@ -214,7 +220,7 @@ function OnlineHome({ navigation }: HomeScreenProps) {
                   <View style={[styles.heroFill, { width: `${heroRatio * 100}%`, backgroundColor: colors.progress }]} />
                 </View>
                 <Text style={[typography.caption, { color: colors.secondaryLabel, marginTop: spacing.xs }]}>
-                  {heroText?.volumeLabel ? `${heroText.volumeLabel} · ` : ''}Página {heroPage} de {heroTotal}
+                  {joinLabels(heroText?.volumeLabel, heroText?.years, `Página ${heroPage} de ${heroTotal}`)}
                 </Text>
                 <View
                   style={[
@@ -302,16 +308,16 @@ function OfflineHome({ navigation }: HomeScreenProps) {
   const records = useOfflineRecords();
 
   const items = records.map(record => {
-    const text = getComicText({ title: record.title });
-    const title = text.title || record.title;
+    const text = getOfflineRecordText(record);
     return {
       id: record.bookId,
-      title,
+      title: text.title,
+      subtitle: text.subtitle,
       coverUri: record.pages[0] ? localPageUri(record.bookId, record.pages[0]) : '',
       onPress: () =>
         navigation.navigate('Reader', {
           bookId: record.bookId,
-          title,
+          title: record.title,
           seriesId: record.seriesId ?? '',
         }),
     };

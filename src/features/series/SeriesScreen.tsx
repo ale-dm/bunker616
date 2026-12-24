@@ -217,6 +217,10 @@ export function SeriesScreen({ route, navigation }: Props) {
           seriesId,
           serverId: credentials.id,
           title: book.metadata.title || book.name,
+          seriesTitle: book.seriesTitle || seriesQuery.data?.metadata.title || title,
+          number: book.metadata.number,
+          oneshot: book.oneshot === true,
+          tags: book.metadata.tags ?? [],
           pages,
         });
         setSeriesDownload({ done: index + 1, total: pending.length });

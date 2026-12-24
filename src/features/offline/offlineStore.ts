@@ -19,6 +19,12 @@ export interface OfflineBookRecord {
   serverId?: string;
   autoDownloaded?: boolean;
   title: string;
+  // Datos para nombrar el número sin conexión. Las descargas antiguas no los
+  // traen y se siguen leyendo como antes.
+  seriesTitle?: string;
+  number?: string;
+  oneshot?: boolean;
+  tags?: string[];
   pages: BookPage[];
   bytes: number;
   downloadedAt: number;
@@ -159,6 +165,10 @@ interface DownloadParams {
   serverId?: string;
   autoDownloaded?: boolean;
   title: string;
+  seriesTitle?: string;
+  number?: string;
+  oneshot?: boolean;
+  tags?: string[];
   pages: BookPage[];
 }
 
@@ -190,6 +200,10 @@ async function runDownload({
   serverId,
   autoDownloaded,
   title,
+  seriesTitle,
+  number,
+  oneshot,
+  tags,
   pages,
 }: DownloadParams) {
   // Una descarga automática nunca debe pisar (ni borrar si falla) una manual
@@ -225,6 +239,10 @@ async function runDownload({
       serverId,
       autoDownloaded: autoDownloaded === true,
       title,
+      seriesTitle,
+      number: number ?? '',
+      oneshot: oneshot === true,
+      tags: tags ?? [],
       pages,
       bytes,
       downloadedAt: Date.now(),

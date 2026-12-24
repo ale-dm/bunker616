@@ -89,7 +89,7 @@ iOS (#17), EPUB (#19) y más tests (#20). Cada tarea ya añade los suyos.
 
 Lo que las tareas de arriba pueden usar. Cada PR añade aquí lo suyo.
 
-- **Nombres de cómic y serie** (#113): `src/shared/utils/comicNaming.ts` (`getComicText`, `getSeriesText`, `splitNameYears`) devuelve nombre sin años, años aparte, «Tomo N» / «Nº N», cuántos tiene y progreso. Acepta datos parciales; ya se usa en Inicio y en la tarjeta del siguiente número del lector.
+- **Nombres de cómic y serie** (#113): `src/shared/utils/comicNaming.ts` (`getComicText`, `getSeriesText`, `splitNameYears`) devuelve nombre sin años, años aparte, «Tomo N» / «Nº N», cuántos tiene y progreso. Acepta datos parciales; ya se usa en Inicio y en la tarjeta del siguiente número del lector. En sin conexión, `getOfflineRecordText` (`src/features/offline/offlineNaming.ts`) usa los campos opcionales del registro de descarga.
 - **Portadas** (#106): `CoverImage`, en `src/shared/components/`, reserva el hueco y entra con un fundido. Toda portada nueva pasa por ella.
 - **Rejillas** (#128): el número de columnas sale de `useGridColumns`; la rejilla se vuelve a montar cuando cambia, y hay un test que lo vigila.
 - **Sigue leyendo** (#87): `getOnDeck` y `getBooksInProgress`, en `src/shared/api/komga.ts`.

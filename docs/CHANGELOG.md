@@ -5,8 +5,9 @@ Cambios por fecha, lo más nuevo arriba. Lo publicado en cada versión está en 
 ## 2026-12-24 (serie y «Tomo N» o «Nº N»)
 
 - Nueva pieza común en `src/shared/utils/comicNaming.ts`: separa los años entre paréntesis del nombre de una serie (también `(2024-Actual)` → «2024 – hoy» y respeta otros paréntesis), decide «Tomo N» o «Nº N» según las etiquetas `tomo` / `grapa` o, sin ellas, a partir de 81 páginas, deja sin número los `oneshot`, cuenta tomos, números o cómics y calcula el progreso («62 %» en tomos, «Quedan 8 págs.» en números). Tolera datos parciales de descargas antiguas sin enseñar «undefined» (#113).
-- Se aplica en Inicio y en la tarjeta del siguiente número al final del lector, sin peticiones nuevas al servidor. Los tipos de Komga aceptan ya `metadata.tags`, `seriesTitle`, `oneshot` y `booksMetadata.tags` como opcionales.
-- Tests nuevos en `__tests__/comicNaming.test.ts`; `nice -n 19 npm run check -- --maxWorkers=2` en verde: tipos, lint sin errores (quedan avisos antiguos) y 116 tests.
+- Se aplica en Inicio y en la tarjeta del siguiente número al final del lector (serie y «Tomo N» / «Nº N» en textos separados para que el número no se pierda), sin peticiones nuevas al servidor. Los años se enseñan aparte debajo del nombre en las series de la rejilla y junto al número o año en el resto. Los tipos de Komga aceptan ya `metadata.tags`, `seriesTitle`, `oneshot` y `booksMetadata.tags` como opcionales.
+- Las descargas nuevas guardan serie, número, `oneshot` y etiquetas en el registro de `bunker616.offlineBooks` para que Inicio sin conexión muestre la serie y el tomo o número; las antiguas sin esos campos se siguen leyendo y enseñan su título tal cual, sin cambiar claves ni la copia de seguridad.
+- Tests nuevos en `__tests__/comicNaming.test.ts`, `__tests__/offlineNaming.test.ts` y `__tests__/autoDownload.test.ts` (descarga nueva y descarga antigua); `nice -n 19 npm run check -- --maxWorkers=2` en verde: tipos, lint sin errores (quedan avisos antiguos) y 121 tests.
 
 ## 2026-12-24 (plan con contexto)
 

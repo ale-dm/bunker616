@@ -21,7 +21,9 @@ export function SeriesGridItem({ series, onPress, columns = 3 }: Props) {
   }
   const hasProgress = series.booksInProgressCount > 0;
   const badgeCount = hasProgress ? series.booksInProgressCount : series.booksUnreadCount;
-  const seriesName = getSeriesText(series).name || series.metadata.title || series.name;
+  const seriesText = getSeriesText(series);
+  const seriesName = seriesText.name || series.metadata.title || series.name;
+  const seriesYears = seriesText.years;
   const readPercent =
     series.booksCount > 0
       ? Math.min(100, Math.round((series.booksReadCount / series.booksCount) * 100))
@@ -49,6 +51,13 @@ export function SeriesGridItem({ series, onPress, columns = 3 }: Props) {
         style={[typography.footnote, { color: colors.label, marginTop: spacing.xs }]}>
         {seriesName}
       </Text>
+      {!!seriesYears && (
+        <Text
+          numberOfLines={1}
+          style={[typography.caption, { color: colors.secondaryLabel, marginTop: spacing.xs }]}>
+          {seriesYears}
+        </Text>
+      )}
     </TouchableOpacity>
   );
 }

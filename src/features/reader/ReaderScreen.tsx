@@ -411,11 +411,10 @@ export function ReaderScreen({ route, navigation }: Props) {
   const progressRatio = pages.length > 0 ? (activeIndex + 1) / pages.length : 0;
   const bookTitle = bookQuery.data?.metadata.title || title;
   const nextBookText = nextBook ? getComicText(nextBook, { series: seriesQuery.data }) : undefined;
-  const nextBookHeading = nextBook
-    ? `${nextBookText?.seriesName || nextBookText?.title || nextBook.metadata.title || nextBook.name}${
-        nextBookText?.volumeLabel ? `\n${nextBookText.volumeLabel}` : ''
-      }`
+  const nextBookName = nextBook
+    ? nextBookText?.seriesName || nextBookText?.title || nextBook.metadata.title || nextBook.name
     : '';
+  const nextBookSubtitle = [nextBookText?.volumeLabel, nextBookText?.years].filter(Boolean).join(' · ');
 
   incognitoRef.current = incognito;
 
@@ -512,6 +511,10 @@ export function ReaderScreen({ route, navigation }: Props) {
       seriesId,
       serverId: credentials.id,
       title: bookTitle,
+      seriesTitle: bookQuery.data?.seriesTitle || seriesQuery.data?.metadata.title,
+      number: bookQuery.data?.metadata.number,
+      oneshot: bookQuery.data?.oneshot === true,
+      tags: bookQuery.data?.metadata.tags ?? [],
       pages: pagesQuery.data,
     }).catch(error =>
       Alert.alert(
@@ -572,8 +575,13 @@ export function ReaderScreen({ route, navigation }: Props) {
               {countdown !== null ? `SIGUIENTE EN ${countdown} s` : 'SIGUIENTE'}
             </Text>
             <Text style={styles.nextTitle} numberOfLines={2}>
-              {nextBookHeading}
+              {nextBookName}
             </Text>
+            {!!nextBookSubtitle && (
+              <Text style={styles.nextSubtitle} numberOfLines={1}>
+                {nextBookSubtitle}
+              </Text>
+            )}
             <TouchableOpacity accessibilityRole="button"
               style={styles.nextButton}
               onPress={() =>
@@ -1135,6 +1143,7 @@ const styles = StyleSheet.create({
   nextInfo: { flex: 1, marginLeft: 12, justifyContent: 'center' },
   nextLabel: { color: READER_HIGHLIGHT, fontSize: 11, fontWeight: '700' },
   nextTitle: { color: '#fff', fontSize: 15, fontWeight: '600', marginTop: 2 },
+  nextSubtitle: { color: '#c7c7d1', fontSize: 13, fontWeight: '600', marginTop: 2 },
   nextButton: {
     alignSelf: 'flex-start',
     marginTop: 8,
