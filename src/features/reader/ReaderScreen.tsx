@@ -13,7 +13,6 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { RootStackParamList } from '@navigation/types';
 import { useAuth } from '@features/auth/AuthContext';
 import { getAuthHeader } from '@shared/api/client';
@@ -50,6 +49,7 @@ import { EndScreen } from './components/EndScreen';
 import { PageGridSheet } from './components/PageGridSheet';
 import { MoreSheet } from './components/MoreSheet';
 import { SettingsSheet } from './components/SettingsSheet';
+import { ReaderSurface } from './components/ReaderSurface';
 import { useReaderProgress } from './hooks/useReaderProgress';
 import { useEndCountdown } from './hooks/useEndCountdown';
 import { returnToLibrary } from './readerNavigation';
@@ -393,15 +393,6 @@ export function ReaderScreen({ route, navigation }: Props) {
       ? dynamicColor ?? DYNAMIC_FALLBACK_COLOR
       : READER_BACKGROUND_COLORS[background];
   const pageBackgroundColor = background === 'dynamic' ? 'transparent' : backgroundColor;
-  const animatedBackground = useSharedValue(backgroundColor);
-  const backgroundStyle = useAnimatedStyle(() => ({ backgroundColor: animatedBackground.value }));
-  useEffect(() => {
-    if (background === 'dynamic') {
-      animatedBackground.value = withTiming(backgroundColor, { duration: 350 });
-    } else {
-      animatedBackground.value = backgroundColor;
-    }
-  }, [animatedBackground, backgroundColor, background]);
 
   const nextBookQuery = useQuery({
     queryKey: [
@@ -769,8 +760,7 @@ export function ReaderScreen({ route, navigation }: Props) {
   );
 
   return (
-    <Animated.View
-      style={[styles.container, { backgroundColor }, background === 'dynamic' && backgroundStyle]}>
+    <ReaderSurface background={background} color={backgroundColor}>
 
       {readerMode === 'paged' ? (
         <PagedReader
@@ -946,12 +936,11 @@ export function ReaderScreen({ route, navigation }: Props) {
           goToPage(index);
         }}
       />
-    </Animated.View>
+    </ReaderSurface>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
   loaderContainer: {
     flex: 1,
     backgroundColor: '#000',
