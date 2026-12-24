@@ -230,6 +230,7 @@ describe('CoverRow y SectionTitle', () => {
 
   it('en móvil mantiene 112 y en tableta crece como la cuadrícula', () => {
     expect(getCoverRowWidth(390, 3, layout)).toBe(layout.coverWidth);
+    expect(getCoverRowWidth(411, 3, layout)).toBe(layout.coverWidth);
     expect(getCoverRowWidth(900, 6, layout)).toBeGreaterThan(layout.coverWidth);
     const tree = render(
       <CoverRow title="Fila" items={[{ id: '1', coverUri: '', title: 'La Zarpa' }]} />,

@@ -80,6 +80,30 @@ jest.mock('../src/shared/components', () => {
     ErrorState: () => null,
     SectionTitle: ({ title }: { title: string }) =>
       mockReact.createElement(Text, null, title),
+    LargeCard: ({
+      primaryAction,
+      secondaryAction,
+    }: {
+      primaryAction: { label: string; accessibilityLabel?: string; onPress: () => void };
+      secondaryAction?: { label: string; accessibilityLabel?: string; onPress: () => void };
+    }) =>
+      mockReact.createElement(
+        View,
+        null,
+        [primaryAction, secondaryAction]
+          .filter(Boolean)
+          .map(action =>
+            mockReact.createElement(
+              TouchableOpacity,
+              {
+                key: action!.label,
+                accessibilityLabel: action!.accessibilityLabel ?? action!.label,
+                onPress: action!.onPress,
+              },
+              mockReact.createElement(Text, null, action!.label),
+            ),
+          ),
+      ),
   };
 });
 
@@ -205,29 +229,45 @@ describe('portadas de Inicio', () => {
     return tree;
   }
 
-  it('«Seguir leyendo» abre el lector y las portadas de los raíles abren la ficha', async () => {
+  it('la tarjeta abre el lector y la ficha; la fila abre la ficha y no repite la tarjeta', async () => {
     const tree = await renderHome();
 
-    const hero = tree.root
+    const primary = tree.root
       .findAll(
         node =>
-          typeof node.props.accessibilityLabel === 'string' &&
-          node.props.accessibilityLabel.includes('Página 12 de 28') &&
+          node.props.accessibilityLabel === 'Seguir leyendo Serie A' &&
           typeof node.props.onPress === 'function',
       )
       .at(-1);
-    expect(hero).toBeDefined();
-    act(() => hero!.props.onPress());
+    expect(primary).toBeDefined();
+    act(() => primary!.props.onPress());
     expect(navigation.navigate).toHaveBeenCalledWith('Reader', {
       bookId: 'b1',
       title: 'El faro',
       seriesId: 's1',
     });
 
+    const secondary = tree.root
+      .findAll(
+        node =>
+          node.props.accessibilityLabel === 'Ver ficha de Serie A' &&
+          typeof node.props.onPress === 'function',
+      )
+      .at(-1);
+    act(() => secondary!.props.onPress());
+    expect(navigation.navigate).toHaveBeenLastCalledWith('Comic', {
+      bookId: 'b1',
+      title: 'El faro',
+    });
+
+    expect(
+      tree.root.findAll(node => node.props.accessibilityLabel === 'row Seguir leyendo b1'),
+    ).toHaveLength(0);
+
     const row = tree.root
       .findAll(
         node =>
-          node.props.accessibilityLabel === 'row En curso b2' &&
+          node.props.accessibilityLabel === 'row Seguir leyendo b2' &&
           typeof node.props.onPress === 'function',
       )
       .at(-1);
@@ -240,7 +280,7 @@ describe('portadas de Inicio', () => {
     const onDeck = tree.root
       .findAll(
         node =>
-          node.props.accessibilityLabel === 'row A continuación b3' &&
+          node.props.accessibilityLabel === 'row Seguir leyendo b3' &&
           typeof node.props.onPress === 'function',
       )
       .at(-1);
@@ -250,18 +290,9 @@ describe('portadas de Inicio', () => {
       title: 'A continuación',
     });
 
-    const finished = tree.root
-      .findAll(
-        node =>
-          node.props.accessibilityLabel === 'row Terminadas recientemente b4' &&
-          typeof node.props.onPress === 'function',
-      )
-      .at(-1);
-    act(() => finished!.props.onPress());
-    expect(navigation.navigate).toHaveBeenLastCalledWith('Comic', {
-      bookId: 'b4',
-      title: 'Terminado',
-    });
+    expect(
+      tree.root.findAll(node => node.props.accessibilityLabel === 'row Terminadas recientemente b4'),
+    ).toHaveLength(0);
     act(() => tree.unmount());
   });
 });

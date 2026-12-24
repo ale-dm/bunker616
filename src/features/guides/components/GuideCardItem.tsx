@@ -11,14 +11,21 @@ import { GuideCard } from '@shared/components';
 import { ReadList } from '@shared/types/komga';
 import { parseGuideName } from '../guideText';
 
+export interface GuideCardDetails {
+  readCount?: number;
+  hasOwnCover?: boolean;
+}
+
 interface Props {
   guide: ReadList;
   onPress: () => void;
+  /** Datos ya cargados por la pantalla que la pinta (Inicio, #116). */
+  details?: GuideCardDetails;
 }
 
 // Tarjeta de una guía de Komga: cuenta los leídos con una petición ligera y
 // usa la portada propia si existe; si no, tres portadas de sus cómics.
-export function GuideCardItem({ guide, onPress }: Props) {
+export function GuideCardItem({ guide, onPress, details }: Props) {
   const { api, credentials } = useAuth();
   const baseUrl = credentials?.baseUrl ?? '';
   const totalCount = guide.bookIds.length;
@@ -36,14 +43,15 @@ export function GuideCardItem({ guide, onPress }: Props) {
         hasOwnCover: posters.length > 0,
       };
     },
-    enabled: !!api,
+    enabled: !!api && !details,
     retry: false,
     staleTime: 60_000,
   });
 
-  const readCount = detailsQuery.data?.readCount;
+  const cardDetails = details ?? detailsQuery.data;
+  const readCount = cardDetails?.readCount;
   const coverUri =
-    detailsQuery.data?.hasOwnCover && baseUrl
+    cardDetails?.hasOwnCover && baseUrl
       ? readListThumbnailUrl(baseUrl, guide.id)
       : undefined;
   const comicCoverUris = baseUrl
