@@ -94,6 +94,7 @@ export function LoginScreen({ onSuccess, editingServer, reason }: Props) {
             ]}
             placeholder="https://komga.midominio.com"
             placeholderTextColor={colors.tertiaryLabel}
+            accessibilityLabel="URL del servidor"
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="url"
@@ -118,6 +119,7 @@ export function LoginScreen({ onSuccess, editingServer, reason }: Props) {
             ]}
             placeholder="usuario@ejemplo.com"
             placeholderTextColor={colors.tertiaryLabel}
+            accessibilityLabel="Email"
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="email-address"
@@ -142,6 +144,7 @@ export function LoginScreen({ onSuccess, editingServer, reason }: Props) {
             ]}
             placeholder="••••••••"
             placeholderTextColor={colors.tertiaryLabel}
+            accessibilityLabel="Contraseña"
             secureTextEntry
             value={password}
             onChangeText={setPassword}

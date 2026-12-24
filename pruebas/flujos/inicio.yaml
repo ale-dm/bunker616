@@ -1,0 +1,186 @@
+appId: com.comicreader
+---
+- launchApp:
+    clearState: true
+    label: "Abrir la app sin sesión"
+- extendedWaitUntil:
+    visible: "Conéctate a tu servidor Komga"
+    timeout: 20000
+    label: "Ver la pantalla de entrada"
+- tapOn:
+    text: "URL del servidor"
+    label: "Tocar la URL del servidor"
+- inputText:
+    text: "http://10.0.2.2:25600"
+    label: "Escribir la URL del Komga de prueba"
+- hideKeyboard:
+    label: "Cerrar el teclado tras la URL"
+- tapOn:
+    text: "Email"
+    label: "Tocar el email"
+- inputText:
+    text: "lector@bunker616.test"
+    label: "Escribir el email de prueba"
+- hideKeyboard:
+    label: "Cerrar el teclado tras el email"
+- tapOn:
+    text: "Contraseña"
+    label: "Tocar la contraseña"
+- inputText:
+    text: "clave-de-pruebas-616"
+    label: "Escribir la contraseña correcta"
+- hideKeyboard:
+    label: "Cerrar el teclado tras la contraseña correcta"
+- tapOn:
+    text: "Conectar"
+    label: "Conectar con el Komga de prueba"
+- extendedWaitUntil:
+    visible: "BUNKER616"
+    timeout: 30000
+    label: "Esperar a que abra Inicio"
+- extendedWaitUntil:
+    visible: "Página 4 de 10"
+    timeout: 30000
+    label: "Esperar la tarjeta de lo último leído"
+- assertVisible:
+    text: "BUNKER616"
+    label: "Ver la cabecera BUNKER616"
+- assertNotVisible:
+    text: "Buscar"
+    label: "Inicio sin botón Buscar"
+- assertVisible:
+    text: "Los guardianes del faro"
+    label: "Ver la serie en la tarjeta"
+- assertVisible:
+    text: "Tomo 2"
+    label: "Ver el tomo en la tarjeta"
+- assertVisible:
+    text: "Página 4 de 10"
+    label: "Ver la página en curso en la tarjeta"
+- assertVisible:
+    text: "Seguir leyendo Los guardianes del faro"
+    label: "Ver el botón de leer la tarjeta"
+- assertVisible:
+    text: "Ver ficha de Los guardianes del faro"
+    label: "Ver el botón de ficha de la tarjeta"
+- assertNotVisible:
+    text: "Algo ha fallado"
+    label: "Inicio sin pantalla de error"
+- takeScreenshot:
+    path: "01-inicio-tarjeta"
+    label: "Captura de la tarjeta de Inicio"
+- scrollUntilVisible:
+    element:
+      text: "Noche de faros, Nº 2, Sin leer, Siguiente"
+    direction: DOWN
+    visibilityPercentage: 100
+    label: "Buscar la fila Seguir leyendo"
+- assertVisible:
+    text: "Seguir leyendo"
+    label: "Ver la sección Seguir leyendo"
+- assertVisible:
+    text: "Noche de faros, Nº 2, Sin leer, Siguiente"
+    label: "Ver el siguiente en Seguir leyendo"
+- assertVisible:
+    text: "Siguiente"
+    label: "Ver la etiqueta Siguiente"
+- swipe:
+    direction: UP
+    duration: 400
+    label: "Bajar para ver la fila Seguir leyendo completa"
+- takeScreenshot:
+    path: "02-inicio-seguir-leyendo"
+    label: "Captura de Seguir leyendo"
+- scrollUntilVisible:
+    element:
+      text: "Guías de lectura"
+    direction: DOWN
+    centerElement: true
+    label: "Bajar hasta Guías de lectura"
+- assertVisible:
+    text: "Guías de lectura"
+    label: "Ver la sección Guías de lectura"
+- assertVisible:
+    text: "El faro de Mara, Personaje, 1 de 3 leídos"
+    label: "Ver la guía de lo último leído"
+- assertVisible:
+    text: "La gran marea, Evento, 1 de 3 leídos"
+    label: "Ver la segunda guía"
+- takeScreenshot:
+    path: "03-inicio-guias"
+    label: "Captura de Guías de lectura"
+- scrollUntilVisible:
+    element:
+      text: "Los guardianes del faro, Tomo 2, 2 de 3, Vas por aquí"
+    direction: DOWN
+    centerElement: true
+    label: "Bajar hasta Sigue con la guía"
+- assertVisible:
+    text: "Sigue con El faro de Mara"
+    label: "Ver la sección Sigue con"
+- assertVisible:
+    text: "Los guardianes del faro, Tomo 2, 2 de 3, Vas por aquí"
+    label: "Ver la guía elegida en el cómic actual"
+- assertVisible:
+    text: "Vas por aquí"
+    label: "Ver la etiqueta Vas por aquí"
+- assertVisible:
+    text: "2 de 3"
+    label: "Ver la posición en la guía"
+- takeScreenshot:
+    path: "04-inicio-sigue-con"
+    label: "Captura de Sigue con"
+- scrollUntilVisible:
+    element:
+      text: "Seguir leyendo Los guardianes del faro"
+    direction: UP
+    visibilityPercentage: 100
+    label: "Volver arriba a la tarjeta"
+- tapOn:
+    text: "Seguir leyendo Los guardianes del faro"
+    label: "Abrir el lector desde la tarjeta"
+- tapOn:
+    text: "Got it"
+    optional: true
+    label: "Cerrar el aviso de pantalla completa si aparece"
+- tapOn:
+    text: "Entendido"
+    optional: true
+    label: "Cerrar la ayuda de gestos si aparece"
+- extendedWaitUntil:
+    visible: "El faro de Mara"
+    timeout: 20000
+    label: "Esperar a que abra el lector"
+- assertVisible:
+    text: "4 / 10"
+    label: "Ver la página en la que se quedó"
+- takeScreenshot:
+    path: "05-inicio-lector"
+    label: "Captura del lector antes de pasar página"
+- tapOn:
+    point: "90%,50%"
+    label: "Tocar el borde derecho para pasar página"
+- extendedWaitUntil:
+    visible: "5 / 10"
+    timeout: 5000
+    label: "Comprobar que ha pasado a la página 5"
+- takeScreenshot:
+    path: "06-inicio-lector-pagina"
+    label: "Captura del lector en la página 5"
+- tapOn:
+    text: "‹ Volver"
+    label: "Volver de la lectura a Inicio"
+- extendedWaitUntil:
+    visible: "BUNKER616"
+    timeout: 20000
+    label: "Esperar a que vuelva a Inicio"
+- extendedWaitUntil:
+    visible: "Página 5 de 10"
+    timeout: 15000
+    label: "Comprobar que la tarjeta guarda la página leída"
+- assertNotVisible:
+    text: "Algo ha fallado"
+    label: "Inicio sin pantalla de error al volver"
+- takeScreenshot:
+    path: "07-inicio-vuelta"
+    label: "Captura de Inicio tras volver de leer"
