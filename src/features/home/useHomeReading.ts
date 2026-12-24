@@ -2,6 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@features/auth/AuthContext';
 import { getBooksInProgress, getBooksRead, getOnDeck } from '@shared/api/komga';
 
+// 50 leídos recientes: una sola petición y espacio para no perder una guía a
+// medias cuando se terminan cómics de otras cosas.
+export const HOME_RECENT_READ_LIMIT = 50;
+
 // Las consultas de «Seguir leyendo» las comparten la tarjeta, la fila y
 // «Más de»: la misma queryKey hace que React Query pida una sola vez.
 export function useHomeReading() {
@@ -23,7 +27,7 @@ export function useHomeReading() {
 
   const readQuery = useQuery({
     queryKey: ['home', 'read'],
-    queryFn: () => getBooksRead(api!, 10),
+    queryFn: () => getBooksRead(api!, HOME_RECENT_READ_LIMIT),
     enabled: !!api,
     retry: false,
   });

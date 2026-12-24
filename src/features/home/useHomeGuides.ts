@@ -27,7 +27,7 @@ function keepPreviousGuide(
 // con un máximo de intentos fijo.
 export function useHomeGuides() {
   const { api } = useAuth();
-  const { inProgress, readBooks } = useHomeReading();
+  const { inProgress, readBooks, inProgressQuery, readQuery } = useHomeReading();
 
   const query = useQuery({
     queryKey: ['readlists'],
@@ -46,6 +46,10 @@ export function useHomeGuides() {
     [entries],
   );
   const attemptIds = attempts.map(entry => entry.guide.id);
+  // No se piden los cómics hasta que la lista y lo último leído (en curso y
+  // terminados) han terminado, bien o mal: si no, se elegiría una guía y
+  // saltaría a otra en cuanto llegara la otra consulta.
+  const ready = !query.isLoading && !inProgressQuery.isLoading && !readQuery.isLoading;
 
   const continueQuery = useQuery({
     queryKey: ['readlists', 'home', 'continue', ...attemptIds],
@@ -63,9 +67,9 @@ export function useHomeGuides() {
       }
       return null;
     },
-    enabled: !!api && attempts.length > 0,
+    enabled: !!api && attempts.length > 0 && ready,
     retry: false,
-    placeholderData: attempts.length > 0 ? keepPreviousGuide : undefined,
+    placeholderData: attempts.length > 0 && ready ? keepPreviousGuide : undefined,
   });
 
   return {

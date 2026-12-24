@@ -9,7 +9,7 @@ import {
   getBooksRead,
   getOnDeck,
 } from '../src/shared/api/komga';
-import { Book, ReadList } from '../src/shared/types/komga';
+import { Book, Page, ReadList } from '../src/shared/types/komga';
 import { getContinueGuideItems, MAX_CONTINUE_GUIDE_ATTEMPTS } from '../src/features/home/homeData';
 import { useHomeGuides } from '../src/features/home/useHomeGuides';
 
@@ -132,6 +132,15 @@ async function waitForText(
   return probeText(tree);
 }
 
+async function waitFor(check: () => boolean) {
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    await flush();
+    if (check()) {
+      return;
+    }
+  }
+}
+
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (error: unknown) => void;
@@ -172,6 +181,7 @@ describe('guías de Inicio sin pedir todas', () => {
     const { tree } = renderProbe();
     const text = await waitForText(tree, value => value.includes(`continue=g${count}:`));
     expect(text).toContain(`continue=g${count}:${latestId}@1/1*`);
+    expect(mockGetBooksRead).toHaveBeenCalledWith(expect.anything(), 50);
     const counts = {
       total:
         mockGetAllReadLists.mock.calls.length +
@@ -225,6 +235,62 @@ describe('guías de Inicio sin pedir todas', () => {
     act(() => tree.unmount());
   });
 
+  it('espera a los leídos antes de pedir los cómics de la guía más reciente', async () => {
+    mockGetAllReadLists.mockResolvedValue([
+      guide('g1', ['b1']),
+      guide('g2', ['b2', 'b3']),
+    ]);
+    mockGetBooksInProgress.mockResolvedValue(
+      page([book('b1', { page: 3, readDate: '2026-12-20T10:00:00.000Z' })]),
+    );
+    const read = deferred<Page<Book>>();
+    mockGetBooksRead.mockReturnValue(read.promise);
+    mockGetAllReadListBooks.mockImplementation(async (_api: unknown, readListId: string) => {
+      if (readListId === 'g2') {
+        return [book('b2', { completed: true }), book('b3')];
+      }
+      return [book('b1', { page: 3 })];
+    });
+
+    const { tree } = renderProbe();
+    await waitForText(tree, value => value.includes('guides=g1,g2'));
+    expect(probeText(tree)).toContain('continue=none');
+    expect(mockGetAllReadListBooks).not.toHaveBeenCalled();
+
+    await act(async () => {
+      read.resolve(page([book('b2', { completed: true, readDate: '2026-12-24T10:00:00.000Z' })]));
+    });
+    const text = await waitForText(tree, value => value.includes('continue=g2:'));
+    expect(text).toContain('guides=g2,g1');
+    expect(text).toContain('continue=g2:b3@2/2*');
+    expect(mockGetAllReadListBooks.mock.calls.map(call => call[1])).toEqual(['g2']);
+    act(() => tree.unmount());
+  });
+
+  it('si falla lo que está en curso sigue con los leídos', async () => {
+    mockGetAllReadLists.mockResolvedValue([
+      guide('g1', ['b1']),
+      guide('g2', ['b2', 'b3']),
+    ]);
+    mockGetBooksInProgress.mockRejectedValue(new Error('sin conexión'));
+    mockGetBooksRead.mockResolvedValue(
+      page([book('b2', { completed: true, readDate: '2026-12-24T10:00:00.000Z' })]),
+    );
+    mockGetAllReadListBooks.mockImplementation(async (_api: unknown, readListId: string) => {
+      if (readListId === 'g2') {
+        return [book('b2', { completed: true }), book('b3')];
+      }
+      return [book('b1')];
+    });
+
+    const { tree } = renderProbe();
+    const text = await waitForText(tree, value => value.includes('continue=g2:'));
+    expect(text).toContain('guides=g2,g1');
+    expect(text).toContain('continue=g2:b3@2/2*');
+    expect(mockGetAllReadListBooks.mock.calls.map(call => call[1])).toEqual(['g2']);
+    act(() => tree.unmount());
+  });
+
   it('si la primera candidata está terminada prueba la siguiente', async () => {
     mockGetAllReadLists.mockResolvedValue([
       guide('g1', ['b1']),
@@ -269,7 +335,11 @@ describe('guías de Inicio sin pedir todas', () => {
     ]);
 
     const { tree } = renderProbe();
-    const text = await waitForText(tree, value => value.includes('|errors='));
+    await waitFor(
+      () => mockGetAllReadListBooks.mock.calls.length >= MAX_CONTINUE_GUIDE_ATTEMPTS,
+    );
+    await flush();
+    const text = probeText(tree);
     expect(text).toContain('continue=none');
     expect(text).toContain('guides=g1,g2,g3,g4,g5,g6,g7,g8,g9,g10');
     expect(mockGetAllReadListBooks).toHaveBeenCalledTimes(MAX_CONTINUE_GUIDE_ATTEMPTS);

@@ -225,26 +225,12 @@ function isBookStarted(book: Book): boolean {
   );
 }
 
-export function isGuideStarted(entry: HomeGuideEntry): boolean {
-  if (entry.started) {
-    return true;
-  }
-  if ((entry.readCount ?? 0) > 0) {
-    return true;
-  }
-  return (entry.books ?? []).some(isBookStarted);
-}
-
 export function isGuideInProgress(entry: HomeGuideEntry): boolean {
   const books = entry.books;
   if (!books || books.length === 0 || !books.some(isBookStarted)) {
     return false;
   }
   return books.some(book => book.readProgress?.completed !== true);
-}
-
-export function getContinueGuide(entries: readonly HomeGuideEntry[]): HomeGuideEntry | undefined {
-  return sortGuidesRecentFirst(entries).find(isGuideInProgress);
 }
 
 export interface ContinueGuideItem {

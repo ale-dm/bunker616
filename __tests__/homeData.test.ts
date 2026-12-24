@@ -1,11 +1,11 @@
 import { Book, ReadList } from '../src/shared/types/komga';
 import {
   buildHomeGuideEntries,
-  getContinueGuide,
   getContinueGuideCandidates,
   getContinueGuideItems,
   getContinueReadingBooks,
   HomeGuideEntry,
+  isGuideInProgress,
   isRecentlyTouched,
   selectHeroBook,
   sortGuidesRecentFirst,
@@ -106,18 +106,16 @@ describe('guías de Inicio', () => {
       'alfabetica',
     ]);
 
-    const withBooks = entries.map(entry =>
-      entry.guide.id === 'ultima'
-        ? {
-            ...entry,
-            books: [
-              book('c', { completed: true, readDate: daysAgo(10) }),
-              book('d', { page: 5, readDate: daysAgo(1) }),
-            ],
-          }
-        : entry,
-    );
-    expect(getContinueGuide(withBooks)?.guide.id).toBe('ultima');
+    const ultima = entries.find(entry => entry.guide.id === 'ultima')!;
+    expect(
+      isGuideInProgress({
+        ...ultima,
+        books: [
+          book('c', { completed: true, readDate: daysAgo(10) }),
+          book('d', { page: 5, readDate: daysAgo(1) }),
+        ],
+      }),
+    ).toBe(true);
   });
 
   it('si lo último leído está en varias guías a medias gana la de más cómics recientes y, si empatan, la más corta', () => {
@@ -138,7 +136,7 @@ describe('guías de Inicio', () => {
     ]);
   });
 
-  it('una guía terminada no se elige y sin ninguna a medias no hay candidata', () => {
+  it('una guía terminada no está a medias y una empezada sí', () => {
     const finished: HomeGuideEntry = {
       guide: guide('terminada', ['c', 'd']),
       totalCount: 2,
@@ -149,7 +147,7 @@ describe('guías de Inicio', () => {
         book('d', { completed: true, readDate: daysAgo(1) }),
       ],
     };
-    expect(getContinueGuide([finished])).toBeUndefined();
+    expect(isGuideInProgress(finished)).toBe(false);
 
     const inProgress: HomeGuideEntry = {
       guide: guide('empezada', ['c', 'd', 'e']),
@@ -162,7 +160,7 @@ describe('guías de Inicio', () => {
         book('e'),
       ],
     };
-    expect(getContinueGuide([finished, inProgress])?.guide.id).toBe('empezada');
+    expect(isGuideInProgress(inProgress)).toBe(true);
   });
 
   it('«Sigue con» empieza en el primer sin terminar y conserva la posición en la guía', () => {
