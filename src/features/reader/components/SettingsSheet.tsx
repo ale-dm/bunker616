@@ -21,6 +21,7 @@ const BACKGROUND_LABELS: Record<ReaderBackground, string> = {
   black: 'Negro',
   sepia: 'Sepia',
   white: 'Blanco',
+  dynamic: 'Dinámico',
 };
 
 interface Props {
@@ -194,7 +195,7 @@ export function SettingsSheet({
 
             <Text style={[typography.captionStrong, styles.settingsGroup]}>FONDO</Text>
             <View style={styles.settingsChips}>
-              {(['black', 'sepia', 'white'] as ReaderBackground[]).map(mode => (
+              {(['black', 'sepia', 'white', 'dynamic'] as ReaderBackground[]).map(mode => (
                 <ReaderChip
                   key={mode}
                   label={BACKGROUND_LABELS[mode]}

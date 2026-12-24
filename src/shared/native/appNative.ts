@@ -7,6 +7,7 @@ interface AppNativeModule {
   setImmersive(enabled: boolean): void;
   showNotification(id: number, title: string, body: string): void;
   isUnmeteredNetwork(): Promise<boolean>;
+  getPageEdgeColor(source: string, authorization: string): Promise<string>;
 }
 
 // Solo existe en Android; en otras plataformas (o si el módulo no se ha
@@ -53,6 +54,26 @@ export async function isUnmeteredNetwork(): Promise<boolean | null> {
   }
   try {
     return await native.isUnmeteredNetwork();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Color (#RRGGBB) medio de los bordes de una página: URL con Authorization o
+ * ruta local reducida en Kotlin. Devuelve null si no hay módulo, falla o la
+ * imagen no se puede leer; nunca registra la cabecera ni la dirección.
+ */
+export async function getPageEdgeColor(
+  source: string,
+  authorization = '',
+): Promise<string | null> {
+  if (!native?.getPageEdgeColor) {
+    return null;
+  }
+  try {
+    const color = await native.getPageEdgeColor(source, authorization);
+    return typeof color === 'string' && /^#[0-9A-Fa-f]{6}$/.test(color) ? color : null;
   } catch {
     return null;
   }
