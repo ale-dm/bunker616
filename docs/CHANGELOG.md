@@ -2,6 +2,11 @@
 
 Cambios por fecha, lo más nuevo arriba. Lo publicado en cada versión está en las [Releases](https://github.com/ale-dm/bunker616/releases).
 
+## 2026-12-24 (la ficha no repite la serie con número suelto)
+
+- La ficha de un cómic ya no repite el nombre de la serie cuando el título es la serie seguida del número del cómic sin «nº», «Tomo», «Vol.» ni «#»: «Punisher 2099 1» de la serie «Punisher 2099» deja solo «PUNISHER 2099 Nº 1» arriba, y en un tomo queda «Tomo N» debajo. El número final solo se quita si coincide con el del cómic: «Punisher 2099» en la serie «Punisher» o «Punisher 2099 2» en «Punisher 2099» se conservan, y las series que acaban en número siguen bien (#150).
+- Tests nuevos en `__tests__/comicDetail.test.ts` (número suelto en número y tomo, serie que acaba en número y número final distinto al del cómic); `nice -n 19 npm run check -- --maxWorkers=2` en verde: tipos, lint sin errores (quedan 71 avisos antiguos) y 263 tests.
+
 ## 2026-12-24 (la ficha deja de repetir la serie)
 
 - La ficha de un cómic ya no repite el nombre de la serie en el título cuando el cómic se llama igual, sin tener en cuenta mayúsculas, tildes, signos, años entre paréntesis ni el número final («nº 1», «Tomo 1», «Vol. 1», «#1»): en un tomo queda «Tomo N» debajo y en un número solo la línea de arriba. Un título que dice algo más se conserva entero; sin serie, en un one-shot o en una descarga sin conexión sigue habiendo título y la línea de arriba nunca queda vacía (#143).
