@@ -22,7 +22,6 @@ El plan: qué toca, en qué orden y qué necesita saber quien lo encarga. Actual
 
 | Issue | Qué deja para las siguientes | Dónde empieza | A tener en cuenta |
 |---|---|---|---|
-| #113 Serie y «Tomo N» o «Nº N» | La función con los textos de cualquier cómic o serie. La usan todas las pantallas nuevas | `src/shared/utils/`; se aplica en `HomeScreen` y en el final del lector | Solo textos, sin tocar el aspecto. Komga manda las etiquetas en `metadata.tags`, que aún no está en `src/shared/types/komga.ts` |
 | #114 Colores, letra, fondo y barra | Tema, fondo común y las cuatro pestañas | `src/shared/theme/`, `src/navigation/RootNavigator.tsx` | El degradado va con `backgroundImage`, sin librería: hay que verlo en un móvil antes de seguir. «Explorar» abre el buscador actual hasta #122 |
 | #115 Portadas, filas y tarjeta grande | Las piezas con las que se monta todo lo demás | `src/shared/components/` (`MediaCard`, `MediaRail`, `StackedCover`, `SectionHeader`) | Conservar `CoverImage` y su carga sin parpadeos (#106) y el arreglo de las rejillas al girar (#128) |
 | #103 Guías y colecciones de Komga | Llamadas a listas y colecciones, y la pantalla de una guía | `git show 81c7e89` tiene el código que se quitó; `src/shared/api/komga.ts` | Solo leerlas. «El siguiente» de una guía lo usan después #116 y #105 |
@@ -90,6 +89,7 @@ iOS (#17), EPUB (#19) y más tests (#20). Cada tarea ya añade los suyos.
 
 Lo que las tareas de arriba pueden usar. Cada PR añade aquí lo suyo.
 
+- **Nombres de cómic y serie** (#113): `src/shared/utils/comicNaming.ts` (`getComicText`, `getSeriesText`, `splitNameYears`) devuelve nombre sin años, años aparte, «Tomo N» / «Nº N», cuántos tiene y progreso. Acepta datos parciales; ya se usa en Inicio y en la tarjeta del siguiente número del lector. En sin conexión, `getOfflineRecordText` (`src/features/offline/offlineNaming.ts`) usa los campos opcionales del registro de descarga.
 - **Portadas** (#106): `CoverImage`, en `src/shared/components/`, reserva el hueco y entra con un fundido. Toda portada nueva pasa por ella.
 - **Rejillas** (#128): el número de columnas sale de `useGridColumns`; la rejilla se vuelve a montar cuando cambia, y hay un test que lo vigila.
 - **Sigue leyendo** (#87): `getOnDeck` y `getBooksInProgress`, en `src/shared/api/komga.ts`.

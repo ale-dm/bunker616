@@ -43,6 +43,9 @@ export interface Series {
   booksReadCount: number;
   booksUnreadCount: number;
   booksInProgressCount: number;
+  booksMetadata?: {
+    tags?: string[];
+  };
   metadata: {
     title: string;
     summary?: string;
@@ -51,6 +54,7 @@ export interface Series {
     publisher?: string;
     ageRating?: number | null;
     language?: string;
+    tags?: string[];
   };
 }
 
@@ -65,9 +69,11 @@ export interface BookPage {
 export interface Book {
   id: string;
   seriesId: string;
+  seriesTitle?: string;
   libraryId: string;
   name: string;
   number: number;
+  oneshot?: boolean;
   created?: string;
   media: {
     status: string;
@@ -80,6 +86,7 @@ export interface Book {
     releaseDate?: string;
     summary?: string;
     authors?: Author[];
+    tags?: string[];
   };
   readProgress?: ReadProgress;
 }
