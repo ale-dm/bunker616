@@ -11,6 +11,7 @@ const mockAuth: any = {
 };
 let mockOfflineBook: any = { record: undefined, progress: undefined };
 let mockPendingProgress: any;
+let mockFocusCallback: (() => void | (() => void)) | undefined;
 
 jest.mock('../src/shared/theme', () => {
   const { darkColors, lightColors } = require('../src/shared/theme/colors');
@@ -52,6 +53,12 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
+jest.mock('@react-navigation/native', () => ({
+  useFocusEffect: (callback: () => void | (() => void)) => {
+    mockFocusCallback = callback;
+  },
+}));
+
 jest.mock('@features/auth/AuthContext', () => ({
   useAuth: () => mockAuth,
 }));
@@ -91,6 +98,7 @@ jest.mock('@features/sync/progressQueue', () => ({
   getPendingProgress: jest.fn(() => Promise.resolve(mockPendingProgress)),
   enqueueProgress: jest.fn(() => Promise.resolve()),
   discardPendingProgress: jest.fn(() => Promise.resolve()),
+  waitForProgressSaves: jest.fn(() => Promise.resolve()),
 }));
 
 import { ComicScreen } from '../src/features/comic/ComicScreen';
@@ -98,6 +106,7 @@ import { downloadBook, deleteOfflineBook } from '../src/features/offline/offline
 import {
   enqueueProgress,
   discardPendingProgress,
+  waitForProgressSaves,
 } from '../src/features/sync/progressQueue';
 import { getBookPages, searchBooks, updateReadProgress } from '../src/shared/api/komga';
 import { Book } from '../src/shared/types/komga';
@@ -163,6 +172,9 @@ async function renderComic(params: { bookId: string; title?: string; guide?: { r
       />,
     );
   });
+  act(() => {
+    mockFocusCallback?.();
+  });
   return { tree, navigation };
 }
 
@@ -180,10 +192,12 @@ describe('ComicScreen', () => {
     };
     mockOfflineBook = { record: undefined, progress: undefined };
     mockPendingProgress = undefined;
+    mockFocusCallback = undefined;
     for (const key of Object.keys(mockQueries)) {
       delete mockQueries[key];
     }
-    mockQueryClient.invalidateQueries.mockClear();
+    mockQueryClient.invalidateQueries.mockReset();
+    mockQueryClient.invalidateQueries.mockResolvedValue(undefined);
     alertSpy.mockClear();
     (downloadBook as jest.Mock).mockClear();
     (deleteOfflineBook as jest.Mock).mockClear();
@@ -193,6 +207,8 @@ describe('ComicScreen', () => {
     (updateReadProgress as jest.Mock).mockClear();
     (enqueueProgress as jest.Mock).mockClear();
     (discardPendingProgress as jest.Mock).mockClear();
+    (waitForProgressSaves as jest.Mock).mockReset();
+    (waitForProgressSaves as jest.Mock).mockResolvedValue(undefined);
   });
 
   afterAll(() => {
@@ -251,25 +267,71 @@ describe('ComicScreen', () => {
     act(() => tree.unmount());
   });
 
-  it('marca leído y no leído y descarga o borra la descarga', async () => {
+  it('marca leído y no leído sin dejar un valor local que tape al servidor', async () => {
     const book = makeBook({
       readProgress: { page: 12, completed: false },
       metadata: { ...makeBook().metadata, summary: undefined, notableEntities: [] },
     });
     mockQueries[JSON.stringify(['book', 'b1'])] = queryResult(book);
     const { tree, navigation } = await renderComic();
+    const rerender = () =>
+      tree.update(
+        <ComicScreen
+          navigation={navigation as never}
+          route={{ params: { bookId: 'b1' } } as never}
+        />,
+      );
 
     await act(async () => {
-      findPressable(tree, 'Marcar como leído')!.props.onPress();
+      await findPressable(tree, 'Marcar como leído')!.props.onPress();
     });
     expect(updateReadProgress).toHaveBeenCalledWith({}, 'b1', { page: 28, completed: true });
     expect(discardPendingProgress).toHaveBeenCalledWith('b1');
-    expect(findPressable(tree, 'Marcar como no leído')).toBeDefined();
 
-    await act(async () => {
-      findPressable(tree, 'Marcar como no leído')!.props.onPress();
+    // Tras enviar con éxito manda el servidor, no un valor local viejo.
+    mockQueries[JSON.stringify(['book', 'b1'])] = queryResult({
+      ...book,
+      readProgress: { page: 4, completed: false },
     });
-    expect(updateReadProgress).toHaveBeenLastCalledWith({}, 'b1', { page: 0, completed: false });
+    await act(async () => {
+      rerender();
+    });
+    expect(findPressable(tree, 'Seguir por la página 4')).toBeDefined();
+    expect(findPressable(tree, 'Marcar como leído')).toBeDefined();
+
+    mockQueries[JSON.stringify(['book', 'b1'])] = queryResult({
+      ...book,
+      readProgress: { page: 28, completed: true },
+    });
+    await act(async () => {
+      rerender();
+    });
+    expect(findPressable(tree, 'Marcar como no leído')).toBeDefined();
+    await act(async () => {
+      await findPressable(tree, 'Marcar como no leído')!.props.onPress();
+    });
+    expect(updateReadProgress).toHaveBeenLastCalledWith({}, 'b1', {
+      page: 0,
+      completed: false,
+    });
+
+    mockQueries[JSON.stringify(['book', 'b1'])] = queryResult({
+      ...book,
+      readProgress: { page: 0, completed: false },
+    });
+    await act(async () => {
+      rerender();
+    });
+    expect(findPressable(tree, 'Marcar como leído')).toBeDefined();
+    act(() => tree.unmount());
+  });
+
+  it('descarga o borra la descarga', async () => {
+    const book = makeBook({
+      metadata: { ...makeBook().metadata, summary: undefined, notableEntities: [] },
+    });
+    mockQueries[JSON.stringify(['book', 'b1'])] = queryResult(book);
+    const { tree, navigation } = await renderComic();
 
     await act(async () => {
       await findPressable(tree, 'Descargar')!.props.onPress();
@@ -316,6 +378,105 @@ describe('ComicScreen', () => {
     });
     expect(deleteOfflineBook).toHaveBeenCalledWith('b1');
     expect(navigation.goBack).not.toHaveBeenCalled();
+    act(() => tree.unmount());
+  });
+
+  it('al recuperar el foco relee los pendientes y refresca el cómic', async () => {
+    mockQueries[JSON.stringify(['book', 'b1'])] = queryResult(
+      makeBook({
+        readProgress: { page: 12, completed: false },
+        metadata: { ...makeBook().metadata, summary: undefined },
+      }),
+    );
+    const { tree } = await renderComic();
+    expect(findPressable(tree, 'Seguir por la página 12')).toBeDefined();
+
+    mockPendingProgress = { page: 20, completed: false };
+    mockQueryClient.invalidateQueries.mockClear();
+    await act(async () => {
+      mockFocusCallback?.();
+      await new Promise<void>(resolve => setTimeout(() => resolve(), 0));
+    });
+    expect(waitForProgressSaves).toHaveBeenCalledWith('b1');
+    expect(mockQueryClient.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ['book', 'b1'],
+    });
+    expect(findPressable(tree, 'Seguir por la página 20')).toBeDefined();
+    act(() => tree.unmount());
+  });
+
+  it('no pisa la página recién leída con la respuesta anterior mientras el lector guarda', async () => {
+    mockQueries[JSON.stringify(['book', 'b1'])] = queryResult(
+      makeBook({
+        readProgress: { page: 12, completed: false },
+        metadata: { ...makeBook().metadata, summary: undefined },
+      }),
+    );
+    const { tree, navigation } = await renderComic();
+    let resolveSave!: () => void;
+    (waitForProgressSaves as jest.Mock).mockImplementationOnce(
+      () =>
+        new Promise<void>(resolve => {
+          resolveSave = () => resolve();
+        }),
+    );
+    mockPendingProgress = undefined;
+    mockQueryClient.invalidateQueries.mockClear();
+
+    act(() => {
+      mockFocusCallback?.();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(mockQueryClient.invalidateQueries).not.toHaveBeenCalledWith({
+      queryKey: ['book', 'b1'],
+    });
+    expect(findPressable(tree, 'Seguir por la página 12')).toBeDefined();
+
+    mockQueries[JSON.stringify(['book', 'b1'])] = queryResult(
+      makeBook({
+        readProgress: { page: 20, completed: false },
+        metadata: { ...makeBook().metadata, summary: undefined },
+      }),
+    );
+    await act(async () => {
+      resolveSave();
+      await new Promise<void>(resolve => setTimeout(() => resolve(), 0));
+    });
+    expect(mockQueryClient.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ['book', 'b1'],
+    });
+    await act(async () => {
+      tree.update(
+        <ComicScreen
+          navigation={navigation as never}
+          route={{ params: { bookId: 'b1' } } as never}
+        />,
+      );
+    });
+    expect(findPressable(tree, 'Seguir por la página 20')).toBeDefined();
+    expect(findPressable(tree, 'Seguir por la página 12')).toBeUndefined();
+    act(() => tree.unmount());
+  });
+
+  it('pinta la cabecera de pestañas aunque solo haya una', async () => {
+    mockQueries[JSON.stringify(['book', 'b1'])] = queryResult(
+      makeBook({ metadata: { ...makeBook().metadata, summary: undefined, authors: [] } }),
+    );
+    mockQueries[JSON.stringify(['book', 'b1', 'readlists'])] = queryResult([
+      {
+        id: 'g1',
+        name: 'Evento: La noche sin luz',
+        ordered: true,
+        bookIds: ['b1'],
+      },
+    ]);
+    const { tree } = await renderComic();
+    const tab = findPressable(tree, 'Guías');
+    expect(tab).toBeDefined();
+    expect(tab!.props.accessibilityState).toEqual({ selected: true });
+    expect(texts(tree)).toContain('La noche sin luz');
     act(() => tree.unmount());
   });
 
@@ -455,10 +616,18 @@ describe('ComicScreen', () => {
     act(() => tree.unmount());
   });
 
-  it('pasa a la anterior y a la siguiente de la serie', async () => {
+  it('pasa a la anterior y a la siguiente conservando la guía solo si el destino está en ella', async () => {
     mockQueries[JSON.stringify(['book', 'b1'])] = queryResult(
       makeBook({ metadata: { ...makeBook().metadata, summary: undefined } }),
     );
+    mockQueries[JSON.stringify(['book', 'b1', 'readlists'])] = queryResult([
+      {
+        id: 'g1',
+        name: 'Guía',
+        ordered: true,
+        bookIds: ['b1', 'b2'],
+      },
+    ]);
     mockQueries[JSON.stringify(['series', 's1', 'books'])] = queryResult({
       content: [
         makeBook({ id: 'b0', metadata: { title: 'Anterior', number: '3', tags: ['grapa'] } }),
@@ -487,7 +656,6 @@ describe('ComicScreen', () => {
     expect(navigation.replace).toHaveBeenLastCalledWith('Comic', {
       bookId: 'b0',
       title: 'Anterior',
-      guide: { readListId: 'g1', title: 'Guía' },
     });
     act(() => tree.unmount());
   });

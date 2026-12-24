@@ -44,11 +44,6 @@ export function splitSummary(summary: string | null | undefined): FichaSummary {
     .split(/\r?\n\s*\r?\n/)
     .map(paragraph => paragraph.trim())
     .filter(Boolean);
-  if (paragraphs.length > 1 && EDITION_START.test(paragraphs[0])) {
-    const edition = paragraphs[0];
-    const story = paragraphs.slice(1).join('\n\n').trim();
-    return story ? { edition, story } : { edition };
-  }
   if (paragraphs.length === 1 && /\r?\n/.test(paragraphs[0])) {
     const lines = paragraphs[0]
       .split(/\r?\n/)
@@ -60,7 +55,7 @@ export function splitSummary(summary: string | null | undefined): FichaSummary {
       return story ? { edition, story } : { edition };
     }
   }
-  if (paragraphs.length >= 1 && EDITION_START.test(paragraphs[0])) {
+  if (EDITION_START.test(paragraphs[0])) {
     const edition = paragraphs[0];
     const story = paragraphs.slice(1).join('\n\n').trim();
     return story ? { edition, story } : { edition };

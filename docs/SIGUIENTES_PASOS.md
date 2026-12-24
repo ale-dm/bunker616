@@ -94,5 +94,5 @@ Lo que las tareas de arriba pueden usar. Cada PR añade aquí lo suyo.
 - **Portadas** (#106): `CoverImage`, en `src/shared/components/`, reserva el hueco y entra con un fundido. Toda portada nueva pasa por ella.
 - **Rejillas** (#128): el número de columnas sale de `useGridColumns`; la rejilla se vuelve a montar cuando cambia, y hay un test que lo vigila.
 - **Sigue leyendo** (#87): `getOnDeck` y `getBooksInProgress`, en `src/shared/api/komga.ts`.
-- **Progreso sin conexión**: se guarda en `src/features/sync/progressQueue.ts` y se envía al volver.
+- **Progreso sin conexión**: se guarda en `src/features/sync/progressQueue.ts` y se envía al volver. `updateReadProgress` (`src/shared/api/komga.ts`) usa `DELETE /api/v1/books/{bookId}/read-progress` si `completed: false` y `page <= 0`; `waitForProgressSaves` espera los envíos en vuelo del lector (la ficha refresca al volver sin pisar la página recién leída).
 - **Datos ricos de Komga**: un servidor puede traer personajes, equipos, lugares, eventos, arcos, primeras apariciones y los números que contiene un tomo. Los tipos están en «Datos de Komga» de la referencia. La ficha (#117) ya lee `metadata.notableEntities` para «Dentro» y «Salen»; #121 usará el resto.

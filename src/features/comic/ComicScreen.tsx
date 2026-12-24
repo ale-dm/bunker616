@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFocusEffect } from '@react-navigation/native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@navigation/types';
@@ -53,6 +54,7 @@ import {
   enqueueProgress,
   getPendingProgress,
   PendingProgress,
+  waitForProgressSaves,
 } from '@features/sync/progressQueue';
 import { parseGuideName } from '@features/guides/guideText';
 import {
@@ -88,6 +90,7 @@ export function ComicScreen({ route, navigation }: Props) {
   const [selectedTab, setSelectedTab] = useState<ComicTabKey | undefined>(undefined);
   const [localProgress, setLocalProgress] = useState<PendingProgress | undefined>(undefined);
   const [downloading, setDownloading] = useState(false);
+  const firstFocus = useRef(true);
   const baseUrl = credentials?.baseUrl ?? '';
 
   useEffect(() => {
@@ -102,6 +105,34 @@ export function ComicScreen({ route, navigation }: Props) {
       active = false;
     };
   }, [bookId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (firstFocus.current) {
+        firstFocus.current = false;
+        return;
+      }
+      let active = true;
+      const refresh = async () => {
+        await waitForProgressSaves(bookId);
+        if (!active) {
+          return;
+        }
+        const pending = await getPendingProgress(bookId);
+        if (!active) {
+          return;
+        }
+        setLocalProgress(pending);
+        if (api) {
+          await queryClient.invalidateQueries({ queryKey: ['book', bookId] });
+        }
+      };
+      refresh().catch(() => undefined);
+      return () => {
+        active = false;
+      };
+    }, [api, bookId, queryClient]),
+  );
 
   useEffect(() => {
     setSummaryExpanded(false);
@@ -175,6 +206,9 @@ export function ComicScreen({ route, navigation }: Props) {
   const progressRatio = totalPages > 0 ? Math.min(1, Math.max(0, currentPage / totalPages)) : 0;
 
   const guides: ReadList[] = guidesQuery.isError ? [] : guidesQuery.data ?? [];
+  const currentGuide = guide
+    ? guides.find(item => item.id === guide.readListId)
+    : undefined;
   const hasInside = groups.characters.length > 0 || groups.issues.length > 0;
   const hasDetails =
     authors.length > 0 ||
@@ -206,10 +240,11 @@ export function ComicScreen({ route, navigation }: Props) {
     if (!target) {
       return;
     }
+    const keepGuide = !!guide && !!currentGuide?.bookIds?.includes(target.id);
     navigation.replace('Comic', {
       bookId: target.id,
       title: target.metadata.title || target.name,
-      ...(guide ? { guide } : {}),
+      ...(keepGuide ? { guide } : {}),
     });
   };
   const siblingsRef = useRef({ previous: previousBook, next: nextBook, open: openSibling });
@@ -255,17 +290,22 @@ export function ComicScreen({ route, navigation }: Props) {
       completed: nextCompleted,
     };
     setLocalProgress(progress);
-    try {
-      if (api) {
+    let sent = false;
+    if (api) {
+      try {
         await updateReadProgress(api, bookId, progress);
         await discardPendingProgress(bookId);
-      } else {
+        sent = true;
+      } catch {
         await enqueueProgress(bookId, progress);
       }
-    } catch {
+    } else {
       await enqueueProgress(bookId, progress);
     }
-    queryClient.invalidateQueries({ queryKey: ['book', bookId] });
+    if (sent) {
+      await queryClient.invalidateQueries({ queryKey: ['book', bookId] });
+      setLocalProgress(undefined);
+    }
     if (effectiveBook.seriesId) {
       queryClient.invalidateQueries({ queryKey: ['series', effectiveBook.seriesId] });
       queryClient.invalidateQueries({ queryKey: ['series', effectiveBook.seriesId, 'books'] });
@@ -649,11 +689,8 @@ export function ComicScreen({ route, navigation }: Props) {
           </Text>
         )}
 
-        {tabs.length > 1 && (
+        {tabs.length > 0 && (
           <FichaTabs tabs={tabs} active={activeTab as ComicTabKey} onChange={setSelectedTab} />
-        )}
-        {tabs.length === 1 && (
-          <View style={{ height: spacing.lg }} />
         )}
 
         <View style={{ paddingHorizontal: layout.screenPadding }}>
