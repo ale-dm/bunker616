@@ -68,6 +68,7 @@ import {
   setFitMode,
 } from './readerPrefs';
 import { recordPageTurn, recordReadingSession } from '@features/history/readingLog';
+import { getComicText } from '@shared/utils/comicNaming';
 import {
   onVolumeKey,
   setReaderImmersive,
@@ -409,6 +410,12 @@ export function ReaderScreen({ route, navigation }: Props) {
   const authHeader = getAuthHeader(credentials);
   const progressRatio = pages.length > 0 ? (activeIndex + 1) / pages.length : 0;
   const bookTitle = bookQuery.data?.metadata.title || title;
+  const nextBookText = nextBook ? getComicText(nextBook, { series: seriesQuery.data }) : undefined;
+  const nextBookHeading = nextBook
+    ? `${nextBookText?.seriesName || nextBookText?.title || nextBook.metadata.title || nextBook.name}${
+        nextBookText?.volumeLabel ? `\n${nextBookText.volumeLabel}` : ''
+      }`
+    : '';
 
   incognitoRef.current = incognito;
 
@@ -565,7 +572,7 @@ export function ReaderScreen({ route, navigation }: Props) {
               {countdown !== null ? `SIGUIENTE EN ${countdown} s` : 'SIGUIENTE'}
             </Text>
             <Text style={styles.nextTitle} numberOfLines={2}>
-              {nextBook.metadata.title || nextBook.name}
+              {nextBookHeading}
             </Text>
             <TouchableOpacity accessibilityRole="button"
               style={styles.nextButton}

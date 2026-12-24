@@ -26,6 +26,7 @@ import { useOfflineRecords } from '@features/offline/useOfflineBook';
 import { localPageUri } from '@features/offline/offlineStore';
 import { SeriesGridItem } from '@features/library/components/SeriesGridItem';
 import { useGridColumns } from '@shared/utils/useGridColumns';
+import { getComicText, getSeriesText } from '@shared/utils/comicNaming';
 
 function OnlineHome({ navigation }: HomeScreenProps) {
   const { api, credentials } = useAuth();
@@ -99,6 +100,9 @@ function OnlineHome({ navigation }: HomeScreenProps) {
   const heroRatio = heroTotal > 0 ? Math.min(1, heroPage / heroTotal) : 0;
   const hasRecent = (recentQuery.data?.content?.length ?? 0) > 0;
   const baseUrl = credentials?.baseUrl ?? '';
+  const heroText = heroItem ? getComicText(heroItem) : undefined;
+  const heroHeading =
+    heroText?.seriesName || heroText?.title || heroItem?.metadata.title || heroItem?.name || '';
 
   const openReader = (book: { id: string; seriesId: string; metadata: { title?: string }; name: string }) =>
     navigation.navigate('Reader', {
@@ -109,38 +113,55 @@ function OnlineHome({ navigation }: HomeScreenProps) {
 
   const openSeries = (seriesId: string, title: string) => navigation.navigate('Series', { seriesId, title });
 
-  const continueItems = inProgressItems.slice(1).map(book => ({
-    id: book.id,
-    title: book.metadata.title || book.name,
-    coverUri: bookThumbnailUrl(baseUrl, book.id),
-    stack: { seriesId: book.seriesId, fromBookId: book.id },
-    onPress: () => openReader(book),
-  }));
+  const continueItems = inProgressItems.slice(1).map(book => {
+    const text = getComicText(book);
+    return {
+      id: book.id,
+      title: text.seriesName || text.title || book.metadata.title || book.name,
+      subtitle: text.volumeLabel,
+      coverUri: bookThumbnailUrl(baseUrl, book.id),
+      stack: { seriesId: book.seriesId, fromBookId: book.id },
+      onPress: () => openReader(book),
+    };
+  });
 
-  const onDeckItems = (onDeckQuery.isError ? [] : onDeckQuery.data?.content ?? []).map(book => ({
-    id: book.id,
-    title: book.metadata.title || book.name,
-    coverUri: bookThumbnailUrl(baseUrl, book.id),
-    stack: { seriesId: book.seriesId, fromBookId: book.id },
-    onPress: () => openReader(book),
-  }));
+  const onDeckItems = (onDeckQuery.isError ? [] : onDeckQuery.data?.content ?? []).map(book => {
+    const text = getComicText(book);
+    return {
+      id: book.id,
+      title: text.seriesName || text.title || book.metadata.title || book.name,
+      subtitle: text.volumeLabel,
+      coverUri: bookThumbnailUrl(baseUrl, book.id),
+      stack: { seriesId: book.seriesId, fromBookId: book.id },
+      onPress: () => openReader(book),
+    };
+  });
 
-  const finishedItems = (finishedQuery.data?.content ?? []).map(book => ({
-    id: book.id,
-    title: book.metadata.title || book.name,
-    coverUri: bookThumbnailUrl(baseUrl, book.id),
-    onPress: () => openSeries(book.seriesId, book.metadata.title || book.name),
-  }));
+  const finishedItems = (finishedQuery.data?.content ?? []).map(book => {
+    const text = getComicText(book);
+    const title = text.seriesName || text.title || book.metadata.title || book.name;
+    return {
+      id: book.id,
+      title,
+      subtitle: text.volumeLabel,
+      coverUri: bookThumbnailUrl(baseUrl, book.id),
+      onPress: () => openSeries(book.seriesId, title),
+    };
+  });
 
-  const followingItems = (followedQuery.data ?? []).map(({ series, newCount }) => ({
-    id: series.id,
-    title: series.metadata.title || series.name,
-    coverUri: seriesCoverUri(baseUrl, series.id),
-    subtitle: `${newCount} ${newCount === 1 ? 'nuevo' : 'nuevos'}`,
-    subtitleTone: 'progress' as const,
-    stack: { seriesId: series.id },
-    onPress: () => openSeries(series.id, series.metadata.title || series.name),
-  }));
+  const followingItems = (followedQuery.data ?? []).map(({ series, newCount }) => {
+    const text = getSeriesText(series);
+    const newLabel = `${newCount} ${newCount === 1 ? 'nuevo' : 'nuevos'}`;
+    return {
+      id: series.id,
+      title: text.name || series.metadata.title || series.name,
+      coverUri: seriesCoverUri(baseUrl, series.id),
+      subtitle: [text.years, newLabel].filter(Boolean).join(' · '),
+      subtitleTone: 'progress' as const,
+      stack: { seriesId: series.id },
+      onPress: () => openSeries(series.id, text.name || series.metadata.title || series.name),
+    };
+  });
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -187,13 +208,13 @@ function OnlineHome({ navigation }: HomeScreenProps) {
                   CONTINUAR
                 </Text>
                 <Text style={[typography.headline, { color: colors.label, marginTop: spacing.xs }]} numberOfLines={2}>
-                  {heroItem.metadata.title || heroItem.name}
+                  {heroHeading}
                 </Text>
                 <View style={[styles.heroTrack, { backgroundColor: colors.tertiaryBackground, marginTop: spacing.sm }]}>
                   <View style={[styles.heroFill, { width: `${heroRatio * 100}%`, backgroundColor: colors.progress }]} />
                 </View>
                 <Text style={[typography.caption, { color: colors.secondaryLabel, marginTop: spacing.xs }]}>
-                  Página {heroPage} de {heroTotal}
+                  {heroText?.volumeLabel ? `${heroText.volumeLabel} · ` : ''}Página {heroPage} de {heroTotal}
                 </Text>
                 <View
                   style={[
@@ -280,17 +301,21 @@ function OfflineHome({ navigation }: HomeScreenProps) {
   const insets = useSafeAreaInsets();
   const records = useOfflineRecords();
 
-  const items = records.map(record => ({
-    id: record.bookId,
-    title: record.title,
-    coverUri: record.pages[0] ? localPageUri(record.bookId, record.pages[0]) : '',
-    onPress: () =>
-      navigation.navigate('Reader', {
-        bookId: record.bookId,
-        title: record.title,
-        seriesId: record.seriesId ?? '',
-      }),
-  }));
+  const items = records.map(record => {
+    const text = getComicText({ title: record.title });
+    const title = text.title || record.title;
+    return {
+      id: record.bookId,
+      title,
+      coverUri: record.pages[0] ? localPageUri(record.bookId, record.pages[0]) : '',
+      onPress: () =>
+        navigation.navigate('Reader', {
+          bookId: record.bookId,
+          title,
+          seriesId: record.seriesId ?? '',
+        }),
+    };
+  });
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>

@@ -3,6 +3,7 @@ import React from 'react';
 import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Series } from '@shared/types/komga';
 import { CoverImage, Badge } from '@shared/components';
+import { getSeriesText } from '@shared/utils/comicNaming';
 import { useAuth } from '@features/auth/AuthContext';
 import { useTheme } from '@shared/theme';
 
@@ -20,6 +21,7 @@ export function SeriesGridItem({ series, onPress, columns = 3 }: Props) {
   }
   const hasProgress = series.booksInProgressCount > 0;
   const badgeCount = hasProgress ? series.booksInProgressCount : series.booksUnreadCount;
+  const seriesName = getSeriesText(series).name || series.metadata.title || series.name;
   const readPercent =
     series.booksCount > 0
       ? Math.min(100, Math.round((series.booksReadCount / series.booksCount) * 100))
@@ -45,7 +47,7 @@ export function SeriesGridItem({ series, onPress, columns = 3 }: Props) {
       <Text
         numberOfLines={2}
         style={[typography.footnote, { color: colors.label, marginTop: spacing.xs }]}>
-        {series.metadata.title || series.name}
+        {seriesName}
       </Text>
     </TouchableOpacity>
   );

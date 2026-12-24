@@ -2,6 +2,12 @@
 
 Cambios por fecha, lo más nuevo arriba. Lo publicado en cada versión está en las [Releases](https://github.com/ale-dm/bunker616/releases).
 
+## 2026-12-24 (serie y «Tomo N» o «Nº N»)
+
+- Nueva pieza común en `src/shared/utils/comicNaming.ts`: separa los años entre paréntesis del nombre de una serie (también `(2024-Actual)` → «2024 – hoy» y respeta otros paréntesis), decide «Tomo N» o «Nº N» según las etiquetas `tomo` / `grapa` o, sin ellas, a partir de 81 páginas, deja sin número los `oneshot`, cuenta tomos, números o cómics y calcula el progreso («62 %» en tomos, «Quedan 8 págs.» en números). Tolera datos parciales de descargas antiguas sin enseñar «undefined» (#113).
+- Se aplica en Inicio y en la tarjeta del siguiente número al final del lector, sin peticiones nuevas al servidor. Los tipos de Komga aceptan ya `metadata.tags`, `seriesTitle`, `oneshot` y `booksMetadata.tags` como opcionales.
+- Tests nuevos en `__tests__/comicNaming.test.ts`; `nice -n 19 npm run check -- --maxWorkers=2` en verde: tipos, lint sin errores (quedan avisos antiguos) y 116 tests.
+
 ## 2026-12-24 (plan con contexto)
 
 - `docs/SIGUIENTES_PASOS.md` pasa a ser el plan completo: todas las issues abiertas por orden, qué deja cada una para las siguientes, dónde empieza y qué hay que preguntar. La ficha (#117) va ahora antes que Inicio (#116), porque Inicio lleva el botón «Ver ficha».
