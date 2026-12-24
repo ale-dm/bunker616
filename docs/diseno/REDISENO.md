@@ -62,7 +62,8 @@ Letra **Geist** (400, 500 y 600) en todo y **Anton** solo en el logotipo. Las do
 ## Datos de Komga
 
 - Las listas de lectura se llaman **«Guías»** en la app. Su tipo (evento, personaje, época, etapa) sale del principio del nombre; si no se reconoce, no se pone.
-- Personajes, equipos, lugares y demás vienen en `metadata.notableEntities` de cada cómic, como `{ kind, name }` (Komga 1.29 o posterior). Tipos: `character`, `team` y `location`, que son los que rellena Komga desde ComicInfo, y además `event` e `issue` (números que contiene un tomo, como «Serie Vol 4 #1»).
+- Personajes, equipos, lugares y demás vienen en `metadata.notableEntities` de cada cómic, como `{ kind, name }` (Komga 1.29 o posterior). Tipos: `character`, `team` y `location`, que son los que rellena Komga desde ComicInfo, y además `event`, `issue` (números que contiene un tomo, como «Serie Vol 4 #1»), `arc` (arcos argumentales) y `debut` (personajes que aparecen por primera vez en ese cómic).
+- `metadata.links` puede traer enlaces a fichas externas, y `metadata.alternateTitles` de una serie, el título original con la etiqueta «Original».
 - Muchos servidores no tendrán nada de eso. **Lo que falta no se enseña**: ni secciones vacías ni pestañas vacías.
 
 ## Pantallas

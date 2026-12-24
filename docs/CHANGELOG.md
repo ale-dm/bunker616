@@ -2,6 +2,10 @@
 
 Cambios por fecha, lo más nuevo arriba. Lo publicado en cada versión está en las [Releases](https://github.com/ale-dm/bunker616/releases).
 
+## 2026-12-24 (datos del rediseño)
+
+- `docs/diseno/REDISENO.md`: la app puede recibir también arcos (`arc`), primeras apariciones (`debut`), enlaces externos y el título original de la serie. Solo documentación.
+
 ## 2026-12-23 (referencia del rediseño)
 
 - `docs/diseno/REDISENO.md`: colores, letra, piezas, textos y pantallas del rediseño, con sus imágenes. Es la referencia de sus issues (#125). Solo documentación.
