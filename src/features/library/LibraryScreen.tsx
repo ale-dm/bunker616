@@ -269,7 +269,7 @@ export function LibraryScreen({ navigation }: LibraryScreenProps) {
         <ActivityIndicator style={styles.loader} color={colors.accent} />
       ) : (
         <FlatList
-          key={viewMode}
+          key={viewMode === 'grid' ? `grid-${columns}` : 'list'}
           data={series}
           keyExtractor={item => item.id}
           numColumns={viewMode === 'grid' ? columns : 1}
