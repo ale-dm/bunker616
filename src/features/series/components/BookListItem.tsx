@@ -38,8 +38,8 @@ export function BookListItem({ book, onPress, onToggleRead, isNext }: Props) {
           {book.metadata.title || book.name}
         </Text>
         {isNext && (
-          <View style={[styles.nextBadge, { backgroundColor: colors.accent, borderRadius: 4 }]}>
-            <Text style={[typography.caption, { color: '#FFFFFF', fontWeight: '700' }]}>SIGUIENTE</Text>
+          <View style={[styles.nextBadge, { backgroundColor: colors.buttonPrimary, borderRadius: 4 }]}>
+            <Text style={[typography.captionStrong, { color: colors.buttonPrimaryText }]}>SIGUIENTE</Text>
           </View>
         )}
         <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: 2 }]}>
@@ -48,7 +48,7 @@ export function BookListItem({ book, onPress, onToggleRead, isNext }: Props) {
         </Text>
         {!isRead && progress && (
           <View style={[styles.progressTrack, { backgroundColor: colors.tertiaryBackground, marginTop: spacing.xs }]}>
-            <View style={[styles.progressFill, { width: `${percent}%`, backgroundColor: colors.accent }]} />
+            <View style={[styles.progressFill, { width: `${percent}%`, backgroundColor: colors.progress }]} />
           </View>
         )}
       </View>
@@ -63,7 +63,7 @@ export function BookListItem({ book, onPress, onToggleRead, isNext }: Props) {
             backgroundColor: isRead ? colors.success : 'transparent',
           },
         ]}>
-        <Text style={{ color: isRead ? '#FFFFFF' : colors.tertiaryLabel, fontSize: 14, fontWeight: '700' }}>
+        <Text style={[typography.metaStrong, { color: isRead ? colors.buttonPrimaryText : colors.tertiaryLabel }]}>
           ✓
         </Text>
       </TouchableOpacity>

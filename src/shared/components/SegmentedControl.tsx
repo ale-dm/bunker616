@@ -16,7 +16,7 @@ interface Props<T extends string> {
 export function SegmentedControl<T extends string>({ options, value, onChange }: Props<T>) {
   const { colors, radii, typography, spacing } = useTheme();
   return (
-    <View style={[styles.track, { backgroundColor: colors.tertiaryBackground, borderRadius: radii.md, marginTop: spacing.md }]}>
+    <View style={[styles.track, { backgroundColor: colors.buttonSecondary, borderRadius: radii.md, marginTop: spacing.md }]}>
       {options.map(option => {
         const active = option.value === value;
         return (
@@ -27,11 +27,11 @@ export function SegmentedControl<T extends string>({ options, value, onChange }:
             accessibilityRole="button"
             accessibilityLabel={option.label}
             accessibilityState={{ selected: active }}
-            style={[styles.segment, { borderRadius: radii.sm, backgroundColor: active ? colors.secondaryBackground : 'transparent' }]}>
+            style={[styles.segment, { borderRadius: radii.sm, backgroundColor: active ? colors.buttonContrast : 'transparent' }]}>
             <Text
               style={[
-                typography.footnote,
-                { color: active ? colors.label : colors.secondaryLabel, fontWeight: active ? '700' : '500' },
+                active ? typography.metaStrong : typography.footnote,
+                { color: active ? colors.buttonContrastText : colors.secondaryLabel },
               ]}>
               {option.label}
             </Text>

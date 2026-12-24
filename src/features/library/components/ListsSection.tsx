@@ -31,7 +31,7 @@ export function ListsSection({ onOpenSeries }: Props) {
       <TouchableOpacity accessibilityRole="button"
         onPress={() => openModal(undefined)}
         style={[styles.newButton, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md, marginTop: spacing.md }]}>
-        <Text style={[typography.body, { color: colors.accent, fontWeight: '600' }]}>+ Nueva lista</Text>
+        <Text style={[typography.bodyStrong, { color: colors.textHighlight }]}>+ Nueva lista</Text>
       </TouchableOpacity>
       <FlatList
         data={lists}
@@ -45,14 +45,14 @@ export function ListsSection({ onOpenSeries }: Props) {
             accessibilityLabel={`Abrir lista ${item.name}`}
             style={[styles.row, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md, marginBottom: spacing.sm }]}>
             <View style={{ flex: 1 }}>
-              <Text style={[typography.body, { color: colors.label, fontWeight: '600' }]} numberOfLines={1}>
+              <Text style={[typography.bodyStrong, { color: colors.label }]} numberOfLines={1}>
                 {item.name}
               </Text>
               <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: 2 }]}>
                 {item.seriesIds.length} {item.seriesIds.length === 1 ? 'serie' : 'series'}
               </Text>
             </View>
-            <Text style={{ color: colors.tertiaryLabel, fontSize: 20 }}>›</Text>
+            <Text style={[typography.sectionTitle, { color: colors.tertiaryLabel }]}>›</Text>
           </TouchableOpacity>
         )}
       />

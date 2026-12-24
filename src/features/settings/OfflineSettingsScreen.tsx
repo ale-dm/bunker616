@@ -80,7 +80,7 @@ export function OfflineSettingsScreen({ navigation }: Props) {
             <Text
               style={[
                 typography.title,
-                { color: autoCount <= MIN_AUTO_DOWNLOAD_COUNT ? colors.tertiaryLabel : colors.accent },
+                { color: autoCount <= MIN_AUTO_DOWNLOAD_COUNT ? colors.tertiaryLabel : colors.textHighlight },
               ]}>
               −
             </Text>
@@ -98,7 +98,7 @@ export function OfflineSettingsScreen({ navigation }: Props) {
             <Text
               style={[
                 typography.title,
-                { color: autoCount >= MAX_AUTO_DOWNLOAD_COUNT ? colors.tertiaryLabel : colors.accent },
+                { color: autoCount >= MAX_AUTO_DOWNLOAD_COUNT ? colors.tertiaryLabel : colors.textHighlight },
               ]}>
               +
             </Text>

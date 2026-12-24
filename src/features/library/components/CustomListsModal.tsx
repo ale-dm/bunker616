@@ -66,7 +66,11 @@ export function CustomListsModal({ visible, onClose, seriesId, browseListId, onO
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <TouchableOpacity accessibilityRole="button" style={styles.backdrop} activeOpacity={1} onPress={onClose}>
+      <TouchableOpacity
+        accessibilityRole="button"
+        style={[styles.backdrop, { backgroundColor: colors.overlay }]}
+        activeOpacity={1}
+        onPress={onClose}>
         <TouchableOpacity accessibilityRole="button"
           activeOpacity={1}
           style={[styles.sheet, { backgroundColor: colors.secondaryBackground, borderRadius: radii.lg }]}>
@@ -111,7 +115,7 @@ export function CustomListsModal({ visible, onClose, seriesId, browseListId, onO
                       {list.name}
                     </Text>
                     {!!seriesId && (
-                      <Text style={{ fontSize: 18, color: checked ? colors.accent : colors.tertiaryLabel }}>
+                      <Text style={[typography.sectionTitle, { color: checked ? colors.textHighlight : colors.tertiaryLabel }]}>
                         {checked ? '✓' : '+'}
                       </Text>
                     )}
@@ -135,13 +139,13 @@ export function CustomListsModal({ visible, onClose, seriesId, browseListId, onO
                 ]}
               />
               <TouchableOpacity accessibilityRole="button" onPress={onCreate} style={styles.createButton}>
-                <Text style={[typography.body, { color: colors.accent, fontWeight: '600' }]}>Crear</Text>
+                <Text style={[typography.bodyStrong, { color: colors.textHighlight }]}>Crear</Text>
               </TouchableOpacity>
             </View>
           )}
 
           <TouchableOpacity accessibilityRole="button" onPress={onClose} style={[styles.closeButton, { marginTop: spacing.md }]}>
-            <Text style={[typography.body, { color: colors.accent, fontWeight: '600' }]}>Cerrar</Text>
+            <Text style={[typography.bodyStrong, { color: colors.textHighlight }]}>Cerrar</Text>
           </TouchableOpacity>
         </TouchableOpacity>
       </TouchableOpacity>
@@ -150,7 +154,7 @@ export function CustomListsModal({ visible, onClose, seriesId, browseListId, onO
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 24 },
+  backdrop: { flex: 1, justifyContent: 'center', padding: 24 },
   sheet: { padding: 20, maxHeight: '75%' },
   scroll: { flexGrow: 0 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10 },
