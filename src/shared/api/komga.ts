@@ -165,6 +165,14 @@ export async function getReadListThumbnails(
   return data ?? [];
 }
 
+export async function getReadListsByBookId(
+  api: AxiosInstance,
+  bookId: string,
+): Promise<ReadList[]> {
+  const { data } = await api.get<ReadList[]>(`/api/v1/books/${bookId}/readlists`);
+  return data ?? [];
+}
+
 export function readListThumbnailUrl(baseUrl: string, readListId: string): string {
   return `${baseUrl}/api/v1/readlists/${readListId}/thumbnail`;
 }

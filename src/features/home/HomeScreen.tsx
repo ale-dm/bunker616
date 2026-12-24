@@ -132,6 +132,12 @@ function OnlineHome({ navigation }: HomeScreenProps) {
 
   const openSeries = (seriesId: string, title: string) => navigation.navigate('Series', { seriesId, title });
 
+  const openComic = (book: { id: string; metadata?: { title?: string }; name: string }) =>
+    navigation.navigate('Comic', {
+      bookId: book.id,
+      title: book.metadata?.title || book.name,
+    });
+
   const continueItems: CoverRowItem[] = inProgressItems.slice(1).map(book => {
     const text = getComicCoverText(book);
     return {
@@ -141,7 +147,7 @@ function OnlineHome({ navigation }: HomeScreenProps) {
       coverUri: bookThumbnailUrl(baseUrl, book.id),
       progress: getBookProgressRatio(book),
       read: book.readProgress?.completed === true,
-      onPress: () => openReader(book),
+      onPress: () => openComic(book),
     };
   });
 
@@ -155,7 +161,7 @@ function OnlineHome({ navigation }: HomeScreenProps) {
         coverUri: bookThumbnailUrl(baseUrl, book.id),
         progress: getBookProgressRatio(book),
         read: book.readProgress?.completed === true,
-        onPress: () => openReader(book),
+        onPress: () => openComic(book),
       };
     },
   );
@@ -170,7 +176,7 @@ function OnlineHome({ navigation }: HomeScreenProps) {
       coverUri: bookThumbnailUrl(baseUrl, book.id),
       progress: getBookProgressRatio(book),
       read: true,
-      onPress: () => openSeries(book.seriesId, title),
+      onPress: () => openComic(book),
     };
   });
 
@@ -366,10 +372,9 @@ function OfflineHome({ navigation }: HomeScreenProps) {
       meta: text.subtitle,
       coverUri: record.pages[0] ? localPageUri(record.bookId, record.pages[0]) : '',
       onPress: () =>
-        navigation.navigate('Reader', {
+        navigation.navigate('Comic', {
           bookId: record.bookId,
           title: record.title,
-          seriesId: record.seriesId ?? '',
         }),
     };
   });

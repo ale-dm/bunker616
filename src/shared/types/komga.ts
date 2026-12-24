@@ -35,6 +35,11 @@ export interface Author {
   role: string;
 }
 
+export interface NotableEntity {
+  kind: string;
+  name: string;
+}
+
 export interface Series {
   id: string;
   libraryId: string;
@@ -87,6 +92,10 @@ export interface Book {
     summary?: string;
     authors?: Author[];
     tags?: string[];
+    publisher?: string;
+    isbn?: string;
+    notableEntities?: NotableEntity[];
+    links?: { label: string; url?: string }[];
   };
   readProgress?: ReadProgress;
 }

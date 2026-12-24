@@ -204,6 +204,14 @@ export function GuideScreen({ route, navigation }: Props) {
     });
   };
 
+  const openComic = (book: Book) => {
+    navigation.navigate('Comic', {
+      bookId: book.id,
+      title: book.metadata.title || book.name,
+      guide: { readListId, title },
+    });
+  };
+
   const downloadOne = async (book: Book) => {
     if (!api || !credentials || activeDownloadsRef.current.has(book.id)) {
       return;
@@ -598,7 +606,7 @@ export function GuideScreen({ route, navigation }: Props) {
               baseUrl={baseUrl}
               downloaded={downloadedIds.has(item.book.id)}
               downloading={activeDownloadIds.includes(item.book.id)}
-              onPress={() => openBook(item.book)}
+              onPress={() => openComic(item.book)}
               onDownload={() => downloadOne(item.book)}
             />
           );

@@ -257,10 +257,9 @@ describe('GuideScreen', () => {
     expect(findPressable(tree, '1, b1, Leído')).toBeDefined();
 
     act(() => findPressable(tree, '3, b3, 24 páginas')!.props.onPress());
-    expect(navigate).toHaveBeenLastCalledWith('Reader', {
+    expect(navigate).toHaveBeenLastCalledWith('Comic', {
       bookId: 'b3',
       title: 'b3',
-      seriesId: 'series-1',
       guide: { readListId: 'g1', title: 'Evento: La noche sin luz' },
     });
     act(() => tree.unmount());

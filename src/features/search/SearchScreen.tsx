@@ -167,10 +167,9 @@ export function SearchScreen() {
                   key={book.id}
                   style={styles.row}
                   onPress={() =>
-                    navigation.navigate('Reader', {
+                    navigation.navigate('Comic', {
                       bookId: book.id,
                       title: book.metadata.title || book.name,
-                      seriesId: book.seriesId,
                     })
                   }>
                   <View style={[styles.thumb, { borderRadius: radii.sm, backgroundColor: colors.tertiaryBackground }]}>
