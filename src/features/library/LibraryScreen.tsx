@@ -10,6 +10,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,13 +23,18 @@ import {
   SeriesSort,
 } from '@shared/api/komga';
 import { getFavoriteIds } from './favorites';
+import { seriesCoverUri } from './coverStore';
 import { useGridColumns } from '@shared/utils/useGridColumns';
-import { Chip, EmptyState, ErrorState, ScreenBackground, SegmentedControl } from '@shared/components';
+import { Chip, CoverCard, EmptyState, ErrorState, ScreenBackground, SegmentedControl } from '@shared/components';
 import { DownloadsSection } from './components/DownloadsSection';
 import { ListsSection } from './components/ListsSection';
 import { useTheme } from '@shared/theme';
 import { Series } from '@shared/types/komga';
-import { SeriesGridItem } from './components/SeriesGridItem';
+import {
+  getSeriesCoverText,
+  getSeriesProgressRatio,
+  getSeriesStatusLabel,
+} from '@shared/utils/coverCardData';
 import { SeriesListItem } from './components/SeriesListItem';
 
 const PAGE_SIZE = 24;
@@ -60,10 +66,15 @@ const READ_FILTERS: { value: ReadFilter; label: string }[] = [
 ];
 
 export function LibraryScreen({ navigation }: LibraryScreenProps) {
-  const { api } = useAuth();
-  const { colors, spacing, radii, typography } = useTheme();
+  const { api, credentials } = useAuth();
+  const { colors, layout, spacing, radii, typography } = useTheme();
   const insets = useSafeAreaInsets();
   const columns = useGridColumns();
+  const { width: windowWidth } = useWindowDimensions();
+  const gridWidth = Math.max(
+    1,
+    (windowWidth - layout.screenPadding * 2 - layout.coverGap * (columns - 1)) / columns,
+  );
   const [libraryId, setLibraryId] = useState<string | undefined>(undefined);
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SeriesSort>('title');
@@ -147,7 +158,7 @@ export function LibraryScreen({ navigation }: LibraryScreenProps) {
   if (section !== 'biblioteca') {
     return (
       <ScreenBackground style={{ paddingTop: insets.top }}>
-        <View style={{ paddingHorizontal: spacing.lg }}>
+        <View style={{ paddingHorizontal: layout.screenPadding }}>
           <Text style={[typography.largeTitle, { color: colors.label, marginTop: spacing.sm }]}>Biblioteca</Text>
           <SegmentedControl options={SECTION_OPTIONS} value={section} onChange={setSection} />
         </View>
@@ -162,7 +173,7 @@ export function LibraryScreen({ navigation }: LibraryScreenProps) {
 
   return (
     <ScreenBackground style={{ paddingTop: insets.top }}>
-      <View style={{ paddingHorizontal: spacing.lg }}>
+      <View style={{ paddingHorizontal: layout.screenPadding }}>
         <Text style={[typography.largeTitle, { color: colors.label, marginTop: spacing.sm }]}>
           Biblioteca
         </Text>
@@ -190,7 +201,7 @@ export function LibraryScreen({ navigation }: LibraryScreenProps) {
 
 
       {librariesQuery.data && librariesQuery.data.length > 0 && (
-        <View style={[styles.libraryChips, { paddingHorizontal: spacing.lg, marginTop: spacing.md }]}>
+        <View style={[styles.libraryChips, { paddingHorizontal: layout.screenPadding, marginTop: spacing.md }]}>
           {[{ id: undefined, name: 'Todas' }, ...librariesQuery.data].map(item => (
             <Chip
               key={item.id ?? 'all'}
@@ -202,7 +213,7 @@ export function LibraryScreen({ navigation }: LibraryScreenProps) {
         </View>
       )}
 
-      <View style={[styles.libraryChips, { paddingHorizontal: spacing.lg, marginTop: spacing.xs }]}>
+      <View style={[styles.libraryChips, { paddingHorizontal: layout.screenPadding, marginTop: spacing.xs }]}>
         {READ_FILTERS.map(option => (
           <Chip
             key={option.value}
@@ -217,7 +228,7 @@ export function LibraryScreen({ navigation }: LibraryScreenProps) {
       <View
         style={[
           styles.sortRow,
-          { paddingHorizontal: spacing.lg, marginTop: spacing.sm, justifyContent: 'space-between' },
+          { paddingHorizontal: layout.screenPadding, marginTop: spacing.sm, justifyContent: 'space-between' },
         ]}>
         <View style={styles.sortRow}>
           <Text style={[typography.footnote, { color: colors.secondaryLabel, marginRight: spacing.sm }]}>
@@ -274,7 +285,7 @@ export function LibraryScreen({ navigation }: LibraryScreenProps) {
           keyExtractor={item => item.id}
           numColumns={viewMode === 'grid' ? columns : 1}
           columnWrapperStyle={viewMode === 'grid' ? styles.row : undefined}
-          contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.xl }}
+          contentContainerStyle={{ paddingHorizontal: layout.screenPadding, paddingTop: spacing.lg, paddingBottom: spacing.xl }}
           ItemSeparatorComponent={
             viewMode === 'list'
               ? () => <View style={{ height: 1, backgroundColor: colors.separator }} />
@@ -290,13 +301,27 @@ export function LibraryScreen({ navigation }: LibraryScreenProps) {
             }
           }}
           renderItem={({ item }) => {
+            const text = getSeriesCoverText(item);
+            const title = text.title || item.metadata.title || item.name;
             const onPress = () =>
               navigation.navigate('Series', {
                 seriesId: item.id,
-                title: item.metadata.title || item.name,
+                title,
               });
             return viewMode === 'grid' ? (
-              <SeriesGridItem series={item} onPress={onPress} columns={columns} />
+              <CoverCard
+                coverUri={credentials ? seriesCoverUri(credentials.baseUrl, item.id) : ''}
+                title={title}
+                meta={text.meta}
+                detail={text.detail}
+                detailTone={text.detailTone}
+                progress={getSeriesProgressRatio(item)}
+                label={getSeriesStatusLabel(item)}
+                stacked
+                width={gridWidth}
+                onPress={onPress}
+                style={styles.gridCard}
+              />
             ) : (
               <SeriesListItem series={item} onPress={onPress} />
             );
@@ -326,5 +351,6 @@ const styles = StyleSheet.create({
   sortRow: { flexDirection: 'row', alignItems: 'center' },
   libraryChips: { flexDirection: 'row', flexWrap: 'wrap' },
   row: { justifyContent: 'space-between' },
+  gridCard: { marginBottom: 18 },
   loader: { marginTop: 40 },
 });

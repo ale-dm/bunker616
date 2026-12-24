@@ -5,6 +5,7 @@ import { Series } from '@shared/types/komga';
 import { CoverImage, Badge } from '@shared/components';
 import { useAuth } from '@features/auth/AuthContext';
 import { useTheme } from '@shared/theme';
+import { getSeriesText } from '@shared/utils/comicNaming';
 
 interface Props {
   series: Series;
@@ -19,13 +20,23 @@ export function SeriesListItem({ series, onPress }: Props) {
   }
   const hasProgress = series.booksInProgressCount > 0;
   const badgeCount = hasProgress ? series.booksInProgressCount : series.booksUnreadCount;
+  const seriesText = getSeriesText(series);
+  const title = seriesText.name || series.metadata.title || series.name;
   const readPercent =
     series.booksCount > 0
       ? Math.min(100, Math.round((series.booksReadCount / series.booksCount) * 100))
       : 0;
+  const readLabel = readPercent > 0 ? `${readPercent}% leído` : undefined;
+  const statusLabel =
+    badgeCount > 0 ? `${badgeCount} ${hasProgress ? 'en curso' : 'sin leer'}` : undefined;
+  const accessibilityLabel = [title, seriesText.years, seriesText.count, readLabel, statusLabel]
+    .filter(Boolean)
+    .join(', ');
 
   return (
-    <TouchableOpacity accessibilityRole="button"
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       style={[styles.row, { paddingVertical: spacing.sm }]}
       onPress={onPress}
       activeOpacity={0.7}>
@@ -35,11 +46,10 @@ export function SeriesListItem({ series, onPress }: Props) {
       </View>
       <View style={[styles.info, { marginLeft: spacing.md }]}>
         <Text style={[typography.headline, { color: colors.label }]} numberOfLines={1}>
-          {series.metadata.title || series.name}
+          {title}
         </Text>
         <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: 2 }]}>
-          {series.booksCount} números
-          {readPercent > 0 ? ` · ${readPercent}% leído` : ''}
+          {[seriesText.count, readLabel].filter(Boolean).join(' · ')}
         </Text>
         {readPercent > 0 && (
           <View style={[styles.progressTrack, { backgroundColor: colors.tertiaryBackground, marginTop: spacing.xs }]}>

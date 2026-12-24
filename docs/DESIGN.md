@@ -1,6 +1,6 @@
 # Sistema de diseño
 
-La app estrena la base del rediseño definido en [diseno/REDISENO.md](diseno/REDISENO.md). Este documento cuenta lo que hay hoy en el tema y cómo se usa; los componentes nuevos (portadas, filas y tarjeta grande) llegan en #115.
+La app estrena la base del rediseño definido en [diseno/REDISENO.md](diseno/REDISENO.md). Este documento cuenta lo que hay hoy en el tema y cómo se usa; las piezas del rediseño ya están en `src/shared/components/` (ver «Piezas comunes»).
 
 ## Fondo
 
@@ -78,7 +78,14 @@ const { colors, spacing, typography, layout } = useTheme();
 
 ## Limitaciones conocidas
 
-- Los componentes nuevos del rediseño (portadas, filas, tarjeta grande, ficha, Inicio, Biblioteca y Explorar) todavía no están hechos: llegan en las issues de #125.
+- La ficha, Inicio nuevo, Biblioteca nueva y Explorar todavía no están hechos; las piezas comunes ya están (arriba), y `LargeCard`, `GuideCard` y `CharacterCircle` esperan #116, #103 y #121.
+## Piezas comunes
+
+- `CoverCard` (`src/shared/components/CoverCard.tsx`): portada con nombre, tomo/número o años, progreso o sin leer, barra blanca, visto, una sola etiqueta y bandas lisas (`stacked`) detrás en series. Usa `layout.coverWidth` (crece en cuadrícula) y toda portada pasa por `CoverImage`.
+- `CoverRow` y `SectionTitle`: fila horizontal de portadas con su título, con los márgenes de `layout` (20, 30 y 13); `SectionTitle` sirve también para las rejillas.
+- `LargeCard` (470 de alto, radio 18, portada llena con degradado oscuro y dos botones), `GuideCard` (188 × 106, radio 7, portada propia o tres inclinadas 12°, nombre, tipo y leídos) y `CharacterCircle` (84 por defecto o 68 en ficha, con nombre). Aún no tienen pantalla que las use.
+- Los textos salen de `getComicCoverText` / `getSeriesCoverText` en `src/shared/utils/coverCardData.ts`, que reutilizan `comicNaming.ts`; en sin conexión, de `getOfflineRecordText`.
+
 - **Panel-by-panel** (una viñeta a la vez con zoom automático) no está implementado.
 - **Animación de página** tipo page curl: fuera de alcance.
 - No hay vista de Mac/escritorio: la app es solo móvil.

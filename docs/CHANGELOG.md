@@ -2,6 +2,12 @@
 
 Cambios por fecha, lo más nuevo arriba. Lo publicado en cada versión está en las [Releases](https://github.com/ale-dm/bunker616/releases).
 
+## 2026-12-24 (portadas, filas y tarjeta grande)
+
+- Nuevas piezas en `src/shared/components/`: `CoverCard` (portada con nombre, tomo/número o años, progreso o sin leer, barra blanca, visto, una sola etiqueta y bandas lisas de serie), `CoverRow` y `SectionTitle` (fila horizontal con título), `LargeCard` (tarjeta grande con portada, texto y dos botones), `GuideCard` (188 × 106, portada propia o tres inclinadas, nombre, tipo y leídos) y `CharacterCircle` (84 o 68 con nombre). Las tres últimas quedan con sus props y tests, sin pantalla todavía.
+- Inicio y la cuadrícula de Biblioteca usan ya `CoverCard` y `CoverRow`; se borran `MediaCard`, `MediaRail`, `StackedCover`, `SectionHeader` y `SeriesGridItem`. Las series llevan dos bandas de color liso: desaparece la petición de hasta 500 cómics por portada. Los textos de las tres líneas salen de `comicNaming.ts` mediante `coverCardData.ts` y las portadas siguen pasando por `CoverImage`; cada portada legible por lector de pantalla anuncia serie, tomo o número/años, progreso o sin leer y, si la hay, su etiqueta.
+- Las rejillas conservan `useGridColumns` y se vuelven a montar al girar; en claro/oscuro y con datos parciales o sin conexión usan los tokens del tema y no rompen. Tests nuevos en `__tests__/redesignPieces.test.tsx` y `__tests__/coverCardData.test.ts`, más `__tests__/gridColumnsKey.test.tsx` actualizado; `nice -n 19 npm run check -- --maxWorkers=2` en verde: tipos, lint sin errores (quedan avisos antiguos) y 153 tests.
+
 ## 2026-12-24 (base del rediseño)
 
 - Nuevo tema en `src/shared/theme/`: paleta clara y oscura de la referencia (degradado vertical en oscuro, blanco liso en claro, textos, botones, líneas, etiqueta de portada y barra inferior), escala tipográfica con Geist 400/500/600 y Anton solo para el logotipo, y medidas de márgenes y piezas en `layout`. Se añade `floatingSurface` opaca (oscuro `#101736`, claro `#EEF0FA`) para menús, hojas modales, tarjetas de Ajustes y filas que flotan, de modo que no se lea el texto de detrás; los botones, chips y campos siguen con el blanco al 10 % de `buttonSecondary`. Se mantienen alias de los nombres anteriores mientras #123 unifica las pantallas, y los colores sueltos fuera del lector pasan al tema.

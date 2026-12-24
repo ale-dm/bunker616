@@ -22,20 +22,38 @@ jest.mock('../src/shared/theme', () => ({
     },
     spacing: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 },
     radii: { md: 8, lg: 12, pill: 999 },
+    layout: {
+      screenPadding: 20,
+      sectionGap: 30,
+      sectionTitleGap: 13,
+      coverWidth: 112,
+      coverRadius: 6,
+      coverGap: 8,
+      largeCardHeight: 470,
+      largeCardRadius: 18,
+      guideWidth: 188,
+      guideHeight: 106,
+      guideRadius: 7,
+      buttonHeight: 48,
+      roundButtonSize: 44,
+      characterSize: 84,
+      characterSmallSize: 68,
+    },
     typography: { largeTitle: {}, headline: {}, body: {}, footnote: {}, caption: {} },
   }),
 }));
 
 jest.mock('../src/shared/components', () => ({
   CoverImage: () => null,
+  CoverCard: () => null,
+  CoverRow: () => null,
   EmptyState: () => null,
   ErrorState: () => null,
-  MediaRail: () => null,
   ScreenBackground: ({ children }: { children: React.ReactNode }) => {
     const { View: MockView } = require('react-native');
     return require('react').createElement(MockView, null, children);
   },
-  SectionHeader: () => null,
+  SectionTitle: () => null,
   Chip: () => null,
   SegmentedControl: () => null,
 }));
@@ -114,10 +132,6 @@ jest.mock('../src/features/notifications/newIssueAlerts', () => ({
 
 jest.mock('../src/features/home/homeRefresh', () => ({
   refreshHomeOnFocus: jest.fn(() => Promise.resolve()),
-}));
-
-jest.mock('../src/features/library/components/SeriesGridItem', () => ({
-  SeriesGridItem: () => null,
 }));
 
 jest.mock('../src/features/library/components/SeriesListItem', () => ({
