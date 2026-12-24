@@ -10,7 +10,7 @@ const mockAuth: any = {
   api: {},
   credentials: { id: 'server-1', baseUrl: 'https://example.test', email: 'u', password: 'p' },
 };
-const mockOffline = { enabled: false, records: [] as any[] };
+const mockOffline = { enabled: false, manual: false, records: [] as any[] };
 const mockCover = { custom: false };
 const mockGrid = { columns: 3 };
 const mockStore = new Map<string, string>();
@@ -108,7 +108,11 @@ jest.mock('../src/features/offline/autoDownload', () => ({
 }));
 
 jest.mock('../src/features/offline/offlineMode', () => ({
-  useOfflineMode: () => mockOffline.enabled,
+  useOfflineState: () => ({
+    offline: mockOffline.enabled,
+    manual: mockOffline.manual,
+    auto: true,
+  }),
 }));
 
 jest.mock('../src/features/offline/useOfflineBook', () => ({
@@ -312,6 +316,7 @@ describe('SeriesScreen', () => {
       password: 'p',
     };
     mockOffline.enabled = false;
+    mockOffline.manual = false;
     mockOffline.records = [];
     mockCover.custom = false;
     mockGrid.columns = 3;
@@ -661,6 +666,7 @@ describe('SeriesScreen', () => {
   it('sin conexión enseña los cómics descargados y abre su ficha', async () => {
     mockAuth.api = {};
     mockOffline.enabled = true;
+    mockOffline.manual = true;
     mockOffline.records = [
       {
         bookId: 'b1',
@@ -703,6 +709,24 @@ describe('SeriesScreen', () => {
       bookId: 'b1',
       title: 'Tomo 1',
     });
+    act(() => tree.unmount());
+  });
+
+  it('sin conexión automática explica que es el servidor y no un modo manual', async () => {
+    mockAuth.api = {};
+    mockOffline.enabled = true;
+    mockOffline.manual = false;
+    mockOffline.records = [];
+    setSeriesQueries(undefined, undefined);
+    const { tree } = await renderSeries({ seriesId: 's1', title: 'La Zarpa' });
+
+    expect(texts(tree)).toContain(
+      'Sin conexión con el servidor: solo se muestran los cómics descargados.',
+    );
+    expect(texts(tree)).not.toContain(
+      'Modo sin conexión: solo se muestran los cómics descargados.',
+    );
+    expect(texts(tree)).toContain('No tienes cómics descargados de esta serie.');
     act(() => tree.unmount());
   });
 

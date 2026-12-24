@@ -7,6 +7,7 @@ import { AutoDownloadWatcher } from '@features/offline/AutoDownloadWatcher';
 import { ThemeProvider } from '@shared/theme';
 import { loadCustomCovers } from '@features/library/coverStore';
 import { reportQueryResult } from '@features/network/serverStatus';
+import { ServerStatusWatcher } from '@features/network/ServerStatusWatcher';
 import { OfflineBanner } from '@shared/components';
 import { ErrorBoundary } from '@shared/components';
 
@@ -38,6 +39,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
             <AuthProvider>
               <ErrorBoundary>{children}</ErrorBoundary>
               <AutoDownloadWatcher />
+              <ServerStatusWatcher />
             </AuthProvider>
             <OfflineBanner />
           </QueryClientProvider>

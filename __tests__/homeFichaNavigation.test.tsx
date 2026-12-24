@@ -142,7 +142,7 @@ jest.mock('../src/features/home/components/GuidesSection', () => ({
 }));
 
 jest.mock('@features/offline/offlineMode', () => ({
-  useOfflineMode: () => false,
+  useOfflineState: () => ({ offline: false, manual: false, auto: true }),
 }));
 
 jest.mock('@features/offline/useOfflineBook', () => ({

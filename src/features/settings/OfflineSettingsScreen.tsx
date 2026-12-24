@@ -3,7 +3,12 @@ import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@navigation/types';
 import { deleteOfflineBook, formatBytes } from '@features/offline/offlineStore';
-import { getOfflineMode, setOfflineMode } from '@features/offline/offlineMode';
+import {
+  getAutoOfflineMode,
+  getOfflineMode,
+  setAutoOfflineMode,
+  setOfflineMode,
+} from '@features/offline/offlineMode';
 import {
   getAutoDownloadCount,
   getAutoDownloadWifiOnly,
@@ -21,6 +26,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'SettingsOffline'>;
 export function OfflineSettingsScreen({ navigation }: Props) {
   const { colors, spacing, typography } = useTheme();
   const [offlineMode, setOfflineModeState] = useState(false);
+  const [autoOffline, setAutoOfflineState] = useState(true);
   const [autoCount, setAutoCount] = useState(3);
   const [wifiOnly, setWifiOnly] = useState(true);
   const records = useOfflineRecords();
@@ -28,6 +34,7 @@ export function OfflineSettingsScreen({ navigation }: Props) {
 
   useEffect(() => {
     getOfflineMode().then(setOfflineModeState);
+    getAutoOfflineMode().then(setAutoOfflineState);
     getAutoDownloadCount().then(setAutoCount);
     getAutoDownloadWifiOnly().then(setWifiOnly);
   }, []);
@@ -48,6 +55,11 @@ export function OfflineSettingsScreen({ navigation }: Props) {
     setOfflineMode(value);
   };
 
+  const onToggleAutoOffline = (value: boolean) => {
+    setAutoOfflineState(value);
+    setAutoOfflineMode(value);
+  };
+
   const confirmDelete = (bookId: string, title: string) => {
     Alert.alert('Borrar descarga', `¿Quitar "${title}" del almacenamiento del móvil?`, [
       { text: 'Cancelar', style: 'cancel' },
@@ -63,6 +75,16 @@ export function OfflineSettingsScreen({ navigation }: Props) {
         value={offlineMode}
         onValueChange={onToggleOfflineMode}
       />
+      <SwitchRow
+        label="Pasar sola a lo descargado si no hay servidor"
+        accessibilityLabel="Pasar automáticamente al modo sin conexión si el servidor no responde"
+        value={autoOffline}
+        onValueChange={onToggleAutoOffline}
+      />
+      <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.sm }]}>
+        Si el servidor no responde, muestra solo lo descargado y vuelve al recuperarse. El modo
+        activado a mano no se desactiva solo.
+      </Text>
 
       <SectionLabel>DESCARGA AUTOMÁTICA</SectionLabel>
       <SettingsCard>

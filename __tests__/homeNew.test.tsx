@@ -5,7 +5,7 @@ import { Text } from 'react-native';
 const mockQueries: Record<string, any> = {};
 const mockQueryKeys: string[] = [];
 const mockQueryClient = { invalidateQueries: jest.fn() };
-const mockOfflineState = { enabled: false, records: [] as any[] };
+const mockOfflineState = { enabled: false, manual: false, records: [] as any[] };
 
 jest.mock('../src/shared/theme', () => {
   const { darkColors } = require('../src/shared/theme/colors');
@@ -204,7 +204,11 @@ jest.mock('../src/features/home/homeRefresh', () => ({
 }));
 
 jest.mock('@features/offline/offlineMode', () => ({
-  useOfflineMode: () => mockOfflineState.enabled,
+  useOfflineState: () => ({
+    offline: mockOfflineState.enabled,
+    manual: mockOfflineState.manual,
+    auto: true,
+  }),
 }));
 
 jest.mock('@features/offline/useOfflineBook', () => ({
@@ -314,6 +318,7 @@ describe('Inicio nuevo', () => {
   beforeEach(() => {
     emptyHomeQueries();
     mockOfflineState.enabled = false;
+    mockOfflineState.manual = false;
     mockOfflineState.records = [];
     navigation.navigate.mockClear();
   });
@@ -544,6 +549,7 @@ describe('Inicio nuevo', () => {
 
   it('sin conexión se ve lo descargado con la cabecera nueva', () => {
     mockOfflineState.enabled = true;
+    mockOfflineState.manual = true;
     mockOfflineState.records = [
       {
         bookId: 'off1',
@@ -559,6 +565,25 @@ describe('Inicio nuevo', () => {
     expect(allTexts).toContain('BUNKER616');
     expect(allTexts).toContain('Descargados');
     expect(allTexts).toContain('Modo sin conexión: solo se muestran los números descargados.');
+    act(() => tree.unmount());
+  });
+
+  it('con el modo automático avisa de que no hay servidor, no de un modo manual', () => {
+    mockOfflineState.enabled = true;
+    mockOfflineState.manual = false;
+    mockOfflineState.records = [];
+
+    const tree = renderHome();
+    const allTexts = texts(tree);
+    expect(allTexts).toContain(
+      'Sin conexión con el servidor: solo se muestran los números descargados.',
+    );
+    expect(allTexts).toContain(
+      'No tienes números descargados. Podrás explorar cuando vuelva la conexión con el servidor.',
+    );
+    expect(allTexts).not.toContain(
+      'No tienes números descargados. Desactiva el modo sin conexión en Ajustes para explorar.',
+    );
     act(() => tree.unmount());
   });
 });

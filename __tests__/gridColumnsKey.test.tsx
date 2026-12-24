@@ -103,7 +103,7 @@ jest.mock('@tanstack/react-query', () => ({
 }));
 
 jest.mock('../src/features/offline/offlineMode', () => ({
-  useOfflineMode: () => false,
+  useOfflineState: () => ({ offline: false, manual: false, auto: true }),
 }));
 
 jest.mock('../src/features/offline/offlineStore', () => ({

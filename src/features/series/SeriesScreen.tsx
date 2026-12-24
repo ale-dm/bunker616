@@ -34,7 +34,7 @@ import {
 } from '@features/offline/offlineStore';
 import { isSeriesAutoDownloadEnabled, setSeriesAutoDownload } from '@features/offline/autoDownloadPrefs';
 import { syncSeriesAutoDownloads } from '@features/offline/autoDownload';
-import { useOfflineMode } from '@features/offline/offlineMode';
+import { useOfflineState } from '@features/offline/offlineMode';
 import { useOfflineRecords } from '@features/offline/useOfflineBook';
 import { markSeriesSeen } from '@features/library/seriesSeen';
 import {
@@ -113,7 +113,7 @@ export function SeriesScreen({ route, navigation }: Props) {
   const { width: windowWidth } = useWindowDimensions();
   const columns = useGridColumns();
   const queryClient = useQueryClient();
-  const offlineMode = useOfflineMode();
+  const { offline: offlineMode, manual: manualOffline } = useOfflineState();
   const offlineRecords = useOfflineRecords();
   const online = !!api && !offlineMode;
   const offlineView = api ? offlineMode : true;
@@ -627,9 +627,11 @@ export function SeriesScreen({ route, navigation }: Props) {
               marginTop: spacing.md,
             },
           ]}>
-          {offlineMode
+          {manualOffline
             ? 'Modo sin conexión: solo se muestran los cómics descargados.'
-            : 'No hay ningún servidor activo: solo se muestran los cómics descargados.'}
+            : offlineMode
+              ? 'Sin conexión con el servidor: solo se muestran los cómics descargados.'
+              : 'No hay ningún servidor activo: solo se muestran los cómics descargados.'}
         </Text>
       )}
       <FichaTabs
@@ -730,7 +732,7 @@ export function SeriesScreen({ route, navigation }: Props) {
           ListEmptyComponent={
             <EmptyState
               message={
-                offlineMode
+                api
                   ? 'No tienes cómics descargados de esta serie.'
                   : 'No hay ningún servidor activo.'
               }

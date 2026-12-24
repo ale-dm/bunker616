@@ -11,7 +11,7 @@ import { checkNewIssueAlerts } from '@features/notifications/newIssueAlerts';
 import { refreshHomeOnFocus } from './homeRefresh';
 import { HOME_SECTIONS } from './homeSections';
 import { HomeHeader } from './components/HomeHeader';
-import { useOfflineMode } from '@features/offline/offlineMode';
+import { useOfflineState } from '@features/offline/offlineMode';
 import { useOfflineRecords } from '@features/offline/useOfflineBook';
 import { localPageUri } from '@features/offline/offlineStore';
 import { getOfflineRecordText } from '@features/offline/offlineNaming';
@@ -65,11 +65,11 @@ const styles = StyleSheet.create({
 });
 
 export function HomeScreen(props: HomeScreenProps) {
-  const offline = useOfflineMode();
-  return offline ? <OfflineHome {...props} /> : <OnlineHome {...props} />;
+  const { offline, manual } = useOfflineState();
+  return offline ? <OfflineHome {...props} manual={manual} /> : <OnlineHome {...props} />;
 }
 
-function OfflineHome({ navigation }: HomeScreenProps) {
+function OfflineHome({ navigation, manual }: HomeScreenProps & { manual: boolean }) {
   const { colors, layout, spacing, typography } = useTheme();
   const insets = useSafeAreaInsets();
   const records = useOfflineRecords();
@@ -97,7 +97,9 @@ function OfflineHome({ navigation }: HomeScreenProps) {
           typography.footnote,
           { color: colors.secondaryLabel, paddingHorizontal: layout.screenPadding },
         ]}>
-        Modo sin conexión: solo se muestran los números descargados.
+        {manual
+          ? 'Modo sin conexión: solo se muestran los números descargados.'
+          : 'Sin conexión con el servidor: solo se muestran los números descargados.'}
       </Text>
       <ScrollView
         style={styles.scroll}
@@ -106,7 +108,13 @@ function OfflineHome({ navigation }: HomeScreenProps) {
           <CoverRow title="Descargados" items={items} />
         ) : (
           <View style={{ paddingHorizontal: layout.screenPadding }}>
-            <EmptyState message="No tienes números descargados. Desactiva el modo sin conexión en Ajustes para explorar." />
+            <EmptyState
+              message={
+                manual
+                  ? 'No tienes números descargados. Desactiva el modo sin conexión en Ajustes para explorar.'
+                  : 'No tienes números descargados. Podrás explorar cuando vuelva la conexión con el servidor.'
+              }
+            />
           </View>
         )}
       </ScrollView>

@@ -24,13 +24,7 @@ Las pantallas están hechas y no quedan tareas.
 
 **Al terminar la fase 1:** APK de prueba, pruebas T-07 a T-11 de [TAREAS.md](planificacion/TAREAS.md) y proponer al usuario publicar versión. Lo que falle en esas pruebas se arregla antes de publicar.
 
-### Fase 2 · Sin conexión
-
-| Issue | Qué deja para las siguientes | Dónde empieza | A tener en cuenta |
-|---|---|---|---|
-| #91 Modo sin conexión automático | Un solo sitio que dice si hay servidor | `src/features/network/serverStatus.ts` y `src/features/offline/offlineMode.ts` | Ya se detecta el servidor caído: se puede hacer sin dependencia nueva. No pelear con el modo activado a mano |
-
-### Fase 3 · Lector
+### Fase 2 · Lector
 
 | Issue | Qué deja para las siguientes | Dónde empieza | A tener en cuenta |
 |---|---|---|---|
@@ -39,7 +33,7 @@ Las pantallas están hechas y no quedan tareas.
 | #94 Fondo del color de la página | | `src/features/reader/readerBackground.ts` | **Preguntar** si pide código nativo o una dependencia: valorarlo antes de encargarla |
 | #96 Recortar márgenes | | `src/features/reader/components/` | **Preguntar**, igual que #94. Antes, una prueba de rendimiento |
 
-### Fase 4 · Biblioteca y explorar
+### Fase 3 · Biblioteca y explorar
 
 | Issue | Qué deja para las siguientes | Dónde empieza | A tener en cuenta |
 |---|---|---|---|
@@ -48,7 +42,7 @@ Las pantallas están hechas y no quedan tareas.
 | #121 Personaje y autor | Las páginas a las que llevan los buscadores y la ficha | `metadata.notableEntities` y autores | Si el servidor no tiene personajes, no aparece nada de personajes |
 | #122 Explorar | | `src/features/search/` | Sustituye al buscador que dejó #114 en la pestaña |
 
-### Fase 5 · Ajustes y servidores
+### Fase 4 · Ajustes y servidores
 
 Las tres primeras añaden opciones a pantallas que #123 cambia de aspecto: por eso van antes.
 
@@ -56,13 +50,13 @@ Las tres primeras añaden opciones a pantallas que #123 cambia de aspecto: por e
 |---|---|---|---|
 | #82 Caché de imágenes | Una opción nueva en Ajustes | `src/features/settings/OfflineSettingsScreen.tsx` | Puede necesitar código nativo para saber cuánto ocupa. **Preguntar** si es así |
 | #92 Entrar con clave de API | Dos formas de entrar en un servidor | `src/features/auth/` | Toca contraseñas: revisar el diff entero. Los servidores guardados siguen entrando |
-| #93 Segunda dirección | | `src/features/auth/`, `ServersScreen` | Usa la detección de #91. Mismos datos guardados con las dos direcciones |
+| #93 Segunda dirección | | `src/features/auth/`, `ServersScreen` | Usa `checkServerReachable` de #91. Mismos datos guardados con las dos direcciones |
 | #123 Lo que queda, con el aspecto nuevo | La app entera con un solo aspecto | `src/features/settings/` | Borrar las piezas y los colores viejos |
 | #124 Seguir a un personaje | | Páginas de #121 e Inicio (#116) | Se guarda en el móvil: tiene que entrar en `BACKUP_KEYS` |
 
-**Al terminar la fase 5:** repasar la app entera en el móvil con los criterios de #125, cerrarla y proponer publicar versión.
+**Al terminar la fase 4:** repasar la app entera en el móvil con los criterios de #125, cerrarla y proponer publicar versión.
 
-### Fase 6 · Remates
+### Fase 5 · Remates
 
 | Issue | A tener en cuenta |
 |---|---|
@@ -82,6 +76,7 @@ iOS (#17), EPUB (#19) y más tests (#20). Cada tarea ya añade los suyos.
 
 Lo que las tareas de arriba pueden usar. Cada PR añade aquí lo suyo.
 
+- **Modo sin conexión automático** (#91): `useOfflineState()` (`src/features/offline/offlineMode.ts`) devuelve `{ offline, manual, auto }`; el estado efectivo es manual o (ajuste automático y servidor caído), con el modo manual (`bunker616.offlineMode`, sin cambios) siempre mandando y el ajuste nuevo `bunker616.autoOfflineMode` activado por defecto y en `BACKUP_KEYS`. El único sitio que dice si hay servidor es `src/features/network/serverStatus.ts`: `useServerDown()`, `setActiveServer(api)` (reinicia el estado al cambiar o editar el servidor y lanza una comprobación de 5 s al fijarlo), `reportQueryResult` y `checkServerReachable(api, timeoutMs?)`, que dice si una dirección responde (cualquier respuesta HTTP salvo 502/503/504; para #93). `ServerStatusWatcher` (`src/features/network/ServerStatusWatcher.tsx`, montado en `Providers`) comprueba el servidor cada 10 s y al volver a primer plano mientras está caído, y al recuperarse envía `flushPendingProgress` y refresca las consultas con error.
 - **Ficha sin repetir la serie** (#143, #150): `getFichaHeaderText` (`src/shared/utils/comicDetail.ts`) compara el título con la serie sin mayúsculas, tildes, signos, años ni número final (`TRAILING_VOLUME`) y, si coinciden y hay «Tomo N» o «Nº N», deja solo «Tomo N» en un tomo u oculta el título en un número. También quita un número suelto al final (sin «nº», «Tomo», «Vol.» ni «#») solo si coincide con el número del cómic que da `getComicText` en `volumeLabel`: así «Punisher 2099 1» no repite en «Punisher 2099», mientras «Punisher 2099» en «Punisher» o «Punisher 2099 2» en «Punisher 2099» se conservan y las series que acaban en número siguen bien. `ComicScreen` usa esa misma cabecera al compartir para no repetir la serie.
 - **Inicio sin pedir todas las guías** (#142): `useHomeGuides` (`src/features/home/useHomeGuides.ts`) cruza `getAllReadLists` (`bookIds`) con lo último leído (`getBooksInProgress` y `getBooksRead` con hasta 50 leídos recientes, en `useHomeReading`) usando `buildHomeGuideEntries`, `sortGuidesRecentFirst` y `getContinueGuideCandidates` (`src/features/home/homeData.ts`) para ordenar las guías y elegir la candidata sin pedir sus cómics; espera a que la lista y lo último leído hayan terminado (bien o mal) antes de pedir los cómics solo de la guía elegida (hasta `MAX_CONTINUE_GUIDE_ATTEMPTS` si resulta terminada) y `GuidesSection` enseña como mucho `HOME_GUIDES_LIMIT` (10) tarjetas. `homeRefresh` invalida también `['home', 'read']`.
 - **Serie nueva** (#118): `SeriesScreen` (`src/features/series/SeriesScreen.tsx`) se divide en `SeriesHeader` (portada centrada con bandas, título, años/cuántos/leídos, «Seguir leyendo» y «Siguiendo», sinopsis), `SeriesDetails` (ficha, géneros, autores, edición y notas), `SeriesComicCard`/`BookListItem` (cuadrícula y lista con visto, progreso y «Vas por aquí») y `seriesData.ts` (cómic actual, filtro y orden, guías de la serie por `bookIds` sin peticiones por cómic y fila actual para el salto). La pestaña de cómics se llama «Tomos», «Números» o «Cómics» con `getSeriesTabLabel` (`src/shared/utils/comicNaming.ts`). Las pestañas usan `FichaTabs` (`src/shared/components/FichaTabs.tsx`), ahora con `trailing` opcional para el cambio cuadrícula/lista: #121 solo tiene que añadir su `FichaTabOption` al array `tabs` de `SeriesScreen` y su contenido para «Personajes» (y autores); las pestañas sin datos no se pasan. `comicDetail.ts` pasa a `src/shared/utils/comicDetail.ts` para que ficha, Inicio y serie lo compartan (`offlineRecordToBook` queda en `src/features/comic/offlineRecord.ts`); la API añade `getAllSeriesBooks` (`src/shared/api/komga.ts`, pagina la serie entera). La lista es un `FlatList` virtualizado con `key` por columnas/vista (se remonta al girar), usa `bunker616.seriesViewMode` (en `BACKUP_KEYS`, separada de la de Biblioteca) y en caché `['series', id, 'books', 'all']`; salta al cómic actual en cuadrícula y lista salvo al principio, sin progreso o al tocar orden/filtro; «Siguiendo» guarda en `bunker616.favoriteSeriesIds`; sin conexión enseña los cómics descargados de la serie. «Guías» solo aparece si Komga tiene guías que contengan algún cómic de la serie y abre la ruta `Guide`.

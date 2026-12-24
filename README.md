@@ -9,7 +9,7 @@ Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con Re
 - Varios servidores Komga: añadir, editar, cambiar el activo y quitar.
 - Login con URL + email + contraseña (auth HTTP Basic en cada petición).
 - Credenciales guardadas con `react-native-keychain` y bloqueo opcional con biometría.
-- Detección de servidor caído y modo sin conexión para leer solo lo descargado.
+- Detección de servidor caído y paso automático al modo sin conexión para leer solo lo descargado, con ajuste en Ajustes → Sin conexión; el modo activado a mano manda y no se desactiva solo.
 
 ### Inicio
 
@@ -60,7 +60,7 @@ Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con Re
 - Tema del sistema, claro u oscuro y dirección de lectura por defecto.
 - Estadísticas: páginas hoy, racha, últimos 7 días y sesiones de lectura.
 - Exportar e importar copia de seguridad de ajustes, marcadores, favoritos, listas y notas.
-- Gestión de descargas, descarga automática (cuántos números y solo wifi), caché de precarga y servidores.
+- Gestión de descargas, descarga automática (cuántos números y solo wifi), cambio automático al modo sin conexión, caché de precarga y servidores.
 
 ## Stack
 
