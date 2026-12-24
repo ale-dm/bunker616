@@ -19,7 +19,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@navigation/types';
 import { useAuth } from '@features/auth/AuthContext';
 import { getAuthHeader } from '@shared/api/client';
-import { bookPageUrl, bookThumbnailUrl, getBook, getBookPages, getLibraries, getSeriesById, getSeriesBooks } from '@shared/api/komga';
+import { bookPageUrl, bookThumbnailUrl, getBook, getBookPages, getLibraries, getSeriesById } from '@shared/api/komga';
 import { CoverImage } from '@shared/components';
 import { BookPage } from '@shared/types/komga';
 import {
@@ -37,6 +37,7 @@ import { savePageToGallery } from '@features/offline/gallery';
 import { PagedReader, PagedReaderRef } from './components/PagedReader';
 import { WebtoonReader, WebtoonReaderRef } from './components/WebtoonReader';
 import { useReaderProgress } from './hooks/useReaderProgress';
+import { getNextBook, nextReaderParams } from './nextBook';
 import { flushPendingProgress, getPendingProgress } from '@features/sync/progressQueue';
 import { ErrorState } from '@shared/components';
 import {
@@ -97,7 +98,7 @@ type ReaderMode = 'paged' | 'webtoon';
 const DIM_LEVELS = [0, 0.15, 0.35, 0.55, 0.75];
 
 export function ReaderScreen({ route, navigation }: Props) {
-  const { bookId, title, seriesId } = route.params;
+  const { bookId, title, seriesId, guide } = route.params;
   const { api, credentials } = useAuth();
   const insets = useSafeAreaInsets();
   const pagedRef = useRef<PagedReaderRef>(null);
@@ -322,14 +323,20 @@ export function ReaderScreen({ route, navigation }: Props) {
   }, [currentIndex, pages.length, record, credentialsBaseUrl, bookId]);
 
   const isAtEnd = pages.length > 0 && (activePageIndex ?? initialIndex) === pages.length - 1;
-  const seriesBooksQuery = useQuery({
-    queryKey: ['series', seriesId, 'books', 'reader'],
-    queryFn: () => getSeriesBooks(api!, seriesId, 0, 500),
+  const nextBookQuery = useQuery({
+    queryKey: [
+      'reader',
+      'next',
+      bookId,
+      guide ? `guide:${guide.readListId}` : `series:${seriesId}`,
+    ],
+    queryFn: () => getNextBook({ api: api!, bookId, seriesId, guide }),
     enabled: !!api && isAtEnd,
+    retry: false,
+    gcTime: 0,
+    staleTime: 0,
   });
-  const currentBookIndex = seriesBooksQuery.data?.content.findIndex(b => b.id === bookId) ?? -1;
-  const nextBook =
-    currentBookIndex >= 0 ? seriesBooksQuery.data?.content[currentBookIndex + 1] : undefined;
+  const nextBook = isAtEnd ? nextBookQuery.data : undefined;
 
   const [autoNext, setAutoNext] = useState(false);
   const [countdown, setCountdown] = useState<number | null>(null);
@@ -375,11 +382,7 @@ export function ReaderScreen({ route, navigation }: Props) {
   }, [shouldCountdown, nextBook?.id]);
   useEffect(() => {
     if (countdown === 0 && nextBook) {
-      navigation.replace('Reader', {
-        bookId: nextBook.id,
-        title: nextBook.metadata.title || nextBook.name,
-        seriesId,
-      });
+      navigation.replace('Reader', nextReaderParams(nextBook, guide));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [countdown]);
@@ -410,7 +413,11 @@ export function ReaderScreen({ route, navigation }: Props) {
   const authHeader = getAuthHeader(credentials);
   const progressRatio = pages.length > 0 ? (activeIndex + 1) / pages.length : 0;
   const bookTitle = bookQuery.data?.metadata.title || title;
-  const nextBookText = nextBook ? getComicText(nextBook, { series: seriesQuery.data }) : undefined;
+  const nextBookText = nextBook
+    ? getComicText(nextBook, {
+        series: nextBook.seriesId === seriesId ? seriesQuery.data : undefined,
+      })
+    : undefined;
   const nextBookName = nextBook
     ? nextBookText?.seriesName || nextBookText?.title || nextBook.metadata.title || nextBook.name
     : '';
@@ -584,13 +591,7 @@ export function ReaderScreen({ route, navigation }: Props) {
             )}
             <TouchableOpacity accessibilityRole="button"
               style={styles.nextButton}
-              onPress={() =>
-                navigation.replace('Reader', {
-                  bookId: nextBook.id,
-                  title: nextBook.metadata.title || nextBook.name,
-                  seriesId,
-                })
-              }>
+              onPress={() => navigation.replace('Reader', nextReaderParams(nextBook, guide))}>
               <Text style={styles.nextButtonText}>Leer ▸</Text>
             </TouchableOpacity>
             {countdown !== null && (

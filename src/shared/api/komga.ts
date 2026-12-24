@@ -1,5 +1,15 @@
-import { AxiosInstance } from 'axios';
-import { Book, BookPage, Library, Page, Series, UserInfo } from '../types/komga';
+import { AxiosInstance, isAxiosError } from 'axios';
+import {
+  Book,
+  BookPage,
+  Collection,
+  Library,
+  Page,
+  ReadList,
+  Series,
+  ThumbnailPoster,
+  UserInfo,
+} from '../types/komga';
 
 // Komga siempre devuelve `content`, pero una respuesta vacía o un proxy
 // intermedio pueden dejar el campo sin definir. Normalizamos aquí para que
@@ -24,6 +34,139 @@ export async function getCurrentUser(api: AxiosInstance): Promise<UserInfo> {
 export async function getLibraries(api: AxiosInstance): Promise<Library[]> {
   const { data } = await api.get<Library[]>('/api/v1/libraries');
   return data ?? [];
+}
+
+export async function getCollections(
+  api: AxiosInstance,
+  page = 0,
+  size = 100,
+): Promise<Page<Collection>> {
+  const { data } = await api.get<Page<Collection>>('/api/v1/collections', {
+    params: { page, size },
+  });
+  return toPage(data);
+}
+
+export async function getCollectionSeries(
+  api: AxiosInstance,
+  collectionId: string,
+  page = 0,
+  size = 24,
+): Promise<Page<Series>> {
+  const { data } = await api.get<Page<Series>>(
+    `/api/v1/collections/${collectionId}/series`,
+    { params: { page, size } },
+  );
+  return toPage(data);
+}
+
+export function collectionThumbnailUrl(baseUrl: string, collectionId: string): string {
+  return `${baseUrl}/api/v1/collections/${collectionId}/thumbnail`;
+}
+
+export async function getReadLists(
+  api: AxiosInstance,
+  page = 0,
+  size = 100,
+): Promise<Page<ReadList>> {
+  const { data } = await api.get<Page<ReadList>>('/api/v1/readlists', {
+    params: { page, size },
+  });
+  return toPage(data);
+}
+
+export async function getAllReadLists(api: AxiosInstance, pageSize = 100): Promise<ReadList[]> {
+  const lists: ReadList[] = [];
+  let page = 0;
+  let totalPages = 1;
+  while (page < totalPages) {
+    const result = await getReadLists(api, page, pageSize);
+    lists.push(...result.content);
+    totalPages = result.totalPages || page + 1;
+    if (result.content.length === 0) {
+      break;
+    }
+    if (result.last) {
+      break;
+    }
+    page += 1;
+  }
+  return lists;
+}
+
+export async function getReadListBooks(
+  api: AxiosInstance,
+  readListId: string,
+  page = 0,
+  size = 200,
+  readStatus?: 'READ' | 'UNREAD' | 'IN_PROGRESS',
+): Promise<Page<Book>> {
+  const { data } = await api.get<Page<Book>>(
+    `/api/v1/readlists/${readListId}/books`,
+    {
+      params: {
+        page,
+        size,
+        ...(readStatus ? { read_status: readStatus } : {}),
+      },
+    },
+  );
+  return toPage(data);
+}
+
+export async function getAllReadListBooks(
+  api: AxiosInstance,
+  readListId: string,
+  pageSize = 200,
+): Promise<Book[]> {
+  const books: Book[] = [];
+  let page = 0;
+  let totalPages = 1;
+  while (page < totalPages) {
+    const result = await getReadListBooks(api, readListId, page, pageSize);
+    books.push(...result.content);
+    totalPages = result.totalPages || page + 1;
+    if (result.content.length === 0) {
+      break;
+    }
+    if (result.last) {
+      break;
+    }
+    page += 1;
+  }
+  return books;
+}
+
+export async function getNextBookInReadList(
+  api: AxiosInstance,
+  readListId: string,
+  bookId: string,
+): Promise<Book | null> {
+  try {
+    const { data } = await api.get<Book>(
+      `/api/v1/readlists/${readListId}/books/${bookId}/next`,
+    );
+    return data ?? null;
+  } catch (error) {
+    if (isAxiosError(error) && error.response?.status === 404) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+export async function getReadListThumbnails(
+  api: AxiosInstance,
+  readListId: string,
+): Promise<ThumbnailPoster[]> {
+  const { data } = await api.get<ThumbnailPoster[]>(
+    `/api/v1/readlists/${readListId}/thumbnails`,
+  );
+  return data ?? [];
+}
+
+export function readListThumbnailUrl(baseUrl: string, readListId: string): string {
+  return `${baseUrl}/api/v1/readlists/${readListId}/thumbnail`;
 }
 
 // Komga soporta filtros de campo dentro del propio parámetro `search`

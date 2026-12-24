@@ -20,8 +20,10 @@ src/
     types.ts            # tipos de params de cada navigator
   features/
     auth/               # login, sesión multi-servidor, Keychain, bloqueo biométrico
-    home/               # Inicio: sigue leyendo, raíles, recomendaciones, novedades
+    home/               # Inicio: sigue leyendo, raíles, guías, recomendaciones, novedades
     library/            # biblioteca, grid/lista, filtros, favoritos, listas, descargas
+    guides/             # guías de lectura de Komga (listas de lectura)
+    collections/        # colecciones de Komga y sus series
     series/             # detalle de serie, notas, acciones sobre la serie
     reader/             # lector paginado/webtoon, zoom, ajustes, progreso
     search/             # búsqueda global e historial
@@ -91,10 +93,12 @@ RootNavigator (Stack)
  ├─ AddServer  (añadir/editar servidor)
  ├─ SettingsServers / SettingsReading / SettingsAppearance / SettingsOffline
  │           / SettingsData / SettingsSecurity / SettingsAbout (subpantallas)
- ├─ Series     (push desde Home/Library)
- └─ Reader     (push desde Home/Series, pantalla completa)
+ ├─ Series     (push desde Home/Library/Colección)
+ ├─ Guide      (push desde Home/Library, una guía de lectura)
+ ├─ Collection (push desde Library, una colección de Komga)
+ └─ Reader     (push desde Home/Series/Guía, pantalla completa)
 ```
 
-`Series` y `Reader` viven en el Stack raíz, no dentro de los Tabs, para que
+`Series`, `Guide`, `Collection` y `Reader` viven en el Stack raíz, no dentro de los Tabs, para que
 ocupen toda la pantalla (sin la barra de tabs) y se abran con la animación de
 "push" nativa habitual al entrar a un detalle o al lector.

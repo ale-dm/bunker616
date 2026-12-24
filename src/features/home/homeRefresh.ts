@@ -11,4 +11,7 @@ export async function refreshHomeOnFocus(api: AxiosInstance | null, queryClient:
   queryClient.invalidateQueries({ queryKey: ['home', 'in-progress'] });
   queryClient.invalidateQueries({ queryKey: ['home', 'on-deck'] });
   queryClient.invalidateQueries({ queryKey: ['home', 'following'] });
+  queryClient.invalidateQueries({ queryKey: ['readlists'] });
+  queryClient.invalidateQueries({ queryKey: ['readlist'] });
+  queryClient.invalidateQueries({ queryKey: ['reader', 'next'] });
 }

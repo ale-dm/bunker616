@@ -91,6 +91,32 @@ export interface Book {
   readProgress?: ReadProgress;
 }
 
+export interface Collection {
+  id: string;
+  name: string;
+  ordered: boolean;
+  seriesIds: string[];
+  createdDate?: string;
+  lastModifiedDate?: string;
+  filtered?: boolean;
+}
+
+export interface ReadList {
+  id: string;
+  name: string;
+  summary?: string;
+  ordered: boolean;
+  bookIds: string[];
+  createdDate?: string;
+  lastModifiedDate?: string;
+  filtered?: boolean;
+}
+
+export interface ThumbnailPoster {
+  id: string;
+  selected?: boolean;
+}
+
 export interface UserInfo {
   id: string;
   email: string;
