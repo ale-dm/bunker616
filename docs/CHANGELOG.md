@@ -2,6 +2,11 @@
 
 Cambios por fecha, lo más nuevo arriba. Lo publicado en cada versión está en las [Releases](https://github.com/ale-dm/bunker616/releases).
 
+## 2026-12-24 (rejillas al girar)
+
+- Girar el móvil o cambiar el ancho de la ventana ya no muestra «Algo ha fallado» con «Changing numColumns on the fly is not supported» (#128). La rejilla de Inicio y la de Biblioteca se vuelven a montar cuando cambia el número de columnas; la vista de lista de Biblioteca no se remonta al girar. El lector mantiene sus cuatro columnas fijas y no cambia.
+- Test nuevo en `__tests__/gridColumnsKey.test.tsx` que cambia el ancho de la ventana en Inicio y en Biblioteca (cuadrícula y lista); `nice -n 19 npm run check -- --maxWorkers=2` en verde: tipos, lint sin errores (quedan avisos antiguos) y 89 tests.
+
 ## 2026-12-24 (datos del rediseño)
 
 - `docs/diseno/REDISENO.md`: la app puede recibir también arcos (`arc`), primeras apariciones (`debut`), enlaces externos y el título original de la serie. Solo documentación.

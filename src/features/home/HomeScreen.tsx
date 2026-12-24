@@ -214,6 +214,7 @@ function OnlineHome({ navigation }: HomeScreenProps) {
         <SectionHeader title="Añadidas recientemente" />
         {hasRecent ? (
           <FlatList
+            key={`grid-${columns}`}
             data={recentQuery.data?.content ?? []}
             keyExtractor={item => item.id}
             numColumns={columns}
