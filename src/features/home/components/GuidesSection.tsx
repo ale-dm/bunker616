@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { FlatList, ListRenderItemInfo, StyleSheet, View } from 'react-native';
 import { ErrorState, SectionTitle } from '@shared/components';
 import { GuideCardItem } from '@features/guides/components/GuideCardItem';
@@ -6,7 +6,7 @@ import { useTheme } from '@shared/theme';
 import { ReadList } from '@shared/types/komga';
 import type { HomeGuideEntry } from '../homeData';
 import type { HomeSectionProps } from '../homeSections';
-import { useHomeGuides } from '../useHomeGuides';
+import { HOME_GUIDES_LIMIT, useHomeGuides } from '../useHomeGuides';
 
 interface Props extends HomeSectionProps {
   onOpenGuide?: (guide: ReadList) => void;
@@ -23,6 +23,10 @@ function ItemGap() {
 export function GuidesSection({ navigation, onOpenGuide, onSeeAll }: Props) {
   const { layout } = useTheme();
   const { query, sortedEntries } = useHomeGuides();
+  const visibleEntries = useMemo(
+    () => sortedEntries.slice(0, HOME_GUIDES_LIMIT),
+    [sortedEntries],
+  );
 
   const openGuide = useCallback(
     (guide: ReadList) => {
@@ -44,11 +48,7 @@ export function GuidesSection({ navigation, onOpenGuide, onSeeAll }: Props) {
 
   const renderItem = useCallback(
     ({ item }: ListRenderItemInfo<HomeGuideEntry>) => (
-      <GuideCardItem
-        guide={item.guide}
-        details={{ readCount: item.readCount, hasOwnCover: item.hasOwnCover }}
-        onPress={() => openGuide(item.guide)}
-      />
+      <GuideCardItem guide={item.guide} onPress={() => openGuide(item.guide)} />
     ),
     [openGuide],
   );
@@ -84,7 +84,7 @@ export function GuidesSection({ navigation, onOpenGuide, onSeeAll }: Props) {
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ paddingHorizontal: layout.screenPadding }}
-        data={sortedEntries}
+        data={visibleEntries}
         keyExtractor={item => item.guide.id}
         ItemSeparatorComponent={ItemGap}
         renderItem={renderItem}

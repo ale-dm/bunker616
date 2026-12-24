@@ -1,49 +1,78 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@features/auth/AuthContext';
+import { getAllReadListBooks, getAllReadLists } from '@shared/api/komga';
 import {
-  getAllReadLists,
-  getAllReadListBooks,
-  getReadListThumbnails,
-} from '@shared/api/komga';
-import { getHomeGuideReadCount, HomeGuideEntry, sortGuidesStartedFirst } from './homeData';
+  buildHomeGuideEntries,
+  getContinueGuideCandidates,
+  getHomeGuideReadCount,
+  HomeGuideEntry,
+  isGuideInProgress,
+  MAX_CONTINUE_GUIDE_ATTEMPTS,
+  sortGuidesRecentFirst,
+} from './homeData';
+import { useHomeReading } from './useHomeReading';
 
-// Una sola consulta para las guías de Inicio: la lista y, por guía, sus
-// cómics y si tiene portada propia. «Guías de lectura» y «Sigue con» leen
-// de aquí, así que no se piden dos veces.
+export const HOME_GUIDES_LIMIT = 10;
+
+function keepPreviousGuide(
+  previousData: HomeGuideEntry | null | undefined,
+): HomeGuideEntry | null {
+  return previousData ?? null;
+}
+
+// La lista de guías solo se pide una vez y se cruza con lo último leído para
+// ordenarlas y saber cuál es la candidata de «Sigue con». Los cómics solo se
+// piden de la guía elegida (o de la siguiente si la primera ya está terminada),
+// con un máximo de intentos fijo.
 export function useHomeGuides() {
   const { api } = useAuth();
+  const { inProgress, readBooks } = useHomeReading();
 
   const query = useQuery({
-    queryKey: ['readlists', 'home'],
-    queryFn: async (): Promise<HomeGuideEntry[]> => {
-      const guides = await getAllReadLists(api!);
-      return Promise.all(
-        guides.map(async guide => {
-          const totalFromList = Array.isArray(guide.bookIds) ? guide.bookIds.length : 0;
-          const [books, posters] = await Promise.all([
-            getAllReadListBooks(api!, guide.id, 500).catch(() => undefined),
-            getReadListThumbnails(api!, guide.id).catch(() => []),
-          ]);
-          return {
-            guide,
-            ...(books ? { books } : {}),
-            ...(books ? { readCount: getHomeGuideReadCount(books) } : {}),
-            totalCount: totalFromList > 0 ? totalFromList : books?.length ?? 0,
-            hasOwnCover: posters.length > 0,
-          };
-        }),
-      );
-    },
+    queryKey: ['readlists'],
+    queryFn: () => getAllReadLists(api!),
     enabled: !!api,
     retry: false,
   });
 
-  const entries = useMemo<HomeGuideEntry[]>(
-    () => (Array.isArray(query.data) ? query.data : []),
-    [query.data],
+  const entries = useMemo<HomeGuideEntry[]>(() => {
+    const guides = Array.isArray(query.data) ? query.data : [];
+    return buildHomeGuideEntries(guides, [...inProgress, ...readBooks]);
+  }, [query.data, inProgress, readBooks]);
+  const sortedEntries = useMemo(() => sortGuidesRecentFirst(entries), [entries]);
+  const attempts = useMemo(
+    () => getContinueGuideCandidates(entries).slice(0, MAX_CONTINUE_GUIDE_ATTEMPTS),
+    [entries],
   );
-  const sortedEntries = useMemo(() => sortGuidesStartedFirst(entries), [entries]);
+  const attemptIds = attempts.map(entry => entry.guide.id);
 
-  return { query, entries, sortedEntries };
+  const continueQuery = useQuery({
+    queryKey: ['readlists', 'home', 'continue', ...attemptIds],
+    queryFn: async (): Promise<HomeGuideEntry | null> => {
+      for (const candidate of attempts) {
+        const books = await getAllReadListBooks(api!, candidate.guide.id, 500);
+        const entry: HomeGuideEntry = {
+          ...candidate,
+          books,
+          readCount: getHomeGuideReadCount(books),
+        };
+        if (isGuideInProgress(entry)) {
+          return entry;
+        }
+      }
+      return null;
+    },
+    enabled: !!api && attempts.length > 0,
+    retry: false,
+    placeholderData: attempts.length > 0 ? keepPreviousGuide : undefined,
+  });
+
+  return {
+    query,
+    entries,
+    sortedEntries,
+    continueQuery,
+    continueEntry: continueQuery.data ?? undefined,
+  };
 }

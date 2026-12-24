@@ -172,6 +172,7 @@ jest.mock('@features/guides/components/GuideCardItem', () => {
 jest.mock('@shared/api/komga', () => ({
   bookThumbnailUrl: (baseUrl: string, bookId: string) => `${baseUrl}/books/${bookId}.jpg`,
   getBooksInProgress: jest.fn(),
+  getBooksRead: jest.fn(),
   getOnDeck: jest.fn(),
   getSeries: jest.fn(),
   getSeriesById: jest.fn(),
@@ -285,9 +286,10 @@ function emptyHomeQueries() {
   mockQueryKeys.length = 0;
   setQuery(['home', 'in-progress'], { data: { content: [] } });
   setQuery(['home', 'on-deck'], { data: { content: [] } });
+  setQuery(['home', 'read'], { data: { content: [] } });
   setQuery(['home', 'recent'], { data: { content: [] } });
   setQuery(['home', 'following'], { data: [] });
-  setQuery(['readlists', 'home'], { data: [] });
+  setQuery(['readlists'], { data: [] });
 }
 
 function daysAgo(days: number): string {
@@ -366,7 +368,7 @@ describe('Inicio nuevo', () => {
     setQuery(['home', 'in-progress'], { data: undefined, isError: true });
     setQuery(['home', 'on-deck'], { data: undefined, isError: true });
     setQuery(['home', 'recent'], { data: { content: [series('s1')] } });
-    setQuery(['readlists', 'home'], { data: undefined, isError: true });
+    setQuery(['readlists'], { data: undefined, isError: true });
 
     const tree = renderHome();
     expect(texts(tree)).toContain('Recién llegadas a tu Komga');
@@ -390,21 +392,27 @@ describe('Inicio nuevo', () => {
   });
 
   it('muestra «Sigue con» la guía a medias y abre la guía o la ficha con su contexto', () => {
-    setQuery(['readlists', 'home'], {
-      data: [
-        {
-          guide: { id: 'g1', name: 'Evento: La noche sin luz', ordered: true, bookIds: ['b1', 'b2', 'b3'] },
-          books: [
-            book('b1', { completed: true }),
-            book('b2', { page: 5 }),
-            book('b3'),
-          ],
-          readCount: 1,
-          totalCount: 3,
-          hasOwnCover: false,
-        },
+    const guide = {
+      id: 'g1',
+      name: 'Evento: La noche sin luz',
+      ordered: true,
+      bookIds: ['b1', 'b2', 'b3'],
+    };
+    const entry = {
+      guide,
+      books: [
+        book('b1', { completed: true }),
+        book('b2', { page: 5 }),
+        book('b3'),
       ],
-    });
+      readCount: 1,
+      totalCount: 3,
+      started: true,
+      recentCount: 1,
+    };
+    setQuery(['home', 'in-progress'], { data: { content: [book('b2', { page: 5 })] } });
+    setQuery(['readlists'], { data: [guide] });
+    setQuery(['readlists', 'home', 'continue', 'g1'], { data: entry });
 
     const tree = renderHome();
     expect(texts(tree)).toContain('Sigue con La noche sin luz');
@@ -440,6 +448,25 @@ describe('Inicio nuevo', () => {
       title: 'b2',
       guide: { readListId: 'g1', title: 'Evento: La noche sin luz' },
     });
+    act(() => tree.unmount());
+  });
+
+  it('una guía terminada no sale en «Sigue con» y sin ninguna a medias la sección no aparece', () => {
+    const guide = {
+      id: 'g1',
+      name: 'Evento: La noche sin luz',
+      ordered: true,
+      bookIds: ['b1', 'b2'],
+    };
+    setQuery(['home', 'read'], {
+      data: { content: [book('b1', { completed: true }), book('b2', { completed: true })] },
+    });
+    setQuery(['readlists'], { data: [guide] });
+    setQuery(['readlists', 'home', 'continue', 'g1'], { data: null });
+
+    const tree = renderHome();
+    expect(texts(tree)).not.toContain('Sigue con La noche sin luz');
+    expect(texts(tree)).toContain('Guías de lectura');
     act(() => tree.unmount());
   });
 

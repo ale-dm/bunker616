@@ -1,12 +1,14 @@
 import { Book, ReadList } from '../src/shared/types/komga';
 import {
+  buildHomeGuideEntries,
   getContinueGuide,
+  getContinueGuideCandidates,
   getContinueGuideItems,
   getContinueReadingBooks,
   HomeGuideEntry,
   isRecentlyTouched,
   selectHeroBook,
-  sortGuidesStartedFirst,
+  sortGuidesRecentFirst,
 } from '../src/features/home/homeData';
 
 const NOW = Date.parse('2026-12-24T12:00:00.000Z');
@@ -82,35 +84,99 @@ describe('regla de 60 días y tarjeta de Inicio', () => {
 });
 
 describe('guías de Inicio', () => {
-  const entries: HomeGuideEntry[] = [
-    {
-      guide: guide('sin-empezar', ['a', 'b']),
-      books: [book('a'), book('b')],
-      readCount: 0,
+  it('pone primero las guías más recientes y elige la de lo último leído aunque vaya después', () => {
+    const guides = [
+      guide('alfabetica', ['a', 'b']),
+      guide('ultima', ['c', 'd']),
+      guide('sin-empezar', ['e']),
+    ];
+    const recent = [
+      book('d', { page: 5, readDate: daysAgo(1) }),
+      book('a', { completed: true, readDate: daysAgo(5) }),
+    ];
+    const entries = buildHomeGuideEntries(guides, recent);
+    const sorted = sortGuidesRecentFirst(entries);
+    expect(sorted.map(entry => entry.guide.id)).toEqual([
+      'ultima',
+      'alfabetica',
+      'sin-empezar',
+    ]);
+    expect(getContinueGuideCandidates(entries).map(entry => entry.guide.id)).toEqual([
+      'ultima',
+      'alfabetica',
+    ]);
+
+    const withBooks = entries.map(entry =>
+      entry.guide.id === 'ultima'
+        ? {
+            ...entry,
+            books: [
+              book('c', { completed: true, readDate: daysAgo(10) }),
+              book('d', { page: 5, readDate: daysAgo(1) }),
+            ],
+          }
+        : entry,
+    );
+    expect(getContinueGuide(withBooks)?.guide.id).toBe('ultima');
+  });
+
+  it('si lo último leído está en varias guías a medias gana la de más cómics recientes y, si empatan, la más corta', () => {
+    const guides = [
+      guide('larga', ['x', 'z']),
+      guide('corta', ['x']),
+      guide('mas-reciente', ['x', 'y', 'w']),
+    ];
+    const recent = [
+      book('x', { page: 3, readDate: daysAgo(1) }),
+      book('y', { completed: true, readDate: daysAgo(2) }),
+    ];
+    const sorted = sortGuidesRecentFirst(buildHomeGuideEntries(guides, recent));
+    expect(sorted.map(entry => entry.guide.id)).toEqual([
+      'mas-reciente',
+      'corta',
+      'larga',
+    ]);
+  });
+
+  it('una guía terminada no se elige y sin ninguna a medias no hay candidata', () => {
+    const finished: HomeGuideEntry = {
+      guide: guide('terminada', ['c', 'd']),
       totalCount: 2,
-      hasOwnCover: false,
-    },
-    {
+      started: true,
+      recentCount: 2,
+      books: [
+        book('c', { completed: true, readDate: daysAgo(2) }),
+        book('d', { completed: true, readDate: daysAgo(1) }),
+      ],
+    };
+    expect(getContinueGuide([finished])).toBeUndefined();
+
+    const inProgress: HomeGuideEntry = {
       guide: guide('empezada', ['c', 'd', 'e']),
+      totalCount: 3,
+      started: true,
+      recentCount: 1,
       books: [
         book('c', { completed: true, readDate: daysAgo(10) }),
         book('d', { page: 5, readDate: daysAgo(1) }),
         book('e'),
       ],
-      readCount: 1,
-      totalCount: 3,
-      hasOwnCover: false,
-    },
-  ];
-
-  it('pone primero las empezadas y elige la que está a medias', () => {
-    const sorted = sortGuidesStartedFirst(entries);
-    expect(sorted.map(entry => entry.guide.id)).toEqual(['empezada', 'sin-empezar']);
-    expect(getContinueGuide(entries)?.guide.id).toBe('empezada');
+    };
+    expect(getContinueGuide([finished, inProgress])?.guide.id).toBe('empezada');
   });
 
   it('«Sigue con» empieza en el primer sin terminar y conserva la posición en la guía', () => {
-    const selected = getContinueGuide(entries)!;
+    const selected: HomeGuideEntry = {
+      guide: guide('empezada', ['c', 'd', 'e']),
+      totalCount: 3,
+      started: true,
+      recentCount: 2,
+      books: [
+        book('c', { completed: true, readDate: daysAgo(10) }),
+        book('d', { page: 5, readDate: daysAgo(1) }),
+        book('e'),
+      ],
+    };
     const items = getContinueGuideItems(selected);
     expect(items.map(item => [item.book.id, item.position, item.total, item.current])).toEqual([
       ['d', 2, 3, true],
