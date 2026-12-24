@@ -44,6 +44,7 @@ import {
   LargeCard,
   SectionTitle,
 } from '../src/shared/components';
+import { getCoverRowWidth } from '../src/shared/components/CoverRow';
 
 function render(tree: React.ReactElement) {
   let result!: renderer.ReactTestRenderer;
@@ -95,6 +96,30 @@ describe('CoverCard', () => {
     expect(pressable).toBeDefined();
     act(() => pressable!.props.onPress());
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('añade la línea destacada de sin leer y anuncia el progreso de la barra', () => {
+    const tree = render(
+      <CoverCard
+        coverUri="https://example.test/s.jpg"
+        title="Faro Negro"
+        meta="2012 – 2019"
+        detail="9 números"
+        highlight="2 sin leer"
+        progress={4 / 9}
+        progressLabel="4 de 9 leídos"
+      />,
+    );
+    const unread = tree.root
+      .findAllByType(Text)
+      .find(node => node.props.children === '2 sin leer');
+    expect(unread).toBeDefined();
+    expect(StyleSheet.flatten(unread!.props.style).color).toBe(darkColors.textHighlight);
+    expect(
+      tree.root.findAll(
+        node => node.props.accessibilityLabel === 'Faro Negro, 2012 – 2019, 9 números, 4 de 9 leídos, 2 sin leer',
+      ),
+    ).not.toHaveLength(0);
   });
 
   it('marca el visto y oscurece la portada sin barra de progreso cuando está leído', () => {
@@ -202,6 +227,15 @@ describe('CoverRow y SectionTitle', () => {
       tree.root.findAllByType(Text).some(node => node.props.accessibilityRole === 'header'),
     ).toBe(true);
   });
+
+  it('en móvil mantiene 112 y en tableta crece como la cuadrícula', () => {
+    expect(getCoverRowWidth(390, 3, layout)).toBe(layout.coverWidth);
+    expect(getCoverRowWidth(900, 6, layout)).toBeGreaterThan(layout.coverWidth);
+    const tree = render(
+      <CoverRow title="Fila" items={[{ id: '1', coverUri: '', title: 'La Zarpa' }]} />,
+    );
+    expect(tree.root.findByType(CoverCard).props.width).toBeGreaterThanOrEqual(layout.coverWidth);
+  });
 });
 
 describe('LargeCard', () => {
@@ -228,12 +262,52 @@ describe('LargeCard', () => {
     expect(StyleSheet.flatten(card.props.style).height).toBe(layout.largeCardHeight);
     expect(StyleSheet.flatten(card.props.style).borderRadius).toBe(layout.largeCardRadius);
 
+    const coverStyle = StyleSheet.flatten(tree.root.findByType(CoverImage).props.style);
+    expect(coverStyle.position).toBe('absolute');
+    expect(coverStyle.top).toBe(0);
+    expect(coverStyle.aspectRatio).toBe(2 / 3);
+
+    const gradient = tree.root
+      .findAllByType(View)
+      .map(view => StyleSheet.flatten(view.props.style)?.backgroundImage)
+      .find(Boolean);
+    expect(gradient).toContain(darkColors.background);
+    expect(gradient).toContain(darkColors.overlay);
+    expect(gradient.endsWith(`${darkColors.background} 100%)`)).toBe(true);
+
     const buttons = tree.root.findAllByType(TouchableOpacity);
     act(() => buttons[0].props.onPress());
     expect(primary).toHaveBeenCalledTimes(1);
     expect(buttons[1].props.accessibilityLabel).toBe('Ver ficha del cómic');
     act(() => buttons[1].props.onPress());
     expect(secondary).toHaveBeenCalledTimes(1);
+  });
+
+  it('en tema claro usa igualmente la paleta oscura y el fundido opaco', () => {
+    mockThemeState.dark = false;
+    const tree = render(
+      <LargeCard
+        coverUri="https://example.test/hero.jpg"
+        title="Faro Negro"
+        primaryAction={{ label: 'Seguir leyendo', onPress: jest.fn() }}
+        secondaryAction={{ label: 'Ver ficha', onPress: jest.fn() }}
+      />,
+    );
+    const title = tree.root.findAllByType(Text).find(node => node.props.children === 'Faro Negro');
+    expect(StyleSheet.flatten(title!.props.style).color).toBe(darkColors.text);
+    const buttons = tree.root.findAllByType(TouchableOpacity);
+    expect(StyleSheet.flatten(buttons[0].props.style).backgroundColor).toBe(darkColors.buttonContrast);
+    expect(StyleSheet.flatten(buttons[1].props.style).backgroundColor).toBe(darkColors.buttonSecondary);
+    const primaryText = tree.root.findAllByType(Text).find(node => node.props.children === 'Seguir leyendo');
+    expect(StyleSheet.flatten(primaryText!.props.style).color).toBe(darkColors.buttonContrastText);
+    const secondaryText = tree.root.findAllByType(Text).find(node => node.props.children === 'Ver ficha');
+    expect(StyleSheet.flatten(secondaryText!.props.style).color).toBe(darkColors.text);
+    const gradient = tree.root
+      .findAllByType(View)
+      .map(view => StyleSheet.flatten(view.props.style)?.backgroundImage)
+      .find(Boolean);
+    expect(gradient.endsWith(`${darkColors.background} 100%)`)).toBe(true);
+    mockThemeState.dark = true;
   });
 
   it('sin datos opcionales ni botón secundario sigue funcionando', () => {

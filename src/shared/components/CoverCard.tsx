@@ -23,6 +23,10 @@ export interface CoverCardProps {
   /** Tercera línea: progreso, «Sin leer» o cuántos tiene. */
   detail?: string;
   detailTone?: 'secondary' | 'highlight';
+  /** Cuarta línea en color de texto destacado, como «2 sin leer». */
+  highlight?: string;
+  /** Texto para el lector de pantalla del progreso de la barra, como «4 de 9 leídos». */
+  progressLabel?: string;
   /** 0 a 1: barra blanca abajo dentro de la portada. */
   progress?: number;
   /** Portada oscurecida con la marca de visto. */
@@ -55,7 +59,15 @@ function getAccessibilityLabel(props: CoverCardProps): string {
   if (props.accessibilityLabel) {
     return props.accessibilityLabel;
   }
-  return [props.title, props.meta, props.detail, firstLabel(props.label), props.read ? 'Leído' : undefined]
+  return [
+    props.title,
+    props.meta,
+    props.detail,
+    props.progressLabel,
+    props.highlight,
+    firstLabel(props.label),
+    props.read ? 'Leído' : undefined,
+  ]
     .filter((part): part is string => !!part && part.trim().length > 0)
     .join(', ');
 }
@@ -67,6 +79,7 @@ export function CoverCard(props: CoverCardProps) {
     meta,
     detail,
     detailTone = 'secondary',
+    highlight,
     progress,
     read = false,
     label,
@@ -154,6 +167,13 @@ export function CoverCard(props: CoverCardProps) {
             },
           ]}>
           {detail}
+        </Text>
+      )}
+      {!!highlight && (
+        <Text
+          numberOfLines={2}
+          style={[typography.meta, styles.line, { color: colors.textHighlight }]}>
+          {highlight}
         </Text>
       )}
     </>

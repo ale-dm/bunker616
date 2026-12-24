@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { darkColors } from '@shared/theme/colors';
 import { useTheme } from '@shared/theme';
 import { CoverImage } from './CoverImage';
 
@@ -30,8 +31,12 @@ function clampProgress(value: number | undefined): number | undefined {
   return Math.min(1, Math.max(0, value));
 }
 
-// Tarjeta grande de la cabecera de Inicio (#116): portada llena la tarjeta con
-// degradado oscuro donde van el texto y los dos botones. De momento no la usa
+// La tarjeta va siempre sobre la portada oscurecida hasta negro opaco, también
+// en tema claro: por eso texto y botones usan la paleta oscura en los dos temas.
+const CARD_FADE = `linear-gradient(180deg, transparent 18%, ${darkColors.overlay} 45%, ${darkColors.background} 68%, ${darkColors.background} 100%)`;
+
+// Tarjeta grande de la cabecera de Inicio (#116): portada alineada arriba con
+// degradado a negro donde van el texto y los dos botones. De momento no la usa
 // ninguna pantalla.
 export function LargeCard({
   coverUri,
@@ -43,7 +48,8 @@ export function LargeCard({
   progress,
   accessibilityLabel,
 }: LargeCardProps) {
-  const { colors, layout, radii, spacing, typography } = useTheme();
+  const { layout, radii, spacing, typography } = useTheme();
+  const color = darkColors;
   const ratio = clampProgress(progress);
   const actions = [
     { ...primaryAction, variant: 'primary' as const },
@@ -58,16 +64,13 @@ export function LargeCard({
         {
           height: layout.largeCardHeight,
           borderRadius: layout.largeCardRadius,
-          backgroundColor: colors.floatingSurface,
+          backgroundColor: color.background,
         },
       ]}>
-      <CoverImage uri={coverUri} style={StyleSheet.absoluteFill} />
+      <CoverImage uri={coverUri} style={styles.cover} />
       <View
         pointerEvents="none"
-        style={[
-          StyleSheet.absoluteFill,
-          { backgroundImage: `linear-gradient(180deg, transparent 30%, ${colors.overlay} 100%)` },
-        ]}
+        style={[StyleSheet.absoluteFill, { backgroundImage: CARD_FADE }]}
       />
       <View
         style={[
@@ -80,13 +83,13 @@ export function LargeCard({
               style={[
                 styles.badge,
                 {
-                  borderColor: colors.line,
-                  backgroundColor: colors.buttonSecondary,
+                  borderColor: color.line,
+                  backgroundColor: color.buttonSecondary,
                   borderRadius: radii.pill,
                   paddingHorizontal: spacing.sm,
                 },
               ]}>
-              <Text style={[typography.captionStrong, { color: colors.text }]}>{badge}</Text>
+              <Text style={[typography.captionStrong, { color: color.text }]}>{badge}</Text>
             </View>
           )}
           <Text
@@ -95,7 +98,7 @@ export function LargeCard({
               typography.seriesTitle,
               styles.title,
               badge ? styles.titleWithBadge : styles.titleOnly,
-              { color: colors.text },
+              { color: color.text },
             ]}>
             {title}
           </Text>
@@ -104,7 +107,7 @@ export function LargeCard({
               style={[
                 typography.meta,
                 styles.subtitle,
-                { color: colors.textSecondary, marginTop: spacing.xs },
+                { color: color.textSecondary, marginTop: spacing.xs },
               ]}>
               {subtitle}
             </Text>
@@ -125,14 +128,14 @@ export function LargeCard({
                   {
                     height: layout.buttonHeight,
                     borderRadius: radii.pill,
-                    backgroundColor: isPrimary ? colors.buttonContrast : colors.buttonSecondary,
+                    backgroundColor: isPrimary ? color.buttonContrast : color.buttonSecondary,
                   },
                   !isPrimary && { marginLeft: spacing.sm },
                 ]}>
                 <Text
                   style={[
                     typography.button,
-                    { color: isPrimary ? colors.buttonContrastText : colors.text },
+                    { color: isPrimary ? color.buttonContrastText : color.text },
                   ]}>
                   {action.label}
                 </Text>
@@ -142,11 +145,11 @@ export function LargeCard({
         </View>
       </View>
       {ratio !== undefined && ratio > 0 && (
-        <View style={[styles.progressTrack, { backgroundColor: colors.coverProgressTrack }]}>
+        <View style={[styles.progressTrack, { backgroundColor: color.coverProgressTrack }]}>
           <View
             style={[
               styles.progressFill,
-              { width: `${Math.round(ratio * 100)}%`, backgroundColor: colors.coverLabelText },
+              { width: `${Math.round(ratio * 100)}%`, backgroundColor: color.coverLabelText },
             ]}
           />
         </View>
@@ -157,6 +160,7 @@ export function LargeCard({
 
 const styles = StyleSheet.create({
   card: { overflow: 'hidden' },
+  cover: { position: 'absolute', top: 0, left: 0, right: 0, aspectRatio: 2 / 3 },
   badge: {
     alignSelf: 'center',
     borderWidth: StyleSheet.hairlineWidth,

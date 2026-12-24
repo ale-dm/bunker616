@@ -76,16 +76,16 @@ const { colors, spacing, typography, layout } = useTheme();
 </ScreenBackground>
 ```
 
+## Piezas comunes
+
+- `CoverCard` (`src/shared/components/CoverCard.tsx`): portada con nombre, años o tomo/número, cuántos o progreso, barra blanca, visto, una sola etiqueta para novedades y bandas lisas (`stacked`) detrás en series. Debajo de «cuántos tiene» añade la línea destacada de sin leer (`colors.textHighlight`) cuando queda alguno; `progressLabel` mete el avance de la barra en la etiqueta accesible de la serie («4 de 9 leídos»). Usa `layout.coverWidth` y toda portada pasa por `CoverImage`.
+- `CoverRow` y `SectionTitle`: fila horizontal de portadas con su título y los márgenes de `layout` (20, 30 y 13). En móvil las portadas miden 112; en tabletas crecen con `useGridColumns` como la cuadrícula. `SectionTitle` sirve también para las rejillas.
+- `LargeCard` (470 de alto, radio 18): la portada va alineada arriba con proporción 2:3 y el texto y los dos botones van sobre un fundido que llega a negro opaco, usando en los dos temas la paleta oscura (texto claro, botón blanco con texto oscuro y secundario blanco al 10 %). `GuideCard` (188 × 106, radio 7, portada propia o tres inclinadas 12°, nombre, tipo y leídos) y `CharacterCircle` (84 por defecto o 68 en ficha, con nombre) siguen sin pantalla que los use.
+- Los textos salen de `getComicCoverText` / `getSeriesCoverText` y `getSeriesUnreadLabel` / `getSeriesProgressLabel` en `src/shared/utils/coverCardData.ts`, que reutilizan `comicNaming.ts`; en sin conexión, de `getOfflineRecordText`.
+
 ## Limitaciones conocidas
 
 - La ficha, Inicio nuevo, Biblioteca nueva y Explorar todavía no están hechos; las piezas comunes ya están (arriba), y `LargeCard`, `GuideCard` y `CharacterCircle` esperan #116, #103 y #121.
-## Piezas comunes
-
-- `CoverCard` (`src/shared/components/CoverCard.tsx`): portada con nombre, tomo/número o años, progreso o sin leer, barra blanca, visto, una sola etiqueta y bandas lisas (`stacked`) detrás en series. Usa `layout.coverWidth` (crece en cuadrícula) y toda portada pasa por `CoverImage`.
-- `CoverRow` y `SectionTitle`: fila horizontal de portadas con su título, con los márgenes de `layout` (20, 30 y 13); `SectionTitle` sirve también para las rejillas.
-- `LargeCard` (470 de alto, radio 18, portada llena con degradado oscuro y dos botones), `GuideCard` (188 × 106, radio 7, portada propia o tres inclinadas 12°, nombre, tipo y leídos) y `CharacterCircle` (84 por defecto o 68 en ficha, con nombre). Aún no tienen pantalla que las use.
-- Los textos salen de `getComicCoverText` / `getSeriesCoverText` en `src/shared/utils/coverCardData.ts`, que reutilizan `comicNaming.ts`; en sin conexión, de `getOfflineRecordText`.
-
 - **Panel-by-panel** (una viñeta a la vez con zoom automático) no está implementado.
 - **Animación de página** tipo page curl: fuera de alcance.
 - No hay vista de Mac/escritorio: la app es solo móvil.

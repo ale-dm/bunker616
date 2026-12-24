@@ -2,8 +2,9 @@ import {
   getBookProgressRatio,
   getComicCoverText,
   getSeriesCoverText,
+  getSeriesProgressLabel,
   getSeriesProgressRatio,
-  getSeriesStatusLabel,
+  getSeriesUnreadLabel,
 } from '../src/shared/utils/coverCardData';
 
 describe('coverCardData', () => {
@@ -68,9 +69,11 @@ describe('coverCardData', () => {
     expect(getSeriesProgressRatio({ booksCount: 0, booksReadCount: 3 })).toBeUndefined();
   });
 
-  it('pone una sola etiqueta de estado en la serie', () => {
-    expect(getSeriesStatusLabel({ booksInProgressCount: 2, booksUnreadCount: 5 })).toBe('2 en curso');
-    expect(getSeriesStatusLabel({ booksUnreadCount: 1 })).toBe('1 sin leer');
-    expect(getSeriesStatusLabel({ booksInProgressCount: 0, booksUnreadCount: 0 })).toBeUndefined();
+  it('prepara la línea destacada de sin leer y el progreso accesible de la serie', () => {
+    expect(getSeriesUnreadLabel({ booksUnreadCount: 2 })).toBe('2 sin leer');
+    expect(getSeriesUnreadLabel({ booksInProgressCount: 2, booksUnreadCount: 0 })).toBeUndefined();
+    expect(getSeriesProgressLabel({ booksCount: 9, booksReadCount: 4 })).toBe('4 de 9 leídos');
+    expect(getSeriesProgressLabel({ booksCount: 1, booksReadCount: 1 })).toBe('1 de 1 leído');
+    expect(getSeriesProgressLabel({ booksCount: 0, booksReadCount: 4 })).toBeUndefined();
   });
 });

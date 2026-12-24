@@ -31,8 +31,9 @@ import {
   getBookProgressRatio,
   getComicCoverText,
   getSeriesCoverText,
+  getSeriesProgressLabel,
   getSeriesProgressRatio,
-  getSeriesStatusLabel,
+  getSeriesUnreadLabel,
 } from '@shared/utils/coverCardData';
 
 function joinLabels(...parts: Array<string | undefined>): string | undefined {
@@ -139,7 +140,6 @@ function OnlineHome({ navigation }: HomeScreenProps) {
       coverUri: bookThumbnailUrl(baseUrl, book.id),
       progress: getBookProgressRatio(book),
       read: book.readProgress?.completed === true,
-      label: 'Vas por aquí',
       onPress: () => openReader(book),
     };
   });
@@ -154,7 +154,6 @@ function OnlineHome({ navigation }: HomeScreenProps) {
         coverUri: bookThumbnailUrl(baseUrl, book.id),
         progress: getBookProgressRatio(book),
         read: book.readProgress?.completed === true,
-        label: 'Siguiente',
         onPress: () => openReader(book),
       };
     },
@@ -184,6 +183,8 @@ function OnlineHome({ navigation }: HomeScreenProps) {
       coverUri: seriesCoverUri(baseUrl, series.id),
       stacked: true,
       progress: getSeriesProgressRatio(series),
+      progressLabel: getSeriesProgressLabel(series),
+      highlight: getSeriesUnreadLabel(series),
       label: `${newCount} ${newCount === 1 ? 'nuevo' : 'nuevos'}`,
       onPress: () => openSeries(series.id, title),
     };
@@ -287,7 +288,8 @@ function OnlineHome({ navigation }: HomeScreenProps) {
                   detail={text.detail}
                   detailTone={text.detailTone}
                   progress={getSeriesProgressRatio(item)}
-                  label={getSeriesStatusLabel(item)}
+                  progressLabel={getSeriesProgressLabel(item)}
+                  highlight={getSeriesUnreadLabel(item)}
                   stacked
                   width={gridWidth}
                   onPress={() => openSeries(item.id, title)}

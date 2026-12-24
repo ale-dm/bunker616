@@ -87,16 +87,19 @@ export function getSeriesProgressRatio(series: CoverSeriesInput): number | undef
   return Math.min(1, Math.max(0, read / total));
 }
 
-// Una sola etiqueta por portada: primero lo que se está leyendo, después lo
-// que queda sin leer.
-export function getSeriesStatusLabel(series: CoverSeriesInput): string | undefined {
-  const inProgress = series.booksInProgressCount ?? 0;
-  if (inProgress > 0) {
-    return `${inProgress} en curso`;
-  }
+export function getSeriesUnreadLabel(series: CoverSeriesInput): string | undefined {
   const unread = series.booksUnreadCount ?? 0;
-  if (unread > 0) {
-    return `${unread} sin leer`;
+  return unread > 0 ? `${unread} sin leer` : undefined;
+}
+
+export function getSeriesProgressLabel(series: CoverSeriesInput): string | undefined {
+  const total = series.booksCount;
+  if (typeof total !== 'number' || !Number.isFinite(total) || total <= 0) {
+    return undefined;
   }
-  return undefined;
+  const read =
+    typeof series.booksReadCount === 'number' && Number.isFinite(series.booksReadCount)
+      ? Math.min(total, Math.max(0, series.booksReadCount))
+      : 0;
+  return `${read} de ${total} ${total === 1 ? 'leído' : 'leídos'}`;
 }

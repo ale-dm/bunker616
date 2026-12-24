@@ -32,8 +32,9 @@ import { useTheme } from '@shared/theme';
 import { Series } from '@shared/types/komga';
 import {
   getSeriesCoverText,
+  getSeriesProgressLabel,
   getSeriesProgressRatio,
-  getSeriesStatusLabel,
+  getSeriesUnreadLabel,
 } from '@shared/utils/coverCardData';
 import { SeriesListItem } from './components/SeriesListItem';
 
@@ -316,7 +317,8 @@ export function LibraryScreen({ navigation }: LibraryScreenProps) {
                 detail={text.detail}
                 detailTone={text.detailTone}
                 progress={getSeriesProgressRatio(item)}
-                label={getSeriesStatusLabel(item)}
+                progressLabel={getSeriesProgressLabel(item)}
+                highlight={getSeriesUnreadLabel(item)}
                 stacked
                 width={gridWidth}
                 onPress={onPress}
