@@ -53,7 +53,8 @@ Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con Re
 - Precarga de páginas.
 - Marcadores, guardar página en la galería, fondo de lectura, brillo, atenuación nocturna y modo incógnito.
 - Ajustes de lectura guardables por serie o por biblioteca.
-- Auto-siguiente número y paso de página con los botones de volumen. Si el cómic se abrió desde una guía, el siguiente es el de la guía.
+- Pantalla de fin tras la última página con «Nº 4 terminado» o «Tomo 2 terminado», la tarjeta grande del siguiente cómic (portada, páginas, si está descargado, «Leer el nº 4» y «Ver serie») y «O cambia de historia» con lo que está a medias; en el último lo dice y propone otra lectura. Funciona también sin conexión con lo descargado y en webtoon.
+- Auto-siguiente número con cuenta atrás de 5 s (se puede cancelar y se para al volver atrás) y paso de página con los botones de volumen. Si el cómic se abrió desde una guía, el siguiente es el de la guía.
 - Lectura sin conexión y cola de progreso pendiente que se sincroniza al volver la red.
 
 ### Ajustes

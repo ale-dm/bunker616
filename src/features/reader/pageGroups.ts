@@ -37,6 +37,9 @@ export function findGroupIndex(groups: number[][], pageIndex: number): number {
 export interface PageSlot {
   pageIndex: number;
   half?: 'first' | 'second';
+  // Página final del cómic (resumen y siguiente), siempre sola y después de
+  // la última página real. Su pageIndex es pages.length.
+  end?: boolean;
 }
 
 interface PageSize {
@@ -52,8 +55,9 @@ export function buildReadingGroups(
   doublePage: boolean,
   splitSpreads: boolean,
   rtl: boolean,
+  hasEndPage = false,
 ): PageSlot[][] {
-  return buildPageGroups(pages.length, doublePage).flatMap(group => {
+  const groups: PageSlot[][] = buildPageGroups(pages.length, doublePage).flatMap<PageSlot[]>(group => {
     const pageIndex = group[0];
     const size = pages[pageIndex];
     const isSpread = !!size?.width && !!size?.height && size.width > size.height;
@@ -63,6 +67,10 @@ export function buildReadingGroups(
     }
     return [group.map(index => ({ pageIndex: index }))];
   });
+  if (hasEndPage && pages.length > 0) {
+    groups.push([{ pageIndex: pages.length, end: true }]);
+  }
+  return groups;
 }
 
 export function findSlotGroupIndex(groups: PageSlot[][], pageIndex: number): number {

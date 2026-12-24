@@ -41,6 +41,7 @@ interface Props {
   onPageIndexChange: (pageIndex: number) => void;
   onGroupPositionChange?: (groupReadingIndex: number, groupCount: number) => void;
   onTapCenter: () => void;
+  renderEndPage?: (onEdgeTap?: (xRatio: number) => void) => React.ReactElement;
 }
 
 export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReaderImpl(
@@ -57,17 +58,19 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
     onPageIndexChange,
     onGroupPositionChange,
     onTapCenter,
+    renderEndPage,
   },
   ref,
 ) {
   const { width: SCREEN_W, height: SCREEN_H } = useWindowDimensions();
   const doublePage = resolveDoublePage(pageLayout, SCREEN_W, SCREEN_H);
+  const hasEndPage = !!renderEndPage;
   const pagerRef = useRef<PagerView>(null);
   const anchorSlotRef = useRef<PageSlot>({ pageIndex: initialPageIndex });
   const layoutSyncPositionRef = useRef<number | null>(null);
   const isFirstRenderRef = useRef(true);
 
-  const groups = buildReadingGroups(pages, doublePage, splitSpreads, rtl);
+  const groups = buildReadingGroups(pages, doublePage, splitSpreads, rtl, hasEndPage);
 
   const [pagerPosition, setPagerPosition] = useState(() => {
     const initialGroupIndex = findAnchorGroupIndex(groups, anchorSlotRef.current);
@@ -85,7 +88,7 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
       isFirstRenderRef.current = false;
       return;
     }
-    const newGroups = buildReadingGroups(pages, doublePage, splitSpreads, rtl);
+    const newGroups = buildReadingGroups(pages, doublePage, splitSpreads, rtl, hasEndPage);
     const newGroupIndex = findAnchorGroupIndex(newGroups, anchorSlotRef.current);
     const newPosition = rtl ? newGroups.length - 1 - newGroupIndex : newGroupIndex;
     const previousPosition = pagerPositionRef.current;
@@ -103,7 +106,7 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
       }
     }, 250);
     return () => clearTimeout(timer);
-  }, [doublePage, rtl, splitSpreads, pages]);
+  }, [doublePage, rtl, splitSpreads, pages, hasEndPage]);
 
   useImperativeHandle(ref, () => ({
     goToPage: (pageIndex: number) => {
@@ -198,6 +201,13 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
       }}>
       {displayGroups.map(group => {
         const key = group.map(slot => `${slot.pageIndex}${slot.half ?? ''}`).join('-');
+        if (group.length === 1 && group[0].end) {
+          return (
+            <View key={key} collapsable={false} style={{ width: SCREEN_W, height: SCREEN_H }}>
+              {renderEndPage?.(handleTap)}
+            </View>
+          );
+        }
         if (group.length === 1 && group[0].half) {
           return renderHalf(group[0], pages[group[0].pageIndex], key);
         }
