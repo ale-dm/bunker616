@@ -1,6 +1,4 @@
-import { hasCustomCover, pickCustomCover, removeCustomCover, seriesCoverUri } from '@features/library/coverStore';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ActivityIndicator,
   Alert,
@@ -10,29 +8,80 @@ import {
   Share,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { RootStackParamList } from '@navigation/types';
+import type { RootStackParamList } from '@navigation/types';
 import { useAuth } from '@features/auth/AuthContext';
-import { getBookPages, getSeriesBooks, getSeriesById, updateReadProgress } from '@shared/api/komga';
+import {
+  getAllReadLists,
+  getAllSeriesBooks,
+  getBookPages,
+  getSeriesById,
+  updateReadProgress,
+} from '@shared/api/komga';
 import { getAuthHeader } from '@shared/api/client';
-import { downloadBook, getOfflineRecords, markDownloadManual } from '@features/offline/offlineStore';
+import {
+  downloadBook,
+  getOfflineRecords,
+  localPageUri,
+  markDownloadManual,
+} from '@features/offline/offlineStore';
 import { isSeriesAutoDownloadEnabled, setSeriesAutoDownload } from '@features/offline/autoDownloadPrefs';
 import { syncSeriesAutoDownloads } from '@features/offline/autoDownload';
+import { useOfflineMode } from '@features/offline/offlineMode';
+import { useOfflineRecords } from '@features/offline/useOfflineBook';
 import { markSeriesSeen } from '@features/library/seriesSeen';
-import { getSeriesNote, setSeriesNote } from './seriesNotes';
+import {
+  hasCustomCover,
+  pickCustomCover,
+  removeCustomCover,
+  seriesCoverUri,
+} from '@features/library/coverStore';
 import { CustomListsModal } from '@features/library/components/CustomListsModal';
 import { getFavoriteIds, toggleFavorite } from '@features/library/favorites';
-import { Chip, CoverImage, EmptyState, ErrorState, ScreenBackground } from '@shared/components';
+import {
+  Chip,
+  EmptyState,
+  ErrorState,
+  FichaTabOption,
+  FichaTabs,
+  ScreenBackground,
+} from '@shared/components';
 import { useTheme } from '@shared/theme';
-import { BookListItem } from './components/BookListItem';
+import { Book, ReadList } from '@shared/types/komga';
+import { getSeriesTabLabel, getSeriesText } from '@shared/utils/comicNaming';
+import { splitSummary } from '@shared/utils/comicDetail';
+import { useGridColumns } from '@shared/utils/useGridColumns';
+import { GuideCardItem } from '@features/guides/components/GuideCardItem';
+import { getSeriesNote, setSeriesNote } from './seriesNotes';
+import {
+  filterAndSortSeriesBooks,
+  getScrollTargetRowIndex,
+  getSeriesCurrentBook,
+  getSeriesGuides,
+  getSeriesMetaLine,
+  SERIES_SORT_OPTIONS,
+  SERIES_STATUS_FILTERS,
+  SeriesSortMode,
+  SeriesStatusFilter,
+} from './seriesData';
+import { SeriesHeader } from './components/SeriesHeader';
+import { SeriesDetails } from './components/SeriesDetails';
+import { SeriesComicCard, SeriesOfflineComicCard } from './components/SeriesComicCard';
+import { BookListItem, SeriesOfflineBookListItem } from './components/BookListItem';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Series'>;
 
+type SeriesTabKey = 'comics' | 'guides' | 'details';
+type ViewMode = 'grid' | 'list';
+
+const VIEW_MODE_KEY = 'bunker616.libraryViewMode';
 const STATUS_LABELS: Record<string, string> = {
   ONGOING: 'En curso',
   ENDED: 'Terminada',
@@ -40,28 +89,68 @@ const STATUS_LABELS: Record<string, string> = {
   ABANDONED: 'Abandonada',
 };
 
-const STATUS_FILTERS: { value: 'all' | 'unread' | 'inProgress' | 'read'; label: string }[] = [
-  { value: 'all', label: 'Todos' },
-  { value: 'unread', label: 'Sin leer' },
-  { value: 'inProgress', label: 'En progreso' },
-  { value: 'read', label: 'Leídos' },
-];
+function ListSeparator() {
+  const { colors, layout } = useTheme();
+  return (
+    <View
+      style={[
+        styles.separator,
+        {
+          backgroundColor: colors.separator,
+          marginHorizontal: layout.screenPadding,
+        },
+      ]}
+    />
+  );
+}
 
 export function SeriesScreen({ route, navigation }: Props) {
   const { seriesId, title } = route.params;
   const { api, credentials } = useAuth();
-  const { colors, spacing, radii, typography } = useTheme();
+  const { colors, layout, spacing, radii, typography } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  const columns = useGridColumns();
   const queryClient = useQueryClient();
+  const offlineMode = useOfflineMode();
+  const offlineRecords = useOfflineRecords();
+  const online = !!api && !offlineMode;
+  const offlineView = api ? offlineMode : true;
+  const baseUrl = credentials?.baseUrl ?? '';
+
   const [isFavorite, setIsFavorite] = useState(false);
   const [summaryExpanded, setSummaryExpanded] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<'all' | 'unread' | 'inProgress' | 'read'>('all');
+  const [sortMode, setSortMode] = useState<SeriesSortMode>('number');
+  const [statusFilter, setStatusFilter] = useState<SeriesStatusFilter>('all');
+  const [selectedTab, setSelectedTab] = useState<SeriesTabKey | undefined>(undefined);
+  const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [note, setNote] = useState('');
   const [showLists, setShowLists] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
-  const [notesOpen, setNotesOpen] = useState(false);
   const [autoDownload, setAutoDownload] = useState(false);
+  const [seriesDownload, setSeriesDownload] = useState<{ done: number; total: number } | null>(null);
+  const [seriesMarking, setSeriesMarking] = useState<{ done: number; total: number } | null>(null);
   const [, setCoverVersion] = useState(0);
+  const cancelDownloadRef = useRef(false);
+  const noteRef = useRef('');
+  const listRef = useRef<FlatList<Book>>(null);
+  const lastScrollKey = useRef('');
+  const headerHeightRef = useRef(0);
+  const retryScrollTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => {
+    AsyncStorage.getItem(VIEW_MODE_KEY).then(stored => {
+      if (stored === 'grid' || stored === 'list') {
+        setViewMode(stored);
+      }
+    });
+  }, []);
+
+  const toggleViewMode = () => {
+    const next = viewMode === 'grid' ? 'list' : 'grid';
+    setViewMode(next);
+    AsyncStorage.setItem(VIEW_MODE_KEY, next);
+  };
 
   useEffect(() => {
     if (!credentials) {
@@ -79,13 +168,227 @@ export function SeriesScreen({ route, navigation }: Props) {
     };
   }, [credentials, seriesId]);
 
+  useEffect(() => {
+    let active = true;
+    getFavoriteIds().then(ids => {
+      if (active) {
+        setIsFavorite(ids.includes(seriesId));
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [seriesId]);
+
+  useEffect(
+    () => () => {
+      markSeriesSeen(seriesId);
+    },
+    [seriesId],
+  );
+
+  useEffect(() => {
+    let active = true;
+    getSeriesNote(seriesId).then(saved => {
+      if (active) {
+        noteRef.current = saved;
+        setNote(saved);
+      }
+    });
+    return () => {
+      active = false;
+      setSeriesNote(seriesId, noteRef.current);
+    };
+  }, [seriesId]);
+
+  useEffect(
+    () => () => {
+      if (retryScrollTimer.current) {
+        clearTimeout(retryScrollTimer.current);
+      }
+    },
+    [],
+  );
+
+  const seriesQuery = useQuery({
+    queryKey: ['series', seriesId],
+    queryFn: () => getSeriesById(api!, seriesId),
+    enabled: online,
+  });
+
+  const booksQueryKey = ['series', seriesId, 'books'];
+
+  const booksQuery = useQuery({
+    queryKey: booksQueryKey,
+    queryFn: async () => {
+      const all = await getAllSeriesBooks(api!, seriesId);
+      return {
+        content: all,
+        totalPages: 1,
+        totalElements: all.length,
+        number: 0,
+        size: all.length,
+        first: true,
+        last: true,
+      };
+    },
+    enabled: online,
+  });
+
+  const guidesQuery = useQuery({
+    queryKey: ['readlists'],
+    queryFn: () => getAllReadLists(api!),
+    enabled: online,
+    retry: false,
+  });
+
+  const allBooks = useMemo<Book[]>(() => booksQuery.data?.content ?? [], [booksQuery.data]);
+  const seriesOfflineRecords = useMemo(
+    () => offlineRecords.filter(record => record.seriesId === seriesId),
+    [offlineRecords, seriesId],
+  );
+
+  useEffect(() => {
+    if (!autoDownload || !api || !credentials || !booksQuery.data) {
+      return;
+    }
+    syncSeriesAutoDownloads({ api, credentials, seriesId }).catch(() => undefined);
+  }, [autoDownload, api, credentials, seriesId, booksQuery.data]);
+
+  const continueBook = getSeriesCurrentBook(allBooks);
+
+  const visibleBooks = useMemo(
+    () => filterAndSortSeriesBooks(allBooks, statusFilter, sortMode),
+    [allBooks, statusFilter, sortMode],
+  );
+
+  const seriesBookIds = useMemo(() => new Set(allBooks.map(book => book.id)), [allBooks]);
+  const guides = useMemo<ReadList[]>(
+    () => (offlineView ? [] : getSeriesGuides(guidesQuery.data, seriesBookIds)),
+    [offlineView, guidesQuery.data, seriesBookIds],
+  );
+
+  const authors = useMemo(() => {
+    const names = new Set<string>();
+    allBooks.forEach(book =>
+      book.metadata.authors?.forEach(author => {
+        if (author.name?.trim()) {
+          names.add(author.name.trim());
+        }
+      }),
+    );
+    return [...names].sort((a, b) => a.localeCompare(b));
+  }, [allBooks]);
+
+  const fallbackSeries = useMemo(
+    () => ({ name: title, metadata: { title } }),
+    [title],
+  );
+  const seriesForText = seriesQuery.data ?? fallbackSeries;
+  const seriesText = getSeriesText(seriesForText, allBooks);
+  const summary = splitSummary(seriesQuery.data?.metadata.summary);
+  const metadata = seriesQuery.data?.metadata;
+  const statusLabel = metadata?.status
+    ? STATUS_LABELS[metadata.status] ?? metadata.status
+    : null;
+
+  const tabLabel = getSeriesTabLabel(seriesForText, allBooks);
+  const tabs: FichaTabOption<SeriesTabKey>[] = [
+    { key: 'comics', label: tabLabel },
+    ...(guides.length > 0 ? [{ key: 'guides' as const, label: 'Guías' }] : []),
+    { key: 'details', label: 'Detalles' },
+  ];
+  const activeTab = tabs.find(tab => tab.key === selectedTab)?.key ?? tabs[0].key;
+
+  const gridWidth = Math.max(
+    1,
+    (windowWidth - layout.screenPadding * 2 - layout.coverGap * (columns - 1)) / columns,
+  );
+  const guideColumns = Math.max(
+    2,
+    Math.min(
+      4,
+      Math.floor(
+        (windowWidth - layout.screenPadding * 2 + layout.coverGap) /
+          (layout.guideWidth + layout.coverGap),
+      ),
+    ),
+  );
+  const guideWidth = Math.min(
+    layout.guideWidth,
+    Math.floor(
+      (windowWidth - layout.screenPadding * 2 - layout.coverGap * (guideColumns - 1)) /
+        guideColumns,
+    ),
+  );
+
+  const offlineCoverRecord = seriesOfflineRecords.find(record => record.pages.length > 0);
+  const coverUri = hasCustomCover(seriesId)
+    ? seriesCoverUri(baseUrl, seriesId)
+    : offlineView && offlineCoverRecord
+      ? localPageUri(offlineCoverRecord.bookId, offlineCoverRecord.pages[0])
+      : credentials
+        ? seriesCoverUri(baseUrl, seriesId)
+        : '';
+  const metaLine = offlineView
+    ? seriesOfflineRecords.length > 0
+      ? `${seriesOfflineRecords.length} ${
+          seriesOfflineRecords.length === 1 ? 'descargado' : 'descargados'
+        }`
+      : undefined
+    : getSeriesMetaLine(seriesForText, allBooks);
+
+  const statusLines: string[] = [];
+  if (seriesDownload) {
+    statusLines.push(
+      `Descargando ${seriesDownload.done}/${seriesDownload.total}… Abre ⋯ para cancelar.`,
+    );
+  }
+  if (seriesMarking) {
+    statusLines.push(`Marcando ${seriesMarking.done}/${seriesMarking.total}…`);
+  }
+
+  useEffect(() => {
+    if (activeTab !== 'comics' || offlineView) {
+      lastScrollKey.current = '';
+      return;
+    }
+    const scrollKey = `${seriesId}:${viewMode}:${columns}:${sortMode}:${statusFilter}`;
+    if (lastScrollKey.current === scrollKey) {
+      return;
+    }
+    const rowIndex = getScrollTargetRowIndex(
+      visibleBooks,
+      continueBook?.id,
+      viewMode === 'grid' ? columns : 1,
+    );
+    if (rowIndex < 0 || !listRef.current) {
+      return;
+    }
+    lastScrollKey.current = scrollKey;
+    listRef.current.scrollToIndex({ index: rowIndex, animated: false, viewPosition: 0.3 });
+  }, [
+    activeTab,
+    offlineView,
+    seriesId,
+    viewMode,
+    columns,
+    sortMode,
+    statusFilter,
+    visibleBooks,
+    continueBook?.id,
+  ]);
+
   const onChangeCover = async () => {
     try {
       if (await pickCustomCover(seriesId)) {
         setCoverVersion(v => v + 1);
       }
     } catch (error) {
-      Alert.alert('No se pudo cambiar la portada', error instanceof Error ? error.message : 'Error desconocido');
+      Alert.alert(
+        'No se pudo cambiar la portada',
+        error instanceof Error ? error.message : 'Error desconocido',
+      );
     }
   };
 
@@ -93,32 +396,14 @@ export function SeriesScreen({ route, navigation }: Props) {
     await removeCustomCover(seriesId);
     setCoverVersion(v => v + 1);
   };
-  const [seriesDownload, setSeriesDownload] = useState<{ done: number; total: number } | null>(null);
-  const cancelDownloadRef = useRef(false);
-
-  useEffect(() => {
-    getFavoriteIds().then(ids => setIsFavorite(ids.includes(seriesId)));
-  }, [seriesId]);
-
-  useEffect(() => () => {
-    markSeriesSeen(seriesId);
-  }, [seriesId]);
-
-  const noteRef = useRef('');
-  useEffect(() => {
-    getSeriesNote(seriesId).then(saved => {
-      noteRef.current = saved;
-      setNote(saved);
-    });
-    return () => {
-      setSeriesNote(seriesId, noteRef.current);
-    };
-  }, [seriesId]);
 
   const onShare = () => {
     const name = seriesQuery.data?.metadata.title || title;
-    const summary = seriesQuery.data?.metadata.summary;
-    Share.share({ title: name, message: summary ? `${name}\n\n${summary}` : name }).catch(() => undefined);
+    const summaryText = seriesQuery.data?.metadata.summary;
+    Share.share({
+      title: name,
+      message: summaryText ? `${name}\n\n${summaryText}` : name,
+    }).catch(() => undefined);
   };
 
   const onToggleFavorite = async () => {
@@ -138,69 +423,42 @@ export function SeriesScreen({ route, navigation }: Props) {
     }
   };
 
-  const seriesQuery = useQuery({
-    queryKey: ['series', seriesId],
-    queryFn: () => getSeriesById(api!, seriesId),
-    enabled: !!api,
-  });
-
-  const booksQueryKey = ['series', seriesId, 'books'];
-
-  const booksQuery = useQuery({
-    queryKey: booksQueryKey,
-    queryFn: () => getSeriesBooks(api!, seriesId, 0, 500),
-    enabled: !!api,
-  });
-
-  // Al abrir o recargar una serie activada se reintenta lo que quedara
-  // pendiente (por ejemplo tras recuperar la wifi).
-  useEffect(() => {
-    if (!autoDownload || !api || !credentials || !booksQuery.data) {
+  const toggleRead = async (book: Book, completed: boolean) => {
+    if (!api) {
       return;
     }
-    syncSeriesAutoDownloads({ api, credentials, seriesId }).catch(() => undefined);
-  }, [autoDownload, api, credentials, seriesId, booksQuery.data]);
-
-  const continueBook =
-    booksQuery.data?.content.find(book => book.readProgress && !book.readProgress.completed) ??
-    booksQuery.data?.content.find(book => !book.readProgress?.completed);
-
-  const authors = useMemo(() => {
-    const names = new Set<string>();
-    booksQuery.data?.content.forEach(book => book.metadata.authors?.forEach(author => names.add(author.name)));
-    return [...names].sort((a, b) => a.localeCompare(b));
-  }, [booksQuery.data]);
-
-  const visibleBooks = useMemo(() => {
-    const books = booksQuery.data?.content ?? [];
-    return books.filter(book => {
-      const progress = book.readProgress;
-      switch (statusFilter) {
-        case 'unread':
-          return !progress;
-        case 'inProgress':
-          return !!progress && !progress.completed;
-        case 'read':
-          return !!progress?.completed;
-        default:
-          return true;
-      }
-    });
-  }, [booksQuery.data, statusFilter]);
+    try {
+      await updateReadProgress(api, book.id, {
+        page: completed ? book.media.pagesCount : 0,
+        completed,
+      });
+    } catch (error) {
+      Alert.alert(
+        'No se pudo actualizar',
+        error instanceof Error ? error.message : 'Revisa la conexión.',
+      );
+    }
+    queryClient.invalidateQueries({ queryKey: booksQueryKey });
+    queryClient.invalidateQueries({ queryKey: ['series', seriesId] });
+  };
 
   const downloadSeries = async () => {
-    if (!api || !credentials || !booksQuery.data) {
+    if (!api || !credentials || allBooks.length === 0) {
       return;
     }
     const authHeader = getAuthHeader(credentials);
     const records = await getOfflineRecords();
     const downloaded = new Set(records.map(record => record.bookId));
     for (const record of records) {
-      if (record.autoDownloaded && record.seriesId === seriesId && record.serverId === credentials.id) {
+      if (
+        record.autoDownloaded &&
+        record.seriesId === seriesId &&
+        record.serverId === credentials.id
+      ) {
         await markDownloadManual(record.bookId);
       }
     }
-    const pending = booksQuery.data.content.filter(book => !downloaded.has(book.id));
+    const pending = allBooks.filter(book => !downloaded.has(book.id));
     cancelDownloadRef.current = false;
     setSeriesDownload({ done: 0, total: pending.length });
     try {
@@ -226,46 +484,43 @@ export function SeriesScreen({ route, navigation }: Props) {
         setSeriesDownload({ done: index + 1, total: pending.length });
       }
     } catch (error) {
-      Alert.alert('Descarga fallida', error instanceof Error ? error.message : 'Revisa la conexión e inténtalo de nuevo.');
+      Alert.alert(
+        'Descarga fallida',
+        error instanceof Error
+          ? error.message
+          : 'Revisa la conexión e inténtalo de nuevo.',
+      );
     } finally {
       setSeriesDownload(null);
     }
   };
 
-  const toggleReadMutation = useMutation({
-    mutationFn: ({
-      bookId,
-      completed,
-      totalPages,
-    }: {
-      bookId: string;
-      completed: boolean;
-      totalPages: number;
-    }) => updateReadProgress(api!, bookId, { page: completed ? totalPages : 0, completed }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: booksQueryKey }),
-  });
-
-  const [seriesMarking, setSeriesMarking] = useState<{ done: number; total: number } | null>(null);
-
   const markWholeSeries = async (completed: boolean) => {
-    if (!api || !booksQuery.data) {
+    if (!api || allBooks.length === 0) {
       return;
     }
-    const books = booksQuery.data.content.filter(book => !!book.readProgress?.completed !== completed);
+    const books = allBooks.filter(book => !!book.readProgress?.completed !== completed);
     setSeriesMarking({ done: 0, total: books.length });
     try {
       for (let start = 0; start < books.length; start += 5) {
         const batch = books.slice(start, start + 5);
         await Promise.all(
           batch.map(book =>
-            updateReadProgress(api, book.id, { page: completed ? book.media.pagesCount : 0, completed }),
+            updateReadProgress(api, book.id, {
+              page: completed ? book.media.pagesCount : 0,
+              completed,
+            }),
           ),
         );
         setSeriesMarking({ done: Math.min(start + 5, books.length), total: books.length });
       }
       await queryClient.invalidateQueries({ queryKey: booksQueryKey });
+      await queryClient.invalidateQueries({ queryKey: ['series', seriesId] });
     } catch (error) {
-      Alert.alert('No se pudo actualizar', error instanceof Error ? error.message : 'Revisa la conexión.');
+      Alert.alert(
+        'No se pudo actualizar',
+        error instanceof Error ? error.message : 'Revisa la conexión.',
+      );
       queryClient.invalidateQueries({ queryKey: booksQueryKey });
     } finally {
       setSeriesMarking(null);
@@ -283,187 +538,13 @@ export function SeriesScreen({ route, navigation }: Props) {
     );
   };
 
-  const metadata = seriesQuery.data?.metadata;
-  const statusLabel = metadata?.status ? STATUS_LABELS[metadata.status] ?? metadata.status : null;
-  const seriesReadPercent =
-    seriesQuery.data && seriesQuery.data.booksCount > 0
-      ? Math.min(100, Math.round((seriesQuery.data.booksReadCount / seriesQuery.data.booksCount) * 100))
-      : 0;
-  const nextBookIsInProgress = !!continueBook?.readProgress && !continueBook.readProgress.completed;
-
-  const infoHeader = (
-    <View style={{ paddingHorizontal: spacing.lg, marginBottom: spacing.lg }}>
-      <TouchableOpacity
-        accessibilityRole="button"
-        onPress={() => navigation.goBack()}
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        style={{ marginTop: spacing.sm, marginBottom: spacing.md }}>
-        <Text style={[typography.body, { color: colors.textHighlight }]}>‹ Volver</Text>
-      </TouchableOpacity>
-
-      <View style={styles.topRow}>
-        {credentials && (
-          <View style={[styles.cover, { borderRadius: radii.md, backgroundColor: colors.tertiaryBackground }]}>
-            <CoverImage uri={seriesCoverUri(credentials.baseUrl, seriesId)} style={styles.coverImage} />
-          </View>
-        )}
-        <View style={[styles.infoColumn, { marginLeft: spacing.md }]}>
-          <View style={styles.titleRow}>
-            <Text style={[typography.title, { color: colors.label, flex: 1 }]} numberOfLines={3}>
-              {metadata?.title || title}
-            </Text>
-            <TouchableOpacity
-              onPress={onToggleFavorite}
-              accessibilityRole="button"
-              accessibilityLabel={isFavorite ? 'Quitar de favoritos' : 'Añadir a favoritos'}
-              accessibilityState={{ selected: isFavorite }}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              style={{ marginLeft: spacing.sm }}>
-              <Text style={[typography.title, { color: isFavorite ? colors.progress : colors.secondaryLabel }]}>
-                {isFavorite ? '★' : '☆'}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => setShowMenu(true)}
-              accessibilityRole="button"
-              accessibilityLabel="Más opciones de la serie"
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              style={{ marginLeft: spacing.sm }}>
-              <Text style={[typography.title, { color: colors.secondaryLabel }]}>⋯</Text>
-            </TouchableOpacity>
-          </View>
-
-          {statusLabel && (
-            <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: spacing.xs }]}>
-              {statusLabel}
-            </Text>
-          )}
-          {metadata?.publisher && (
-            <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: 2 }]} numberOfLines={1}>
-              {metadata.publisher}
-            </Text>
-          )}
-          <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: 2 }]}>
-            {seriesQuery.data?.booksCount ?? 0} números
-          </Text>
-          {seriesReadPercent > 0 && (
-            <Text style={[typography.footnote, { color: colors.progress, marginTop: 2 }]}>
-              {seriesQuery.data?.booksReadCount ?? 0} leídos · {seriesReadPercent}%
-            </Text>
-          )}
-        </View>
-      </View>
-
-      {!!metadata?.genres?.length && (
-        <View style={[styles.genreWrap, { marginTop: spacing.md }]}>
-          {metadata.genres.map(genre => (
-            <View
-              key={genre}
-              style={[styles.genreChip, { backgroundColor: colors.secondaryBackground, borderRadius: radii.pill }]}>
-              <Text style={[typography.caption, { color: colors.label }]}>{genre}</Text>
-            </View>
-          ))}
-        </View>
-      )}
-
-      {authors.length > 0 && (
-        <View style={[styles.genreWrap, { marginTop: spacing.md }]}>
-          {authors.map(name => (
-            <View
-              key={name}
-              style={[styles.genreChip, { backgroundColor: colors.secondaryBackground, borderRadius: radii.pill }]}>
-              <Text style={[typography.caption, { color: colors.secondaryLabel }]}>{name}</Text>
-            </View>
-          ))}
-        </View>
-      )}
-
-      {!!metadata?.summary && (
-        <TouchableOpacity accessibilityRole="button" onPress={() => setSummaryExpanded(v => !v)} style={{ marginTop: spacing.md }}>
-          <Text
-            style={[typography.subhead, { color: colors.label, lineHeight: 20 }]}
-            numberOfLines={summaryExpanded ? undefined : 4}>
-            {metadata.summary}
-          </Text>
-          <Text style={[typography.footnote, { color: colors.textHighlight, marginTop: spacing.xs }]}>
-            {summaryExpanded ? 'Leer menos' : 'Leer más'}
-          </Text>
-        </TouchableOpacity>
-      )}
-
-      <View style={[styles.controlRow, { marginTop: spacing.lg }]}>
-        {continueBook && (
-          <Chip
-            label={nextBookIsInProgress ? 'Continuar' : 'Empezar'}
-            onPress={() =>
-              navigation.navigate('Reader', {
-                bookId: continueBook.id,
-                title: continueBook.metadata.title || continueBook.name,
-                seriesId,
-              })
-            }
-          />
-        )}
-        <Chip
-          label={note.trim() ? 'Notas •' : 'Notas'}
-          active={notesOpen}
-          onPress={() => setNotesOpen(v => !v)}
-        />
-      </View>
-
-      {notesOpen && (
-        <TextInput
-          multiline
-          value={note}
-          onChangeText={text => {
-            noteRef.current = text;
-            setNote(text);
-          }}
-          onBlur={() => setSeriesNote(seriesId, noteRef.current)}
-          placeholder="Escribe una nota sobre esta serie…"
-          placeholderTextColor={colors.tertiaryLabel}
-          style={[
-            typography.body,
-            styles.noteInput,
-            {
-              backgroundColor: colors.secondaryBackground,
-              borderRadius: radii.md,
-              color: colors.label,
-              marginTop: spacing.sm,
-            },
-          ]}
-        />
-      )}
-
-      {seriesDownload && (
-        <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: spacing.sm }]}>
-          Descargando {seriesDownload.done}/{seriesDownload.total}… Abre ⋯ para cancelar.
-        </Text>
-      )}
-      {seriesMarking && (
-        <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: spacing.sm }]}>
-          Marcando {seriesMarking.done}/{seriesMarking.total}…
-        </Text>
-      )}
-
-      <View style={[styles.controlRow, { marginTop: spacing.md }]}>
-        {STATUS_FILTERS.map(option => (
-          <Chip
-            key={option.value}
-            label={option.label}
-            active={statusFilter === option.value}
-            onPress={() => setStatusFilter(option.value)}
-          />
-        ))}
-      </View>
-    </View>
-  );
-
   const menuRows: { label: string; onPress: () => void }[] = [
     { label: 'Compartir', onPress: onShare },
     { label: 'Añadir a lista', onPress: () => setShowLists(true) },
     { label: 'Cambiar portada', onPress: onChangeCover },
-    ...(hasCustomCover(seriesId) ? [{ label: 'Quitar portada', onPress: onRemoveCover }] : []),
+    ...(hasCustomCover(seriesId)
+      ? [{ label: 'Quitar portada', onPress: onRemoveCover }]
+      : []),
     {
       label: autoDownload
         ? 'Descargas automáticas: activadas (quitar)'
@@ -479,71 +560,328 @@ export function SeriesScreen({ route, navigation }: Props) {
         }
       : { label: 'Descargar serie', onPress: downloadSeries },
     {
-      label: seriesMarking ? `Marcando ${seriesMarking.done}/${seriesMarking.total}…` : 'Marcar serie leída',
+      label: seriesMarking
+        ? `Marcando ${seriesMarking.done}/${seriesMarking.total}…`
+        : 'Marcar serie leída',
       onPress: () => confirmMarkWholeSeries(true),
     },
     { label: 'Marcar serie sin leer', onPress: () => confirmMarkWholeSeries(false) },
   ];
 
+  const gridToggle = (
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={viewMode === 'grid' ? 'Ver en lista' : 'Ver en cuadrícula'}
+      onPress={toggleViewMode}
+      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+      <Text style={[typography.sectionTitle, { color: colors.text }]}>
+        {viewMode === 'grid' ? '☰' : '▦'}
+      </Text>
+    </TouchableOpacity>
+  );
+
+  const header = (
+    <View onLayout={event => (headerHeightRef.current = event.nativeEvent.layout.height)}>
+      <SeriesHeader
+        coverUri={coverUri}
+        title={seriesText.name || title}
+        metaLine={metaLine}
+        summary={summary.story}
+        summaryExpanded={summaryExpanded}
+        onToggleSummary={() => setSummaryExpanded(v => !v)}
+        isFavorite={isFavorite}
+        onToggleFavorite={onToggleFavorite}
+        continueTitle={
+          continueBook?.metadata.title || continueBook?.name
+        }
+        onContinue={
+          continueBook
+            ? () =>
+                navigation.navigate('Reader', {
+                  bookId: continueBook.id,
+                  title: continueBook.metadata.title || continueBook.name,
+                  seriesId,
+                })
+            : undefined
+        }
+        onBack={() => navigation.goBack()}
+        onMore={() => setShowMenu(true)}
+        statusLines={statusLines}
+      />
+      {offlineView && (
+        <Text
+          style={[
+            typography.footnote,
+            {
+              color: colors.secondaryLabel,
+              paddingHorizontal: layout.screenPadding,
+              marginTop: spacing.md,
+            },
+          ]}>
+          {offlineMode
+            ? 'Modo sin conexión: solo se muestran los números descargados.'
+            : 'No hay ningún servidor activo: solo se muestran los números descargados.'}
+        </Text>
+      )}
+      <FichaTabs
+        tabs={tabs}
+        active={activeTab}
+        onChange={setSelectedTab}
+        trailing={activeTab === 'comics' ? gridToggle : undefined}
+      />
+      {activeTab === 'comics' && !offlineView && allBooks.length > 0 && (
+        <View style={{ paddingHorizontal: layout.screenPadding, marginTop: spacing.md }}>
+          <View style={styles.controlRow}>
+            {SERIES_SORT_OPTIONS.map(option => (
+              <Chip
+                key={option.value}
+                label={option.label}
+                active={sortMode === option.value}
+                onPress={() => setSortMode(option.value)}
+              />
+            ))}
+          </View>
+          <View style={[styles.controlRow, { marginTop: spacing.xs }]}>
+            {SERIES_STATUS_FILTERS.map(option => (
+              <Chip
+                key={option.value}
+                label={option.label}
+                active={statusFilter === option.value}
+                onPress={() => setStatusFilter(option.value)}
+              />
+            ))}
+          </View>
+        </View>
+      )}
+    </View>
+  );
+
+  const detailsHeader = (
+    <>
+      {header}
+      <SeriesDetails
+        statusLabel={statusLabel ?? undefined}
+        publisher={metadata?.publisher}
+        genres={metadata?.genres}
+        authors={authors}
+        edition={summary.edition}
+        note={note}
+        onChangeNote={text => {
+          noteRef.current = text;
+          setNote(text);
+        }}
+        onBlurNote={() => setSeriesNote(seriesId, noteRef.current)}
+      />
+    </>
+  );
+
+  const refreshControl = online ? (
+    <RefreshControl
+      refreshing={booksQuery.isRefetching || seriesQuery.isRefetching}
+      onRefresh={() => {
+        booksQuery.refetch();
+        seriesQuery.refetch();
+        guidesQuery.refetch();
+      }}
+      tintColor={colors.textHighlight}
+    />
+  ) : undefined;
+
+  if (online && booksQuery.isLoading) {
+    return (
+      <ScreenBackground style={{ paddingTop: insets.top }}>
+        <ActivityIndicator style={styles.loader} color={colors.textHighlight} />
+      </ScreenBackground>
+    );
+  }
+
+  const listKey = `series-${activeTab}-${
+    activeTab === 'comics'
+      ? `${viewMode}-${viewMode === 'grid' ? columns : 1}-${offlineView ? 'offline' : 'online'}`
+      : activeTab === 'guides'
+        ? `guides-${guideColumns}`
+        : 'single'
+  }`;
+
   return (
     <ScreenBackground style={{ paddingTop: insets.top }}>
-      {booksQuery.isLoading ? (
-        <ActivityIndicator style={styles.loader} color={colors.textHighlight} />
+      {activeTab === 'comics' && offlineView ? (
+        <FlatList
+          key={listKey}
+          data={seriesOfflineRecords}
+          keyExtractor={item => item.bookId}
+          numColumns={viewMode === 'grid' ? columns : 1}
+          columnWrapperStyle={
+            viewMode === 'grid'
+              ? [styles.gridRow, { paddingHorizontal: layout.screenPadding }]
+              : undefined
+          }
+          contentContainerStyle={{ paddingBottom: spacing.xl }}
+          ListHeaderComponent={header}
+          ListEmptyComponent={
+            <EmptyState
+              message={
+                offlineMode
+                  ? 'No tienes números descargados de esta serie.'
+                  : 'No hay ningún servidor activo.'
+              }
+            />
+          }
+          ItemSeparatorComponent={viewMode === 'list' ? ListSeparator : undefined}
+          renderItem={({ item }) =>
+            viewMode === 'grid' ? (
+              <SeriesOfflineComicCard
+                record={item}
+                width={gridWidth}
+                onPress={() =>
+                  navigation.navigate('Comic', {
+                    bookId: item.bookId,
+                    title: item.title,
+                  })
+                }
+              />
+            ) : (
+              <View style={{ paddingHorizontal: layout.screenPadding }}>
+                <SeriesOfflineBookListItem
+                  record={item}
+                  onPress={() =>
+                    navigation.navigate('Comic', {
+                      bookId: item.bookId,
+                      title: item.title,
+                    })
+                  }
+                />
+              </View>
+            )
+          }
+        />
+      ) : activeTab === 'guides' ? (
+        <FlatList
+          key={listKey}
+          data={guides}
+          keyExtractor={item => item.id}
+          numColumns={guideColumns}
+          columnWrapperStyle={[
+            styles.gridRow,
+            { paddingHorizontal: layout.screenPadding },
+          ]}
+          contentContainerStyle={{ paddingBottom: spacing.xl }}
+          ListHeaderComponent={header}
+          renderItem={({ item }) => (
+            <View style={{ marginBottom: spacing.md }}>
+              <GuideCardItem
+                guide={item}
+                width={guideWidth}
+                onPress={() =>
+                  navigation.navigate('Guide', { readListId: item.id, title: item.name })
+                }
+              />
+            </View>
+          )}
+        />
+      ) : activeTab === 'details' ? (
+        <FlatList
+          key={listKey}
+          data={[] as Book[]}
+          renderItem={() => null}
+          contentContainerStyle={{ paddingBottom: spacing.xl }}
+          ListHeaderComponent={detailsHeader}
+        />
       ) : (
         <FlatList
+          ref={listRef}
+          key={listKey}
           data={visibleBooks}
           keyExtractor={item => item.id}
-          contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.xl, paddingTop: spacing.sm }}
-          ListHeaderComponent={infoHeader}
+          numColumns={viewMode === 'grid' ? columns : 1}
+          columnWrapperStyle={
+            viewMode === 'grid'
+              ? [styles.gridRow, { paddingHorizontal: layout.screenPadding }]
+              : undefined
+          }
+          contentContainerStyle={{ paddingBottom: spacing.xl }}
+          ListHeaderComponent={header}
           ListEmptyComponent={
             booksQuery.isError ? (
               <ErrorState onRetry={() => booksQuery.refetch()} />
+            ) : allBooks.length > 0 ? (
+              <EmptyState message="No hay números con este filtro." />
             ) : (
               <EmptyState message="Esta serie no tiene números." />
             )
           }
-          refreshControl={
-            <RefreshControl
-              refreshing={booksQuery.isRefetching}
-              onRefresh={() => {
-                booksQuery.refetch();
-                seriesQuery.refetch();
-              }}
-              tintColor={colors.textHighlight}
-            />
+          refreshControl={refreshControl}
+          ItemSeparatorComponent={viewMode === 'list' ? ListSeparator : undefined}
+          onScrollToIndexFailed={info => {
+            const list = listRef.current;
+            if (!list) {
+              return;
+            }
+            list.scrollToOffset({
+              offset: headerHeightRef.current + info.averageItemLength * info.index,
+              animated: false,
+            });
+            if (retryScrollTimer.current) {
+              clearTimeout(retryScrollTimer.current);
+            }
+            retryScrollTimer.current = setTimeout(() => {
+              listRef.current?.scrollToIndex({
+                index: info.index,
+                animated: false,
+                viewPosition: 0.3,
+              });
+            }, 120);
+          }}
+          renderItem={({ item }) =>
+            viewMode === 'grid' ? (
+              <SeriesComicCard
+                book={item}
+                baseUrl={baseUrl}
+                width={gridWidth}
+                isCurrent={item.id === continueBook?.id}
+                onPress={() =>
+                  navigation.navigate('Comic', {
+                    bookId: item.id,
+                    title: item.metadata.title || item.name,
+                  })
+                }
+              />
+            ) : (
+              <View style={{ paddingHorizontal: layout.screenPadding }}>
+                <BookListItem
+                  book={item}
+                  isCurrent={item.id === continueBook?.id}
+                  onPress={() =>
+                    navigation.navigate('Comic', {
+                      bookId: item.id,
+                      title: item.metadata.title || item.name,
+                    })
+                  }
+                  onToggleRead={() => toggleRead(item, !item.readProgress?.completed)}
+                />
+              </View>
+            )
           }
-          ItemSeparatorComponent={() => (
-            <View style={{ height: 1, backgroundColor: colors.separator }} />
-          )}
-          renderItem={({ item }) => (
-            <BookListItem
-              book={item}
-              isNext={item.id === continueBook?.id}
-              onPress={() =>
-                navigation.navigate('Comic', {
-                  bookId: item.id,
-                  title: item.metadata.title || item.name,
-                })
-              }
-              onToggleRead={() =>
-                toggleReadMutation.mutate({
-                  bookId: item.id,
-                  completed: !item.readProgress?.completed,
-                  totalPages: item.media.pagesCount,
-                })
-              }
-            />
-          )}
         />
       )}
-      <Modal visible={showMenu} transparent animationType="fade" onRequestClose={() => setShowMenu(false)}>
+
+      <Modal
+        visible={showMenu}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowMenu(false)}>
         <TouchableOpacity
+          accessibilityRole="button"
           style={[styles.menuBackdrop, { backgroundColor: colors.overlay }]}
           activeOpacity={1}
           onPress={() => setShowMenu(false)}>
           <TouchableOpacity
+            accessibilityRole="button"
             activeOpacity={1}
-            style={[styles.menuSheet, { backgroundColor: colors.floatingSurface, borderRadius: radii.lg }]}>
+            style={[
+              styles.menuSheet,
+              { backgroundColor: colors.floatingSurface, borderRadius: radii.lg },
+            ]}>
             <Text style={[typography.headline, { color: colors.label, marginBottom: spacing.sm }]}>
               Opciones de la serie
             </Text>
@@ -551,6 +889,7 @@ export function SeriesScreen({ route, navigation }: Props) {
               <TouchableOpacity
                 key={row.label}
                 accessibilityRole="button"
+                accessibilityLabel={row.label}
                 style={[styles.menuRow, { borderTopColor: colors.separator }]}
                 onPress={() => {
                   setShowMenu(false);
@@ -562,25 +901,20 @@ export function SeriesScreen({ route, navigation }: Props) {
           </TouchableOpacity>
         </TouchableOpacity>
       </Modal>
-      <CustomListsModal visible={showLists} onClose={() => setShowLists(false)} seriesId={seriesId} />
+      <CustomListsModal
+        visible={showLists}
+        onClose={() => setShowLists(false)}
+        seriesId={seriesId}
+      />
     </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
   loader: { marginTop: 40 },
-  topRow: { flexDirection: 'row' },
-  cover: { width: 110, aspectRatio: 2 / 3, overflow: 'hidden' },
-  coverImage: { width: '100%', height: '100%' },
-  infoColumn: { flex: 1, justifyContent: 'flex-start' },
-  titleRow: { flexDirection: 'row', alignItems: 'flex-start' },
-  genreWrap: { flexDirection: 'row', flexWrap: 'wrap' },
-  genreChip: { paddingHorizontal: 10, paddingVertical: 4, marginRight: 6, marginBottom: 6 },
   controlRow: { flexDirection: 'row', flexWrap: 'wrap' },
-  groupTitle: { textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 },
-  noteInput: { minHeight: 70, padding: 12, textAlignVertical: 'top' },
-  controlChip: { paddingHorizontal: 12, paddingVertical: 6, marginRight: 8, marginBottom: 4 },
+  gridRow: { justifyContent: 'space-between' },
+  separator: { height: StyleSheet.hairlineWidth },
   menuBackdrop: { flex: 1, justifyContent: 'flex-end', padding: 16 },
   menuSheet: { padding: 16 },
   menuRow: { paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth },

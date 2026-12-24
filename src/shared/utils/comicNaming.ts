@@ -203,6 +203,22 @@ export function getSeriesText(
   return years ? { name, years, count } : { name, count };
 }
 
+// Nombre de la pestaña que agrupa los cómics de una serie: «Tomos»,
+// «Números» o «Cómics» según lo que haya.
+export function getSeriesTabLabel(
+  series: SeriesTextInput,
+  books?: readonly BookTextInput[] | null,
+): string {
+  const unit = getSeriesUnit(series, books);
+  if (unit === 'tomo') {
+    return 'Tomos';
+  }
+  if (unit === 'numero') {
+    return 'Números';
+  }
+  return 'Cómics';
+}
+
 export function getComicText(book: BookTextInput, options?: ComicTextOptions): ComicText {
   const rawTitle = asText(book.metadata?.title) || asText(book.name) || asText(book.title);
   const titleData = splitNameYears(rawTitle);

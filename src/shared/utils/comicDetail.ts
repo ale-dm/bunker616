@@ -1,6 +1,5 @@
 import { Book, NotableEntity } from '@shared/types/komga';
-import { getComicText } from '@shared/utils/comicNaming';
-import type { OfflineBookRecord } from '@features/offline/offlineStore';
+import { getComicText } from './comicNaming';
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
@@ -207,28 +206,4 @@ export function resolveSwipeBook<T>(dx: number, previous: T | undefined, next: T
     return previous;
   }
   return undefined;
-}
-
-// Convierte una descarga antigua o nueva en un cómic mínimo para la ficha
-// sin conexión. Los campos que falten se omiten.
-export function offlineRecordToBook(record: OfflineBookRecord): Book {
-  const numericNumber = Number(record.number);
-  return {
-    id: record.bookId,
-    seriesId: record.seriesId ?? '',
-    libraryId: '',
-    name: record.title,
-    number: Number.isFinite(numericNumber) && numericNumber > 0 ? numericNumber : 1,
-    oneshot: record.oneshot,
-    media: {
-      status: 'READY',
-      pagesCount: record.pages.length,
-    },
-    metadata: {
-      title: record.title,
-      number: record.number ?? '',
-      tags: record.tags ?? [],
-    },
-    ...(record.seriesTitle ? { seriesTitle: record.seriesTitle } : {}),
-  };
 }

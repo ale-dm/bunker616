@@ -291,6 +291,28 @@ export async function getSeriesBooks(
   return toPage(data);
 }
 
+// Todos los cómics de una serie, página a página (una serie de varios cientos
+// no se queda en los primeros 500).
+export async function getAllSeriesBooks(
+  api: AxiosInstance,
+  seriesId: string,
+  pageSize = 500,
+): Promise<Book[]> {
+  const books: Book[] = [];
+  let page = 0;
+  let totalPages = 1;
+  while (page < totalPages) {
+    const result = await getSeriesBooks(api, seriesId, page, pageSize);
+    books.push(...result.content);
+    totalPages = result.totalPages || page + 1;
+    if (result.content.length === 0 || result.last) {
+      break;
+    }
+    page += 1;
+  }
+  return books;
+}
+
 export async function getBookPages(
   api: AxiosInstance,
   bookId: string,

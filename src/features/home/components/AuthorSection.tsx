@@ -2,7 +2,7 @@ import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { View } from 'react-native';
 import { useAuth } from '@features/auth/AuthContext';
-import { getPrimaryAuthor } from '@features/comic/comicDetail';
+import { getPrimaryAuthor } from '@shared/utils/comicDetail';
 import { buildSeriesSearchQuery, getSeries } from '@shared/api/komga';
 import { CoverRow, ErrorState, SectionTitle } from '@shared/components';
 import { makeSeriesCoverItem } from '../homeCoverItems';
