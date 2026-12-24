@@ -66,6 +66,7 @@ import {
   getSeriesCurrentBook,
   getSeriesGuides,
   getSeriesMetaLine,
+  hasSeriesReadingProgress,
   SERIES_SORT_OPTIONS,
   SERIES_STATUS_FILTERS,
   SeriesSortMode,
@@ -81,7 +82,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Series'>;
 type SeriesTabKey = 'comics' | 'guides' | 'details';
 type ViewMode = 'grid' | 'list';
 
-const VIEW_MODE_KEY = 'bunker616.libraryViewMode';
+const SERIES_VIEW_MODE_KEY = 'bunker616.seriesViewMode';
 const STATUS_LABELS: Record<string, string> = {
   ONGOING: 'En curso',
   ENDED: 'Terminada',
@@ -139,7 +140,7 @@ export function SeriesScreen({ route, navigation }: Props) {
   const retryScrollTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
-    AsyncStorage.getItem(VIEW_MODE_KEY).then(stored => {
+    AsyncStorage.getItem(SERIES_VIEW_MODE_KEY).then(stored => {
       if (stored === 'grid' || stored === 'list') {
         setViewMode(stored);
       }
@@ -149,7 +150,7 @@ export function SeriesScreen({ route, navigation }: Props) {
   const toggleViewMode = () => {
     const next = viewMode === 'grid' ? 'list' : 'grid';
     setViewMode(next);
-    AsyncStorage.setItem(VIEW_MODE_KEY, next);
+    AsyncStorage.setItem(SERIES_VIEW_MODE_KEY, next);
   };
 
   useEffect(() => {
@@ -216,7 +217,7 @@ export function SeriesScreen({ route, navigation }: Props) {
     enabled: online,
   });
 
-  const booksQueryKey = ['series', seriesId, 'books'];
+  const booksQueryKey = ['series', seriesId, 'books', 'all'];
 
   const booksQuery = useQuery({
     queryKey: booksQueryKey,
@@ -256,11 +257,21 @@ export function SeriesScreen({ route, navigation }: Props) {
   }, [autoDownload, api, credentials, seriesId, booksQuery.data]);
 
   const continueBook = getSeriesCurrentBook(allBooks);
+  const hasReadingProgress = hasSeriesReadingProgress(allBooks);
+  const primaryLabel = hasReadingProgress ? 'Seguir leyendo' : 'Empezar';
 
   const visibleBooks = useMemo(
     () => filterAndSortSeriesBooks(allBooks, statusFilter, sortMode),
     [allBooks, statusFilter, sortMode],
   );
+
+  const visibleBooksRef = useRef<Book[]>([]);
+  const currentBookIdRef = useRef<string | undefined>(undefined);
+  const hasReadingProgressRef = useRef(false);
+  visibleBooksRef.current = visibleBooks;
+  currentBookIdRef.current = continueBook?.id;
+  hasReadingProgressRef.current = hasReadingProgress;
+  const bookCount = allBooks.length;
 
   const seriesBookIds = useMemo(() => new Set(allBooks.map(book => book.id)), [allBooks]);
   const guides = useMemo<ReadList[]>(
@@ -353,31 +364,28 @@ export function SeriesScreen({ route, navigation }: Props) {
       lastScrollKey.current = '';
       return;
     }
-    const scrollKey = `${seriesId}:${viewMode}:${columns}:${sortMode}:${statusFilter}`;
+    const scrollKey = `${seriesId}:${viewMode}:${viewMode === 'grid' ? columns : 1}`;
     if (lastScrollKey.current === scrollKey) {
       return;
     }
+    if (!hasReadingProgressRef.current) {
+      return;
+    }
     const rowIndex = getScrollTargetRowIndex(
-      visibleBooks,
-      continueBook?.id,
+      visibleBooksRef.current,
+      currentBookIdRef.current,
       viewMode === 'grid' ? columns : 1,
     );
-    if (rowIndex < 0 || !listRef.current) {
+    if (rowIndex < 0) {
+      return;
+    }
+    const atStart = viewMode === 'grid' ? rowIndex === 0 : rowIndex < 3;
+    if (atStart || !listRef.current) {
       return;
     }
     lastScrollKey.current = scrollKey;
     listRef.current.scrollToIndex({ index: rowIndex, animated: false, viewPosition: 0.3 });
-  }, [
-    activeTab,
-    offlineView,
-    seriesId,
-    viewMode,
-    columns,
-    sortMode,
-    statusFilter,
-    visibleBooks,
-    continueBook?.id,
-  ]);
+  }, [activeTab, offlineView, seriesId, viewMode, columns, bookCount]);
 
   const onChangeCover = async () => {
     try {
@@ -530,7 +538,7 @@ export function SeriesScreen({ route, navigation }: Props) {
   const confirmMarkWholeSeries = (completed: boolean) => {
     Alert.alert(
       completed ? 'Marcar serie como leída' : 'Marcar serie como no leída',
-      completed ? '¿Marcar todos los números como leídos?' : '¿Quitar el progreso de todos los números?',
+      completed ? '¿Marcar todos los cómics como leídos?' : '¿Quitar el progreso de todos los cómics?',
       [
         { text: 'Cancelar', style: 'cancel' },
         { text: 'Aceptar', onPress: () => markWholeSeries(completed) },
@@ -548,7 +556,7 @@ export function SeriesScreen({ route, navigation }: Props) {
     {
       label: autoDownload
         ? 'Descargas automáticas: activadas (quitar)'
-        : 'Descargar solos los siguientes números',
+        : 'Descargar solos los siguientes cómics',
       onPress: onToggleAutoDownload,
     },
     seriesDownload
@@ -594,6 +602,7 @@ export function SeriesScreen({ route, navigation }: Props) {
         continueTitle={
           continueBook?.metadata.title || continueBook?.name
         }
+        continueLabel={primaryLabel}
         onContinue={
           continueBook
             ? () =>
@@ -619,8 +628,8 @@ export function SeriesScreen({ route, navigation }: Props) {
             },
           ]}>
           {offlineMode
-            ? 'Modo sin conexión: solo se muestran los números descargados.'
-            : 'No hay ningún servidor activo: solo se muestran los números descargados.'}
+            ? 'Modo sin conexión: solo se muestran los cómics descargados.'
+            : 'No hay ningún servidor activo: solo se muestran los cómics descargados.'}
         </Text>
       )}
       <FichaTabs
@@ -722,7 +731,7 @@ export function SeriesScreen({ route, navigation }: Props) {
             <EmptyState
               message={
                 offlineMode
-                  ? 'No tienes números descargados de esta serie.'
+                  ? 'No tienes cómics descargados de esta serie.'
                   : 'No hay ningún servidor activo.'
               }
             />
@@ -805,9 +814,9 @@ export function SeriesScreen({ route, navigation }: Props) {
             booksQuery.isError ? (
               <ErrorState onRetry={() => booksQuery.refetch()} />
             ) : allBooks.length > 0 ? (
-              <EmptyState message="No hay números con este filtro." />
+              <EmptyState message="No hay cómics con este filtro." />
             ) : (
-              <EmptyState message="Esta serie no tiene números." />
+              <EmptyState message="Esta serie no tiene cómics." />
             )
           }
           refreshControl={refreshControl}

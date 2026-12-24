@@ -4,6 +4,7 @@ import {
   getScrollTargetRowIndex,
   getSeriesCurrentBook,
   getSeriesGuides,
+  hasSeriesReadingProgress,
 } from '../src/features/series/seriesData';
 import { Book, ReadList } from '../src/shared/types/komga';
 
@@ -83,6 +84,20 @@ describe('datos de la serie', () => {
         makeBook('b1', 1, { readProgress: { page: 28, completed: true } }),
       ]),
     ).toBeUndefined();
+    expect(hasSeriesReadingProgress([makeBook('b1', 1)])).toBe(false);
+    expect(
+      hasSeriesReadingProgress([makeBook('b1', 1, { readProgress: { page: 0, completed: false } })]),
+    ).toBe(false);
+    expect(
+      hasSeriesReadingProgress([
+        makeBook('b1', 1, { readProgress: { page: 4, completed: false } }),
+      ]),
+    ).toBe(true);
+    expect(
+      hasSeriesReadingProgress([
+        makeBook('b1', 1, { readProgress: { page: 28, completed: true } }),
+      ]),
+    ).toBe(true);
   });
 
   it('filtra por estado y ordena por fecha', () => {

@@ -236,7 +236,7 @@ function setSeriesQueries(series: Series | undefined, books: Book[] | undefined,
     mockQueries[JSON.stringify(['series', 's1'])] = queryResult(series);
   }
   if (books !== undefined) {
-    mockQueries[JSON.stringify(['series', 's1', 'books'])] = queryResult({ content: books });
+    mockQueries[JSON.stringify(['series', 's1', 'books', 'all'])] = queryResult({ content: books });
   }
   mockQueries[JSON.stringify(['readlists'])] = queryResult(guides);
 }
@@ -364,7 +364,7 @@ describe('SeriesScreen', () => {
         metadata: { ...makeSeries().metadata, title: 'La Zarpa (2012-2019)' },
       }),
     );
-    mockQueries[JSON.stringify(['series', 's1', 'books'])] = queryResult({
+    mockQueries[JSON.stringify(['series', 's1', 'books', 'all'])] = queryResult({
       content: [
         makeBook('t1', 1, {
           media: { status: 'READY', pagesCount: 200 },
@@ -382,7 +382,7 @@ describe('SeriesScreen', () => {
         metadata: { ...makeSeries().metadata, title: 'Una sola' },
       }),
     );
-    mockQueries[JSON.stringify(['series', 's1', 'books'])] = queryResult({
+    mockQueries[JSON.stringify(['series', 's1', 'books', 'all'])] = queryResult({
       content: [
         makeBook('x1', 1, {
           media: { status: 'READY', pagesCount: 0 },
@@ -413,16 +413,54 @@ describe('SeriesScreen', () => {
     });
     act(() => tree.unmount());
 
-    mockStore.set('bunker616.libraryViewMode', 'list');
+    mockStore.set('bunker616.seriesViewMode', 'list');
     scrollSpy.mockClear();
     const list = await renderSeries();
     expect(scrollSpy).toHaveBeenCalledWith({ index: 14, animated: false, viewPosition: 0.3 });
     act(() => list.tree.unmount());
   });
 
+  it('no salta si el cómic actual está al principio, si no hay progreso ni al tocar orden o filtro', async () => {
+    setSeriesQueries(makeSeries({ booksCount: 30, booksReadCount: 0 }), makeBooks(30));
+    const untouched = await renderSeries();
+    expect(scrollSpy).not.toHaveBeenCalled();
+    expect(findPressable(untouched.tree, 'Empezar Historia 1')).toBeDefined();
+    expect(texts(untouched.tree)).toContain('Empezar');
+    expect(texts(untouched.tree)).not.toContain('Seguir leyendo');
+    act(() => findPressable(untouched.tree, 'Leídos')!.props.onPress());
+    expect(texts(untouched.tree)).toContain('No hay cómics con este filtro.');
+    act(() => untouched.tree.unmount());
+
+    const startBooks = makeBooks(30);
+    startBooks[1] = makeBook('b2', 2, { readProgress: { page: 3, completed: false } });
+    setSeriesQueries(makeSeries({ booksCount: 30, booksReadCount: 0 }), startBooks);
+    const atStart = await renderSeries();
+    expect(scrollSpy).not.toHaveBeenCalled();
+    act(() => atStart.tree.unmount());
+
+    mockStore.set('bunker616.seriesViewMode', 'list');
+    scrollSpy.mockClear();
+    const atListStart = await renderSeries();
+    expect(scrollSpy).not.toHaveBeenCalled();
+    act(() => atListStart.tree.unmount());
+
+    mockStore.delete('bunker616.seriesViewMode');
+    const books = makeBooks(30);
+    books[8] = makeBook('b9', 9, { readProgress: { page: 3, completed: false } });
+    setSeriesQueries(makeSeries({ booksCount: 30, booksReadCount: 0 }), books);
+    scrollSpy.mockClear();
+    const filtered = await renderSeries();
+    expect(scrollSpy).toHaveBeenCalledWith({ index: 2, animated: false, viewPosition: 0.3 });
+    scrollSpy.mockClear();
+    act(() => findPressable(filtered.tree, 'Por fecha')!.props.onPress());
+    act(() => findPressable(filtered.tree, 'En progreso')!.props.onPress());
+    expect(scrollSpy).not.toHaveBeenCalled();
+    act(() => filtered.tree.unmount());
+  });
+
   it('la cuadrícula se vuelve a montar al cambiar de columnas', async () => {
     const books = makeBooks(20);
-    books[5] = makeBook('b6', 6, { readProgress: { page: 4, completed: false } });
+    books[8] = makeBook('b9', 9, { readProgress: { page: 4, completed: false } });
     setSeriesQueries(makeSeries({ booksCount: 20, booksReadCount: 0 }), books);
     const navigation = { navigate: jest.fn(), goBack: jest.fn(), setParams: jest.fn() };
     const element = () => (
@@ -436,7 +474,7 @@ describe('SeriesScreen', () => {
       tree = renderer.create(element());
     });
     await flush();
-    expect(scrollSpy).toHaveBeenLastCalledWith({ index: 1, animated: false, viewPosition: 0.3 });
+    expect(scrollSpy).toHaveBeenLastCalledWith({ index: 2, animated: false, viewPosition: 0.3 });
 
     mockGrid.columns = 6;
     scrollSpy.mockClear();
@@ -446,7 +484,7 @@ describe('SeriesScreen', () => {
       }),
     ).not.toThrow();
     await flush();
-    expect(scrollSpy).toHaveBeenLastCalledWith({ index: 0, animated: false, viewPosition: 0.3 });
+    expect(scrollSpy).toHaveBeenLastCalledWith({ index: 1, animated: false, viewPosition: 0.3 });
     act(() => tree.unmount());
   });
 
@@ -538,7 +576,7 @@ describe('SeriesScreen', () => {
     expect(findPressable(tree, 'Compartir')).toBeDefined();
     expect(findPressable(tree, 'Añadir a lista')).toBeDefined();
     expect(findPressable(tree, 'Cambiar portada')).toBeDefined();
-    expect(findPressable(tree, 'Descargar solos los siguientes números')).toBeDefined();
+    expect(findPressable(tree, 'Descargar solos los siguientes cómics')).toBeDefined();
     expect(findPressable(tree, 'Descargar serie')).toBeDefined();
     expect(findPressable(tree, 'Marcar serie leída')).toBeDefined();
     expect(findPressable(tree, 'Marcar serie sin leer')).toBeDefined();
@@ -552,7 +590,7 @@ describe('SeriesScreen', () => {
     expect(findPressable(tree, 'Quitar portada')).toBeDefined();
 
     await act(async () => {
-      findPressable(tree, 'Descargar solos los siguientes números')!.props.onPress();
+      findPressable(tree, 'Descargar solos los siguientes cómics')!.props.onPress();
     });
     expect(setSeriesAutoDownload).toHaveBeenCalledWith('server-1', 's1', true);
     expect(syncSeriesAutoDownloads).toHaveBeenCalledWith(
@@ -578,6 +616,7 @@ describe('SeriesScreen', () => {
       string,
       Array<{ text: string; onPress?: () => Promise<void> }>,
     ];
+    expect(alertCall[1]).toContain('cómics');
     await act(async () => {
       await alertCall[2].find(button => button.text === 'Aceptar')!.onPress?.();
     });
@@ -595,10 +634,13 @@ describe('SeriesScreen', () => {
     expect(cardLabels(tree).some(label => label.includes('Nº 2'))).toBe(false);
     expect(cardLabels(tree).some(label => label.includes('Nº 1'))).toBe(true);
 
-    // La vista de lista conserva el botón de marcar un cómic.
+    // La vista de lista conserva el botón de marcar un cómic y usa su propia clave.
     (updateReadProgress as jest.Mock).mockClear();
+    mockQueryClient.invalidateQueries.mockClear();
     act(() => findPressable(tree, 'Ver en lista')!.props.onPress());
     await flush();
+    expect(mockStore.get('bunker616.seriesViewMode')).toBe('list');
+    expect(mockStore.has('bunker616.libraryViewMode')).toBe(false);
     const markBook =
       findPressable(tree, 'Marcar Nº 1 como leído') ??
       findPressable(tree, 'Marcar Nº 1 como no leído');
@@ -610,10 +652,13 @@ describe('SeriesScreen', () => {
       page: 0,
       completed: false,
     });
+    expect(mockQueryClient.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ['series', 's1', 'books', 'all'],
+    });
     act(() => tree.unmount());
   });
 
-  it('sin conexión enseña los números descargados y abre su ficha', async () => {
+  it('sin conexión enseña los cómics descargados y abre su ficha', async () => {
     mockAuth.api = {};
     mockOffline.enabled = true;
     mockOffline.records = [
@@ -640,7 +685,7 @@ describe('SeriesScreen', () => {
     setSeriesQueries(makeSeries(), undefined);
     const { tree, navigation } = await renderSeries({ seriesId: 's1', title: 'La Zarpa' });
 
-    expect(texts(tree)).toContain('Modo sin conexión: solo se muestran los números descargados.');
+    expect(texts(tree)).toContain('Modo sin conexión: solo se muestran los cómics descargados.');
     expect(texts(tree)).toContain('La Zarpa');
     expect(texts(tree)).toContain('1 descargado');
     expect(texts(tree)).not.toContain('Otro');
@@ -664,20 +709,20 @@ describe('SeriesScreen', () => {
   it('con error deja reintentar y con la serie vacía lo dice', async () => {
     const refetch = jest.fn();
     mockQueries[JSON.stringify(['series', 's1'])] = queryResult(makeSeries());
-    mockQueries[JSON.stringify(['series', 's1', 'books'])] = queryResult(undefined, {
+    mockQueries[JSON.stringify(['series', 's1', 'books', 'all'])] = queryResult(undefined, {
       isError: true,
       refetch,
     });
     mockQueries[JSON.stringify(['readlists'])] = queryResult([]);
     const error = await renderSeries();
-    expect(texts(error.tree)).not.toContain('Esta serie no tiene números.');
+    expect(texts(error.tree)).not.toContain('Esta serie no tiene cómics.');
     act(() => findPressable(error.tree, 'Reintentar')!.props.onPress());
     expect(refetch).toHaveBeenCalledTimes(1);
     act(() => error.tree.unmount());
 
-    mockQueries[JSON.stringify(['series', 's1', 'books'])] = queryResult({ content: [] });
+    mockQueries[JSON.stringify(['series', 's1', 'books', 'all'])] = queryResult({ content: [] });
     const empty = await renderSeries();
-    expect(texts(empty.tree)).toContain('Esta serie no tiene números.');
+    expect(texts(empty.tree)).toContain('Esta serie no tiene cómics.');
     act(() => empty.tree.unmount());
   });
 });

@@ -19,6 +19,7 @@ interface Props {
   isFavorite: boolean;
   onToggleFavorite: () => void;
   continueTitle?: string;
+  continueLabel?: string;
   onContinue?: () => void;
   onBack: () => void;
   onMore: () => void;
@@ -38,6 +39,7 @@ export function SeriesHeader({
   isFavorite,
   onToggleFavorite,
   continueTitle,
+  continueLabel = 'Seguir leyendo',
   onContinue,
   onBack,
   onMore,
@@ -170,7 +172,7 @@ export function SeriesHeader({
         {!!onContinue && (
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel={continueTitle ? `Seguir leyendo ${continueTitle}` : 'Seguir leyendo'}
+            accessibilityLabel={continueTitle ? `${continueLabel} ${continueTitle}` : continueLabel}
             onPress={onContinue}
             activeOpacity={0.8}
             style={[
@@ -189,7 +191,7 @@ export function SeriesHeader({
                 styles.actionText,
                 { color: colors.buttonContrastText },
               ]}>
-              Seguir leyendo
+              {continueLabel}
             </Text>
           </TouchableOpacity>
         )}

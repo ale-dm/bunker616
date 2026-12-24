@@ -27,6 +27,21 @@ export function getSeriesCurrentBook(books: readonly Book[]): Book | undefined {
   );
 }
 
+// Si la serie no tiene nada leído ni empezado, el botón principal es
+// «Empezar» y no se salta al primer cómic al entrar.
+export function hasSeriesReadingProgress(books: readonly Book[]): boolean {
+  return books.some(book => {
+    const progress = book.readProgress;
+    if (!progress) {
+      return false;
+    }
+    if (progress.completed) {
+      return true;
+    }
+    return typeof progress.page === 'number' && progress.page > 0;
+  });
+}
+
 export function filterAndSortSeriesBooks(
   books: readonly Book[],
   statusFilter: SeriesStatusFilter,
