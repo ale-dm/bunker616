@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, FlatList, Text } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, Text } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 
 const mockThemeState = { dark: true };
@@ -502,8 +502,52 @@ describe('página de personaje y de autor', () => {
       mockFocusCallback?.();
     });
     expect(mockQueryClient.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: [...CHAR_BASE, 'books'],
+    });
+    expect(mockQueryClient.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: [...CHAR_BASE, 'read-count'],
+    });
+    expect(mockQueryClient.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: [...CHAR_BASE, 'series'],
+    });
+    expect(mockQueryClient.invalidateQueries).not.toHaveBeenCalledWith({
       queryKey: CHAR_BASE,
     });
+    expect(mockQueryClient.invalidateQueries).not.toHaveBeenCalledWith({
+      queryKey: [...CHAR_BASE, 'guides'],
+    });
+    act(() => tree.unmount());
+  });
+
+  it('al volver a la pantalla no repite la comprobación de guías', async () => {
+    setCharacterBooks([makeBook('b1', 1)]);
+    setCharacterRest();
+    const { tree } = await renderCharacter();
+    const guidesKey = key(...CHAR_BASE, 'guides');
+    const guidesOptions = mockQueryOptions[guidesKey];
+    const guidesState = mockQueries[guidesKey];
+    expect(guidesOptions.staleTime).toBeGreaterThanOrEqual(5 * 60_000);
+
+    mockQueryClient.invalidateQueries.mockClear();
+    act(() => {
+      mockFocusCallback?.();
+    });
+    const invalidatedKeys = mockQueryClient.invalidateQueries.mock.calls.map(
+      call => call[0].queryKey,
+    );
+    expect(invalidatedKeys).toEqual([
+      [...CHAR_BASE, 'books'],
+      [...CHAR_BASE, 'read-count'],
+      [...CHAR_BASE, 'series'],
+    ]);
+    expect(invalidatedKeys).not.toContainEqual([...CHAR_BASE, 'guides']);
+    expect(guidesState.refetch).not.toHaveBeenCalled();
+
+    // Tirar para recargar sí vuelve a pedir las guías.
+    const refresh = tree.root.findAllByType(RefreshControl)[0];
+    expect(refresh).toBeDefined();
+    act(() => refresh.props.onRefresh());
+    expect(guidesState.refetch).toHaveBeenCalled();
     act(() => tree.unmount());
   });
 
@@ -518,9 +562,11 @@ describe('página de personaje y de autor', () => {
     (listBooksByCondition as jest.Mock)
       .mockResolvedValueOnce(page([], { totalElements: 1 }))
       .mockResolvedValueOnce(page([], { totalElements: 0 }));
+    const signal = new AbortController().signal;
 
-    const guides = await mockQueryOptions[key(...CHAR_BASE, 'guides')].queryFn();
+    const guides = await mockQueryOptions[key(...CHAR_BASE, 'guides')].queryFn({ signal });
     expect(guides.map((guide: ReadList) => guide.id)).toEqual(['g1']);
+    expect(getAllReadLists).toHaveBeenCalledWith({}, 100, signal);
     expect(listBooksByCondition).toHaveBeenCalledTimes(2);
     expect(listBooksByCondition).toHaveBeenNthCalledWith(
       1,
@@ -531,8 +577,75 @@ describe('página de personaje y de autor', () => {
           { readListId: { operator: 'is', value: 'g1' } },
         ],
       },
-      { page: 0, size: 1 },
+      { page: 0, size: 1, signal },
     );
+    act(() => tree.unmount());
+  });
+
+  it('limita las comprobaciones de guías a cuatro en vuelo y para al cancelar', async () => {
+    setCharacterBooks([makeBook('b1', 1)]);
+    setCharacterRest();
+    const { tree } = await renderCharacter();
+    const guides = Array.from({ length: 10 }, (_, index) =>
+      makeGuide(`g${index}`, `Guía ${index}`, ['b1']),
+    );
+    const flush = async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    };
+
+    (getAllReadLists as jest.Mock).mockResolvedValueOnce(guides);
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const pending: Array<() => void> = [];
+    (listBooksByCondition as jest.Mock).mockImplementation(() => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      return new Promise(resolve => {
+        pending.push(() => {
+          inFlight -= 1;
+          resolve(page([], { totalElements: 1 }));
+        });
+      });
+    });
+
+    const query = mockQueryOptions[key(...CHAR_BASE, 'guides')];
+    const controller = new AbortController();
+    const promise = query.queryFn({ signal: controller.signal });
+    await flush();
+    expect(inFlight).toBe(4);
+    expect(maxInFlight).toBe(4);
+
+    while (pending.length > 0) {
+      pending.shift()!();
+      await flush();
+      expect(inFlight).toBeLessThanOrEqual(4);
+    }
+    await expect(promise).resolves.toHaveLength(10);
+    expect(maxInFlight).toBe(4);
+    expect(listBooksByCondition).toHaveBeenCalledTimes(10);
+
+    // Al cancelar no se lanzan más comprobaciones.
+    (listBooksByCondition as jest.Mock).mockClear();
+    pending.length = 0;
+    inFlight = 0;
+    maxInFlight = 0;
+    (getAllReadLists as jest.Mock).mockResolvedValueOnce(guides);
+    const cancelController = new AbortController();
+    const cancelled = query
+      .queryFn({ signal: cancelController.signal })
+      .then(() => 'resuelta', (error: Error) => error);
+    await flush();
+    expect(inFlight).toBe(4);
+    cancelController.abort();
+    for (const resolveOne of pending.splice(0)) {
+      resolveOne();
+    }
+    await flush();
+    const outcome = await cancelled;
+    expect(outcome).toMatchObject({ name: 'AbortError' });
+    expect(listBooksByCondition).toHaveBeenCalledTimes(4);
     act(() => tree.unmount());
   });
 

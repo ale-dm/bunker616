@@ -4,6 +4,7 @@ import {
   buildReadStatusCondition,
   combineConditions,
   getAllBooksByCondition,
+  getAllReadLists,
   getAllSeriesByCondition,
   isUnsupportedConditionError,
   listBooksByCondition,
@@ -124,6 +125,24 @@ describe('condiciones de listas de Komga', () => {
         s => s.id,
       ),
     ).toEqual(['s1', 's2']);
+  });
+
+  it('pasa la señal de cancelación a axios', async () => {
+    const signal = new AbortController().signal;
+    const post = jest.fn().mockResolvedValue({ data: page<Book>([]) });
+    await listBooksByCondition({ post } as never, buildAuthorCondition('Ana Rius'), { signal });
+    expect(post).toHaveBeenCalledWith(
+      '/api/v1/books/list',
+      { condition: buildAuthorCondition('Ana Rius') },
+      { params: { page: 0, size: 24 }, signal },
+    );
+
+    const get = jest.fn().mockResolvedValue({ data: page([]) });
+    await getAllReadLists({ get } as never, 100, signal);
+    expect(get).toHaveBeenCalledWith('/api/v1/readlists', {
+      params: { page: 0, size: 100 },
+      signal,
+    });
   });
 
   it('distingue un 400 de condición no soportada de un error de red o del servidor', () => {

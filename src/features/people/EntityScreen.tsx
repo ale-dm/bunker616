@@ -67,6 +67,50 @@ import {
 
 const PAGE_SIZE = 48;
 const SORT_BY_DATE = 'metadata.releaseDate,asc';
+const GUIDE_CHECK_CONCURRENCY = 4;
+const GUIDES_STALE_TIME_MS = 5 * 60_000;
+
+function abortError(): Error {
+  const error = new Error('Consulta cancelada');
+  error.name = 'AbortError';
+  return error;
+}
+
+// Hace el trabajo en tandas como mucho de `limit` a la vez y deja de lanzar
+// peticiones nuevas si se cancela la consulta (#121).
+async function mapWithConcurrency<T, R>(
+  items: readonly T[],
+  limit: number,
+  worker: (item: T, index: number) => Promise<R>,
+  signal?: AbortSignal,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  const workers = Math.max(1, Math.min(limit, items.length));
+  let nextIndex = 0;
+  let stopped = false;
+
+  const runWorker = async () => {
+    while (!stopped && !signal?.aborted) {
+      const index = nextIndex;
+      nextIndex += 1;
+      if (index >= items.length) {
+        return;
+      }
+      results[index] = await worker(items[index], index);
+    }
+  };
+
+  try {
+    await Promise.all(Array.from({ length: workers }, () => runWorker()));
+  } catch (error) {
+    stopped = true;
+    throw error;
+  }
+  if (signal?.aborted) {
+    throw abortError();
+  }
+  return results;
+}
 
 function emptyPage<T>(): Page<T> {
   return {
@@ -144,7 +188,11 @@ export function EntityScreen({ kind, name, entityKind, navigation }: EntityScree
       if (!api || offline) {
         return;
       }
-      queryClient.invalidateQueries({ queryKey: baseKeyRef.current });
+      const base = baseKeyRef.current;
+      // Las guías no cambian al leer: solo se refrescan al tirar para recargar.
+      queryClient.invalidateQueries({ queryKey: [...base, 'books'] });
+      queryClient.invalidateQueries({ queryKey: [...base, 'read-count'] });
+      queryClient.invalidateQueries({ queryKey: [...base, 'series'] });
     }, [api, offline, queryClient]),
   );
 
@@ -201,33 +249,38 @@ export function EntityScreen({ kind, name, entityKind, navigation }: EntityScree
 
   const guidesQuery = useQuery({
     queryKey: [...baseKey, 'guides'],
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       loadOrEmpty(
         async () => {
-          const lists = await getAllReadLists(api!);
+          const lists = await getAllReadLists(api!, 100, signal);
           if (lists.length === 0) {
             return [];
           }
-          // Se pregunta guía a guía por un único cómic: así no hay que cargar
+          // Se pregunta guía a guía por un único cómic, en tandas para no
+          // lanzar cientos de peticiones a la vez: así no hay que cargar
           // todos los cómics del personaje solo para encontrar sus guías.
-          const matches = await Promise.all(
-            lists.map(async guide => {
+          const matches = await mapWithConcurrency(
+            lists,
+            GUIDE_CHECK_CONCURRENCY,
+            async guide => {
               const result = await listBooksByCondition(
                 api!,
                 combineConditions([
                   condition,
                   { readListId: { operator: 'is', value: guide.id } },
                 ]),
-                { page: 0, size: 1 },
+                { page: 0, size: 1, signal },
               );
               return result.totalElements > 0 ? guide : undefined;
-            }),
+            },
+            signal,
           );
           return matches.filter((guide): guide is ReadList => !!guide);
         },
         () => [] as ReadList[],
       ),
     enabled: online && !!api && kind === 'character',
+    staleTime: GUIDES_STALE_TIME_MS,
     retry: false,
   });
 
