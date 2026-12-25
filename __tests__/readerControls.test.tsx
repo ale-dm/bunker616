@@ -521,6 +521,8 @@ describe('hoja de ajustes de lectura', () => {
     onToggleSplitSpreads: jest.fn(),
     fitMode: 'contain' as const,
     onChangeFitMode: jest.fn(),
+    cropMargins: false,
+    onToggleCropMargins: jest.fn(),
     background: 'black' as const,
     onChangeBackground: jest.fn(),
     dimIndex: 0,
@@ -551,6 +553,7 @@ describe('hoja de ajustes de lectura', () => {
       'Dividir dobles',
       'Completa',
       'Llenar',
+      'Recortar márgenes',
       'Negro',
       'Sepia',
       'Blanco',
@@ -572,6 +575,8 @@ describe('hoja de ajustes de lectura', () => {
     expect(props.onToggleSplitSpreads).toHaveBeenCalledTimes(1);
     act(() => buttonByLabel(tree, 'Dinámico').props.onPress());
     expect(props.onChangeBackground).toHaveBeenCalledWith('dynamic');
+    act(() => buttonByLabel(tree, 'Recortar márgenes').props.onPress());
+    expect(props.onToggleCropMargins).toHaveBeenCalledTimes(1);
   });
 
   it('en webtoon deja los ajustes que aplican y conserva fondo, brillo y privacidad', () => {
@@ -582,6 +587,7 @@ describe('hoja de ajustes de lectura', () => {
     expect(all).not.toContain('Llenar');
     expect(all).toContain('Negro');
     expect(all).toContain('Dinámico');
+    expect(all).toContain('Recortar márgenes');
     expect(all).toContain('Brillo nivel 1 de 5');
     expect(all).toContain('Incógnito');
   });

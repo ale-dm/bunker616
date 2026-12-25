@@ -1,5 +1,12 @@
 import { DeviceEventEmitter, NativeModules, PermissionsAndroid, Platform } from 'react-native';
 
+export interface PageMargins {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
 interface AppNativeModule {
   setOrientationLock(landscapeOnly: boolean): void;
   setVolumeKeysEnabled(enabled: boolean): void;
@@ -8,6 +15,7 @@ interface AppNativeModule {
   showNotification(id: number, title: string, body: string): void;
   isUnmeteredNetwork(): Promise<boolean>;
   getPageEdgeColor(source: string, authorization: string): Promise<string>;
+  getPageMargins(source: string, authorization: string): Promise<PageMargins | null>;
 }
 
 // Solo existe en Android; en otras plataformas (o si el módulo no se ha
@@ -74,6 +82,35 @@ export async function getPageEdgeColor(
   try {
     const color = await native.getPageEdgeColor(source, authorization);
     return typeof color === 'string' && /^#[0-9A-Fa-f]{6}$/.test(color) ? color : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Rectángulo de contenido de una página en fracciones (0 a 1, de izquierda
+ * arriba a derecha abajo): URL con Authorization o ruta local reducida en
+ * Kotlin. Devuelve null si no hay módulo, falla o no encuentra márgenes
+ * uniformes; nunca registra la cabecera ni la dirección.
+ */
+export async function getPageMargins(
+  source: string,
+  authorization = '',
+): Promise<PageMargins | null> {
+  if (!native?.getPageMargins) {
+    return null;
+  }
+  try {
+    const rect = await native.getPageMargins(source, authorization);
+    if (!rect || typeof rect !== 'object') {
+      return null;
+    }
+    const { left, top, right, bottom } = rect;
+    const values = [left, top, right, bottom];
+    if (values.some(value => typeof value !== 'number' || !Number.isFinite(value))) {
+      return null;
+    }
+    return { left, top, right, bottom };
   } catch {
     return null;
   }

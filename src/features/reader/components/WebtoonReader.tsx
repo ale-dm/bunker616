@@ -1,8 +1,20 @@
 import React, { forwardRef, useImperativeHandle, useMemo, useRef } from 'react';
-import { FlatList, Image, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import {
+  FlatList,
+  Image,
+  StyleSheet,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import type { ListViewToken as ViewToken } from '@react-native/virtualized-lists';
 import { BookPage } from '@shared/types/komga';
 import { PageSource } from '../types';
+import {
+  computeCropLayout,
+  CropRect,
+  getCroppedPageHeight,
+} from '../pageMargins';
 
 const FALLBACK_ASPECT = 1.4; // alto/ancho típico de una página de cómic
 
@@ -13,6 +25,7 @@ export interface WebtoonReaderRef {
 interface Props {
   pages: BookPage[];
   getPageSource: (page: BookPage) => PageSource;
+  getPageCrop?: (page: BookPage) => CropRect | null;
   backgroundColor: string;
   initialPageIndex: number;
   onPageIndexChange: (pageIndex: number) => void;
@@ -26,6 +39,7 @@ export const WebtoonReader = forwardRef<WebtoonReaderRef, Props>(function Webtoo
   {
     pages,
     getPageSource,
+    getPageCrop,
     backgroundColor,
     initialPageIndex,
     onPageIndexChange,
@@ -93,16 +107,58 @@ export const WebtoonReader = forwardRef<WebtoonReaderRef, Props>(function Webtoo
         }
         const page = item.page;
         const aspect = page.width && page.height ? page.height / page.width : FALLBACK_ASPECT;
+        const imageAspect = 1 / aspect;
+        const crop = getPageCrop?.(page) ?? null;
+        const croppedHeight = crop
+          ? getCroppedPageHeight(SCREEN_W, imageAspect, crop)
+          : null;
+        const cropLayout =
+          crop && croppedHeight
+            ? computeCropLayout(SCREEN_W, croppedHeight, imageAspect, crop, 'contain')
+            : null;
+        const height =
+          cropLayout && croppedHeight ? croppedHeight : SCREEN_W * aspect;
         return (
           <TouchableOpacity accessibilityRole="button" activeOpacity={1} onPress={onTapCenter}>
-            <Image
-              source={getPageSource(page)}
-              style={{ width: SCREEN_W, height: SCREEN_W * aspect, backgroundColor }}
-              resizeMode="contain"
-            />
+            {cropLayout ? (
+              <View
+                style={[
+                  styles.cropContainer,
+                  { width: SCREEN_W, height, backgroundColor },
+                ]}>
+                <Image
+                  source={getPageSource(page)}
+                  style={[
+                    styles.croppedImage,
+                    {
+                      left: cropLayout.left,
+                      top: cropLayout.top,
+                      width: cropLayout.width,
+                      height: cropLayout.height,
+                    },
+                  ]}
+                  resizeMode="stretch"
+                />
+              </View>
+            ) : (
+              <Image
+                source={getPageSource(page)}
+                style={{ width: SCREEN_W, height, backgroundColor }}
+                resizeMode="contain"
+              />
+            )}
           </TouchableOpacity>
         );
       }}
     />
   );
+});
+
+const styles = StyleSheet.create({
+  cropContainer: {
+    overflow: 'hidden',
+  },
+  croppedImage: {
+    position: 'absolute',
+  },
 });

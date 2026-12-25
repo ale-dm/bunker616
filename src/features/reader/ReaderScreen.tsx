@@ -73,10 +73,13 @@ import {
 } from './readerBackground';
 import { PageSource } from './types';
 import { DYNAMIC_FALLBACK_COLOR, visiblePageIndices } from './dynamicBackground';
+import { resolvePageAnalysisSource } from './analysisSource';
 import {
   DynamicColorSource,
   useDynamicBackground,
 } from './hooks/useDynamicBackground';
+import { PageMarginSource, usePageMargins } from './hooks/usePageMargins';
+import { CropRect, preloadMarginIndices } from './pageMargins';
 import {
   clearSeriesPreset,
   getPresetStatus,
@@ -100,6 +103,7 @@ import {
   getNightDimmingEnabled,
   getSplitSpreads,
   getVolumePageTurnEnabled,
+  setCropMargins,
   setSplitSpreads,
   isNightHour,
   setFitMode,
@@ -151,6 +155,7 @@ export function ReaderScreen({ route, navigation }: Props) {
   const [background, setBackground] = useState<ReaderBackground>('black');
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [fitMode, setFitModeState] = useState<FitMode>('contain');
+  const [cropMargins, setCropMarginsState] = useState(false);
   const [splitSpreads, setSplitSpreadsState] = useState(true);
   const [, setPrefetchTick] = useState(0);
   const sessionStartRef = useRef(Date.now());
@@ -175,6 +180,7 @@ export function ReaderScreen({ route, navigation }: Props) {
     setRtl(prefs.rtl);
     setPageLayout(prefs.pageLayout);
     setFitModeState(prefs.fitMode);
+    setCropMarginsState(prefs.cropMargins);
     setBackground(prefs.background);
   };
 
@@ -206,7 +212,14 @@ export function ReaderScreen({ route, navigation }: Props) {
     getPresetStatus(libraryId, seriesId).then(setPresetStatus);
   }, [libraryId, seriesId, prefsLoaded]);
 
-  const currentPrefs: ReaderPrefs = { readerMode, rtl, pageLayout, fitMode, background };
+  const currentPrefs: ReaderPrefs = {
+    readerMode,
+    rtl,
+    pageLayout,
+    fitMode,
+    background,
+    cropMargins,
+  };
 
   const saveForScope = async (type: 'series' | 'library') => {
     await savePreset({ type, id: type === 'series' ? seriesId : libraryId! }, currentPrefs);
@@ -355,20 +368,15 @@ export function ReaderScreen({ route, navigation }: Props) {
       if (!page) {
         continue;
       }
-      if (record) {
-        result.push({ uri: localPagePath(bookId, page) });
-        continue;
-      }
-      const prefetched = cachedPagePath(bookId, page);
-      if (prefetched) {
-        result.push({ uri: prefetched });
-        continue;
-      }
-      if (credentials) {
-        result.push({
-          uri: bookPageThumbnailUrl(credentials.baseUrl, bookId, page.number),
-          authorization: getAuthHeader(credentials),
-        });
+      const source = resolvePageAnalysisSource({
+        bookId,
+        page,
+        downloaded: !!record,
+        baseUrl: credentials?.baseUrl,
+        authorization: credentials ? getAuthHeader(credentials) : undefined,
+      });
+      if (source) {
+        result.push(source);
       }
     }
     return result;
@@ -387,6 +395,38 @@ export function ReaderScreen({ route, navigation }: Props) {
     enabled: background === 'dynamic',
     bookId,
     sources: dynamicSources,
+  });
+  const marginSources = useMemo<PageMarginSource[]>(() => {
+    if (!cropMargins || pages.length === 0) {
+      return [];
+    }
+    const result: PageMarginSource[] = [];
+    for (const index of preloadMarginIndices(realCurrentIndex, pages.length)) {
+      const page = pages[index];
+      if (!page) {
+        continue;
+      }
+      const source = resolvePageAnalysisSource({
+        bookId,
+        page,
+        downloaded: !!record,
+        baseUrl: credentials?.baseUrl,
+        authorization: credentials ? getAuthHeader(credentials) : undefined,
+      });
+      if (source) {
+        result.push({
+          pageNumber: page.number,
+          uri: source.uri,
+          authorization: source.authorization,
+        });
+      }
+    }
+    return result;
+  }, [cropMargins, pages, realCurrentIndex, record, bookId, credentials]);
+  const pageCrops = usePageMargins({
+    enabled: cropMargins,
+    bookId,
+    sources: marginSources,
   });
   const backgroundColor =
     background === 'dynamic'
@@ -633,6 +673,12 @@ export function ReaderScreen({ route, navigation }: Props) {
     setFitMode(next);
   };
 
+  const toggleCropMargins = () => {
+    const next = !cropMargins;
+    setCropMarginsState(next);
+    setCropMargins(next);
+  };
+
   const getPageSource = (page: BookPage): PageSource => {
     if (record) {
       return { uri: localPageUri(bookId, page) };
@@ -646,6 +692,9 @@ export function ReaderScreen({ route, navigation }: Props) {
       headers: { Authorization: authHeader },
     };
   };
+
+  const getPageCrop = (page: BookPage): CropRect | null =>
+    cropMargins ? pageCrops[page.number] ?? null : null;
 
   const getPageThumbnailSource = (page: BookPage): PageSource => {
     if (record) {
@@ -767,6 +816,7 @@ export function ReaderScreen({ route, navigation }: Props) {
           ref={pagedRef}
           pages={pages}
           getPageSource={getPageSource}
+          getPageCrop={getPageCrop}
           rtl={rtl}
           pageLayout={pageLayout}
           splitSpreads={splitSpreads}
@@ -790,6 +840,7 @@ export function ReaderScreen({ route, navigation }: Props) {
           ref={webtoonRef}
           pages={pages}
           getPageSource={getPageSource}
+          getPageCrop={getPageCrop}
           backgroundColor={pageBackgroundColor}
           initialPageIndex={initialIndex}
           onPageIndexChange={handlePageIndexChange}
@@ -909,6 +960,8 @@ export function ReaderScreen({ route, navigation }: Props) {
           setFitModeState(next);
           setFitMode(next);
         }}
+        cropMargins={cropMargins}
+        onToggleCropMargins={toggleCropMargins}
         background={background}
         onChangeBackground={selectBackground}
         dimIndex={dimIndex}

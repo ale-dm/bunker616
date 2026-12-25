@@ -39,6 +39,8 @@ interface Props {
   onToggleSplitSpreads: () => void;
   fitMode: FitMode;
   onChangeFitMode: (fitMode: FitMode) => void;
+  cropMargins: boolean;
+  onToggleCropMargins: () => void;
   background: ReaderBackground;
   onChangeBackground: (background: ReaderBackground) => void;
   dimIndex: number;
@@ -67,6 +69,8 @@ export function SettingsSheet({
   onToggleSplitSpreads,
   fitMode,
   onChangeFitMode,
+  cropMargins,
+  onToggleCropMargins,
   background,
   onChangeBackground,
   dimIndex,
@@ -192,6 +196,15 @@ export function SettingsSheet({
                 </View>
               </>
             )}
+
+            <Text style={[typography.captionStrong, styles.settingsGroup]}>MÁRGENES</Text>
+            <View style={styles.settingsChips}>
+              <ReaderChip
+                label="Recortar márgenes"
+                active={cropMargins}
+                onPress={onToggleCropMargins}
+              />
+            </View>
 
             <Text style={[typography.captionStrong, styles.settingsGroup]}>FONDO</Text>
             <View style={styles.settingsChips}>
