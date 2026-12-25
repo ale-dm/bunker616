@@ -1,5 +1,5 @@
 import React from 'react';
-import { Dimensions, FlatList, Text } from 'react-native';
+import { Dimensions, FlatList, ScrollView, StyleSheet, Text } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 
 const mockApi = {};
@@ -181,6 +181,8 @@ jest.mock('@tanstack/react-query', () => ({
 }));
 
 import { CoverCard } from '../src/shared/components/CoverCard';
+import { TabPills } from '../src/shared/components/TabPills';
+import { layout } from '../src/shared/theme/spacing';
 import { LibraryScreen } from '../src/features/library/LibraryScreen';
 
 const navigation = {
@@ -335,6 +337,35 @@ describe('Biblioteca nueva', () => {
     expect(texts(tree)).toContain('8 series');
     expect(texts(tree)).toContain('Título');
     act(() => tree.unmount());
+  });
+
+  it('las pastillas no crecen en vertical en ningún apartado, con o sin aviso de sin conexión', async () => {
+    mockCollectionsState = {
+      ...mockCollectionsState,
+      data: { pages: [{ content: [{ id: 'c1', name: 'Colección', ordered: true, seriesIds: ['s1'] }] }] },
+    };
+    for (const offline of [false, true]) {
+      mockOfflineState = { offline, manual: offline, auto: false };
+      const tree = await renderLibrary();
+      for (const label of ['Series', 'Guías', 'Colecciones', 'Descargas']) {
+        await clickButton(tree, label);
+        const pills = tree.root.findByType(TabPills);
+        const scroll = pills.findByType(ScrollView);
+        const scrollStyle = StyleSheet.flatten(scroll.props.style);
+        expect(scrollStyle.flexGrow).toBe(0);
+        expect(scrollStyle.flexShrink).toBe(0);
+        const pill = pills
+          .findAll(
+            node =>
+              node.props.accessibilityLabel === label &&
+              node.props.accessibilityRole === 'button' &&
+              typeof node.props.onPress === 'function',
+          )
+          .at(-1);
+        expect(StyleSheet.flatten(pill!.props.style).minHeight).toBe(layout.buttonHeight);
+      }
+      act(() => tree.unmount());
+    }
   });
 
   it('la cuadrícula enseña nombre, leídos de total y los nuevos solo en las series seguidas', async () => {
