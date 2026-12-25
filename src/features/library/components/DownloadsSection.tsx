@@ -10,7 +10,7 @@ import { useTheme } from '@shared/theme';
 
 export function DownloadsSection() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { colors, spacing, radii, typography } = useTheme();
+  const { colors, layout, spacing, radii, typography } = useTheme();
   const records = useOfflineRecords();
   const totalBytes = records.reduce((sum, record) => sum + record.bytes, 0);
 
@@ -29,7 +29,7 @@ export function DownloadsSection() {
   };
 
   return (
-    <View style={{ flex: 1, paddingHorizontal: spacing.lg }}>
+    <View style={{ flex: 1, paddingHorizontal: layout.screenPadding }}>
       <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: spacing.md }]}>
         {records.length} {records.length === 1 ? 'número' : 'números'} · {formatBytes(totalBytes)}
       </Text>

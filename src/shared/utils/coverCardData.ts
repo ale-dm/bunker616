@@ -103,3 +103,16 @@ export function getSeriesProgressLabel(series: CoverSeriesInput): string | undef
       : 0;
   return `${read} de ${total} ${total === 1 ? 'leído' : 'leídos'}`;
 }
+
+// Línea corta de la cuadrícula: «7 de 9» (leídos de total), sin «leídos».
+export function getSeriesReadLabel(series: CoverSeriesInput): string | undefined {
+  const total = series.booksCount;
+  if (typeof total !== 'number' || !Number.isFinite(total) || total <= 0) {
+    return undefined;
+  }
+  const read =
+    typeof series.booksReadCount === 'number' && Number.isFinite(series.booksReadCount)
+      ? Math.min(total, Math.max(0, series.booksReadCount))
+      : 0;
+  return `${read} de ${total}`;
+}

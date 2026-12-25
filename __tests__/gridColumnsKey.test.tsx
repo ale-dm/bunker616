@@ -43,20 +43,25 @@ jest.mock('../src/shared/theme', () => ({
   }),
 }));
 
-jest.mock('../src/shared/components', () => ({
-  CoverImage: () => null,
-  CoverCard: () => null,
-  CoverRow: () => null,
-  EmptyState: () => null,
-  ErrorState: () => null,
-  ScreenBackground: ({ children }: { children: React.ReactNode }) => {
-    const { View: MockView } = require('react-native');
-    return require('react').createElement(MockView, null, children);
-  },
-  SectionTitle: () => null,
-  Chip: () => null,
-  SegmentedControl: () => null,
-}));
+jest.mock('../src/shared/components', () => {
+  const { CoverGrid } = jest.requireActual('../src/shared/components/CoverGrid');
+  return {
+    CoverImage: () => null,
+    CoverCard: () => null,
+    CoverGrid,
+    CoverRow: () => null,
+    EmptyState: () => null,
+    ErrorState: () => null,
+    ScreenBackground: ({ children }: { children: React.ReactNode }) => {
+      const { View: MockView } = require('react-native');
+      return require('react').createElement(MockView, null, children);
+    },
+    SectionTitle: () => null,
+    Chip: () => null,
+    SegmentedControl: () => null,
+    TabPills: () => null,
+  };
+});
 
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: () => undefined,
@@ -148,6 +153,7 @@ jest.mock('../src/features/library/components/ListsSection', () => ({
 
 jest.mock('../src/shared/api/komga', () => ({
   bookThumbnailUrl: () => '',
+  collectionThumbnailUrl: () => '',
   getBooksInProgress: jest.fn(),
   getBooksRead: jest.fn(),
   getOnDeck: jest.fn(),

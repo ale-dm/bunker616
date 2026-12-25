@@ -266,6 +266,19 @@ export async function getOnDeck(api: AxiosInstance, size = 10): Promise<Page<Boo
   return toPage(data);
 }
 
+// Cómics más recientes por fecha de creación, para contar novedades de las
+// series seguidas sin una petición por serie (#120).
+export async function getRecentBooksByCreated(
+  api: AxiosInstance,
+  page = 0,
+  size = 500,
+): Promise<Page<Book>> {
+  const { data } = await api.get<Page<Book>>('/api/v1/books', {
+    params: { page, size, sort: 'createdDate,desc' },
+  });
+  return toPage(data);
+}
+
 export async function searchBooks(api: AxiosInstance, term: string, size = 20): Promise<Page<Book>> {
   const { data } = await api.get<Page<Book>>('/api/v1/books', { params: { search: term, size } });
   return toPage(data);
