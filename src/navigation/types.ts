@@ -22,6 +22,8 @@ export type RootStackParamList = {
   Comic: { bookId: string; title?: string; guide?: GuideContext };
   Guide: { readListId: string; title: string };
   Collection: { collectionId: string; title: string };
+  Character: { name: string; kind?: string };
+  Author: { name: string };
   Reader: { bookId: string; title: string; seriesId: string; guide?: GuideContext };
   Search: undefined;
   AddServer: { serverId?: string; baseUrl?: string; email?: string } | undefined;

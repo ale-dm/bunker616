@@ -284,6 +284,137 @@ export async function searchBooks(api: AxiosInstance, term: string, size = 20): 
   return toPage(data);
 }
 
+// Condiciones de POST /api/v1/books/list y /api/v1/series/list (Komga 1.19+;
+// notableEntity necesita 1.29). Se construyen aquí para que las pantallas no
+// repitan la forma del cuerpo.
+export type SearchCondition = Record<string, unknown>;
+
+export function buildNotableEntityCondition(name: string, kind = 'character'): SearchCondition {
+  return { notableEntity: { operator: 'is', value: { kind, name } } };
+}
+
+// Sin rol, Komga busca al autor en cualquier papel (guion, dibujo, tinta…)
+// y devuelve cada cómic una sola vez aunque tenga varios.
+export function buildAuthorCondition(name: string, role?: string): SearchCondition {
+  return {
+    author: {
+      operator: 'is',
+      value: { name, ...(role ? { role } : {}) },
+    },
+  };
+}
+
+export function buildReadStatusCondition(
+  status: 'READ' | 'UNREAD' | 'IN_PROGRESS',
+): SearchCondition {
+  return { readStatus: { operator: 'is', value: status } };
+}
+
+export function combineConditions(conditions: readonly SearchCondition[]): SearchCondition {
+  if (conditions.length === 1) {
+    return conditions[0];
+  }
+  return { allOf: [...conditions] };
+}
+
+export interface ConditionPageOptions {
+  page?: number;
+  size?: number;
+  sort?: string;
+}
+
+export function isUnsupportedConditionError(error: unknown): boolean {
+  return isAxiosError(error) && error.response?.status === 400;
+}
+
+export async function listBooksByCondition(
+  api: AxiosInstance,
+  condition: SearchCondition,
+  opts: ConditionPageOptions = {},
+): Promise<Page<Book>> {
+  const { data } = await api.post<Page<Book>>(
+    '/api/v1/books/list',
+    { condition },
+    {
+      params: {
+        page: opts.page ?? 0,
+        size: opts.size ?? 24,
+        ...(opts.sort ? { sort: opts.sort } : {}),
+      },
+    },
+  );
+  return toPage(data);
+}
+
+export async function listSeriesByCondition(
+  api: AxiosInstance,
+  condition: SearchCondition,
+  opts: ConditionPageOptions = {},
+): Promise<Page<Series>> {
+  const { data } = await api.post<Page<Series>>(
+    '/api/v1/series/list',
+    { condition },
+    {
+      params: {
+        page: opts.page ?? 0,
+        size: opts.size ?? 100,
+        ...(opts.sort ? { sort: opts.sort } : {}),
+      },
+    },
+  );
+  return toPage(data);
+}
+
+export async function getAllBooksByCondition(
+  api: AxiosInstance,
+  condition: SearchCondition,
+  opts: { pageSize?: number; sort?: string } = {},
+): Promise<Book[]> {
+  const pageSize = opts.pageSize ?? 500;
+  const books: Book[] = [];
+  let page = 0;
+  let totalPages = 1;
+  while (page < totalPages) {
+    const result = await listBooksByCondition(api, condition, {
+      page,
+      size: pageSize,
+      sort: opts.sort,
+    });
+    books.push(...result.content);
+    totalPages = result.totalPages || page + 1;
+    if (result.content.length === 0 || result.last) {
+      break;
+    }
+    page += 1;
+  }
+  return books;
+}
+
+export async function getAllSeriesByCondition(
+  api: AxiosInstance,
+  condition: SearchCondition,
+  opts: { pageSize?: number; sort?: string } = {},
+): Promise<Series[]> {
+  const pageSize = opts.pageSize ?? 500;
+  const series: Series[] = [];
+  let page = 0;
+  let totalPages = 1;
+  while (page < totalPages) {
+    const result = await listSeriesByCondition(api, condition, {
+      page,
+      size: pageSize,
+      sort: opts.sort,
+    });
+    series.push(...result.content);
+    totalPages = result.totalPages || page + 1;
+    if (result.content.length === 0 || result.last) {
+      break;
+    }
+    page += 1;
+  }
+  return series;
+}
+
 export async function getBook(
   api: AxiosInstance,
   bookId: string,

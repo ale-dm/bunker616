@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '@shared/theme';
 
 interface Props {
@@ -7,6 +7,7 @@ interface Props {
   publisher?: string;
   genres?: readonly string[];
   authors?: readonly string[];
+  onAuthorPress?: (name: string) => void;
   edition?: string;
   note: string;
   onChangeNote: (text: string) => void;
@@ -18,6 +19,7 @@ export function SeriesDetails({
   publisher,
   genres,
   authors,
+  onAuthorPress,
   edition,
   note,
   onChangeNote,
@@ -71,16 +73,29 @@ export function SeriesDetails({
         <View style={{ marginTop: spacing.lg }}>
           <Text style={[typography.metaMedium, { color: colors.textSecondary }]}>Autores</Text>
           <View style={[styles.wrap, { marginTop: spacing.xs }]}>
-            {authors.map(name => (
-              <View
-                key={name}
-                style={[
-                  styles.chip,
-                  { backgroundColor: colors.buttonSecondary, borderRadius: radii.pill },
-                ]}>
+            {authors.map(name => {
+              const chipStyle = [
+                styles.chip,
+                { backgroundColor: colors.buttonSecondary, borderRadius: radii.pill },
+              ];
+              const label = (
                 <Text style={[typography.caption, { color: colors.textSecondary }]}>{name}</Text>
-              </View>
-            ))}
+              );
+              return onAuthorPress ? (
+                <TouchableOpacity
+                  key={name}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Ver autor ${name}`}
+                  onPress={() => onAuthorPress(name)}
+                  style={chipStyle}>
+                  {label}
+                </TouchableOpacity>
+              ) : (
+                <View key={name} style={chipStyle}>
+                  {label}
+                </View>
+              );
+            })}
           </View>
         </View>
       )}

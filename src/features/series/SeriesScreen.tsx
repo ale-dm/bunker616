@@ -46,6 +46,7 @@ import {
 import { CustomListsModal } from '@features/library/components/CustomListsModal';
 import { getFavoriteIds, toggleFavorite } from '@features/library/favorites';
 import {
+  CharacterCircle,
   Chip,
   EmptyState,
   ErrorState,
@@ -57,6 +58,7 @@ import { useTheme } from '@shared/theme';
 import { Book, ReadList } from '@shared/types/komga';
 import { getSeriesTabLabel, getSeriesText } from '@shared/utils/comicNaming';
 import { splitSummary } from '@shared/utils/comicDetail';
+import { collectNotableCharacters } from '@shared/utils/entityData';
 import { useGridColumns } from '@shared/utils/useGridColumns';
 import { GuideCardItem } from '@features/guides/components/GuideCardItem';
 import { getSeriesNote, setSeriesNote } from './seriesNotes';
@@ -79,7 +81,7 @@ import { BookListItem, SeriesOfflineBookListItem } from './components/BookListIt
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Series'>;
 
-type SeriesTabKey = 'comics' | 'guides' | 'details';
+type SeriesTabKey = 'comics' | 'characters' | 'guides' | 'details';
 type ViewMode = 'grid' | 'list';
 
 const SERIES_VIEW_MODE_KEY = 'bunker616.seriesViewMode';
@@ -290,6 +292,7 @@ export function SeriesScreen({ route, navigation }: Props) {
     );
     return [...names].sort((a, b) => a.localeCompare(b));
   }, [allBooks]);
+  const characters = useMemo(() => collectNotableCharacters(allBooks), [allBooks]);
 
   const fallbackSeries = useMemo(
     () => ({ name: title, metadata: { title } }),
@@ -306,6 +309,9 @@ export function SeriesScreen({ route, navigation }: Props) {
   const tabLabel = getSeriesTabLabel(seriesForText, allBooks);
   const tabs: FichaTabOption<SeriesTabKey>[] = [
     { key: 'comics', label: tabLabel },
+    ...(characters.length > 0
+      ? [{ key: 'characters' as const, label: 'Personajes' }]
+      : []),
     ...(guides.length > 0 ? [{ key: 'guides' as const, label: 'Guías' }] : []),
     { key: 'details', label: 'Detalles' },
   ];
@@ -331,6 +337,17 @@ export function SeriesScreen({ route, navigation }: Props) {
       (windowWidth - layout.screenPadding * 2 - layout.coverGap * (guideColumns - 1)) /
         guideColumns,
     ),
+  );
+  const characterCell = layout.characterSize + spacing.xl;
+  const characterColumns = Math.max(
+    2,
+    Math.floor(
+      (windowWidth - layout.screenPadding * 2 + spacing.md) / (characterCell + spacing.md),
+    ),
+  );
+  const characterCellWidth = Math.floor(
+    (windowWidth - layout.screenPadding * 2 - spacing.md * (characterColumns - 1)) /
+      characterColumns,
   );
 
   const offlineCoverRecord = seriesOfflineRecords.find(record => record.pages.length > 0);
@@ -675,6 +692,7 @@ export function SeriesScreen({ route, navigation }: Props) {
         publisher={metadata?.publisher}
         genres={metadata?.genres}
         authors={authors}
+        onAuthorPress={name => navigation.navigate('Author', { name })}
         edition={summary.edition}
         note={note}
         onChangeNote={text => {
@@ -709,9 +727,11 @@ export function SeriesScreen({ route, navigation }: Props) {
   const listKey = `series-${activeTab}-${
     activeTab === 'comics'
       ? `${viewMode}-${viewMode === 'grid' ? columns : 1}-${offlineView ? 'offline' : 'online'}`
-      : activeTab === 'guides'
-        ? `guides-${guideColumns}`
-        : 'single'
+      : activeTab === 'characters'
+        ? `characters-${characterColumns}`
+        : activeTab === 'guides'
+          ? `guides-${guideColumns}`
+          : 'single'
   }`;
 
   return (
@@ -765,6 +785,39 @@ export function SeriesScreen({ route, navigation }: Props) {
               </View>
             )
           }
+        />
+      ) : activeTab === 'characters' ? (
+        <FlatList
+          key={listKey}
+          data={characters}
+          keyExtractor={item => `${item.kind}:${item.name}`}
+          numColumns={characterColumns}
+          columnWrapperStyle={
+            characterColumns > 1
+              ? [styles.characterRow, { columnGap: spacing.md, paddingHorizontal: layout.screenPadding }]
+              : undefined
+          }
+          contentContainerStyle={{ paddingBottom: spacing.xl }}
+          ListHeaderComponent={header}
+          renderItem={({ item }) => (
+            <View
+              style={[
+                styles.characterCell,
+                { width: characterCellWidth, marginBottom: spacing.lg },
+              ]}>
+              <CharacterCircle
+                name={item.name}
+                size={layout.characterSize}
+                onPress={() =>
+                  navigation.navigate('Character', {
+                    name: item.name,
+                    kind: item.kind,
+                  })
+                }
+                accessibilityLabel={`Ver personaje ${item.name}`}
+              />
+            </View>
+          )}
         />
       ) : activeTab === 'guides' ? (
         <FlatList
@@ -925,6 +978,8 @@ const styles = StyleSheet.create({
   loader: { marginTop: 40 },
   controlRow: { flexDirection: 'row', flexWrap: 'wrap' },
   gridRow: { justifyContent: 'space-between' },
+  characterRow: { justifyContent: 'flex-start' },
+  characterCell: { alignItems: 'center' },
   separator: { height: StyleSheet.hairlineWidth },
   menuBackdrop: { flex: 1, justifyContent: 'flex-end', padding: 16 },
   menuSheet: { padding: 16 },

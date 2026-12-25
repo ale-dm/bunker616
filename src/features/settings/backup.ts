@@ -21,6 +21,7 @@ export const BACKUP_KEYS = [
   'bunker616.autoDownloadWifiOnly',
   'bunker616.autoDownloadSeries',
   'bunker616.autoOfflineMode',
+  'bunker616.customPeopleCovers',
 ];
 
 export async function exportBackup(): Promise<string> {
