@@ -2,6 +2,11 @@
 
 Cambios por fecha, lo más nuevo arriba. Lo publicado en cada versión está en las [Releases](https://github.com/ale-dm/bunker616/releases).
 
+## 2026-12-25 (skill `tarea`: quién programa y qué hacer con lo grande)
+
+- `tarea` empieza diciendo que el trabajo se encarga al `programador`: Claude no edita ficheros, tampoco en cambios pequeños.
+- Lo que no cabe en una PR se planea antes con la skill `planear`.
+
 ## 2026-12-25 (Biblioteca nueva: novedades sin repetir peticiones)
 
 - La etiqueta «N nuevos» de Biblioteca ya no vuelve a pedir los cómics recientes cada vez que se entra en la pantalla (#120). `useSeriesNewCounts` (`src/features/library/useSeriesNewCounts.ts`) cachea la respuesta de `getRecentBooksByCreated` en `['library','recent-created-books', ids]`, separada de `['series', …]`, con un `staleTime` de 5 minutos, como mucho 4 páginas de 500 cómics y guardando solo `{ seriesId, created }`; `SeriesSection` deja de invalidarla en el `focus`. Las fechas de última visita (`seriesSeen.ts`) se releen en cada `focus` y los contadores se recalculan en memoria: al abrir una serie y volver, su etiqueta desaparece sin ninguna petición. Tirar para recargar sí refresca los cómics recientes.

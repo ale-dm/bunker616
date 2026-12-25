@@ -12,9 +12,10 @@ La siguiente es la primera fila que quede en «Orden» de `docs/SIGUIENTES_PASOS
 
 ## 1. Entender
 
+- Empieza con una línea: «Lo preparo y se lo encargo al `programador`». Tú no editas ficheros del proyecto, ni aunque el cambio sea pequeño.
 - Con número: `gh issue view <n> --comments`. Si está cerrada o ya tiene PR, dilo y para. Sin número: crea la issue con la skill `idea`.
 - Si está en el plan, lee su fila de `docs/SIGUIENTES_PASOS.md` y «Lo que ya está hecho». Si le falta algo que va antes, dilo y propone esa primero.
-- Pregunta, en un solo mensaje, solo lo que cambie el resultado: lo que la fila marque con «Preguntar». En lo demás vale la «Propuesta» de la issue. Si no cabe en una PR, propón las partes.
+- Pregunta, en un solo mensaje, solo lo que cambie el resultado: lo que la fila marque con «Preguntar». En lo demás vale la «Propuesta» de la issue. Si no cabe en una PR, para y usa la skill `planear`.
 
 ## 2. Encargar
 
