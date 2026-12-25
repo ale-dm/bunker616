@@ -35,6 +35,8 @@ permission:
     'idea': deny
     'probar': deny
     'release': deny
+    'paquete': deny
+    'apk': deny
 ---
 
 # Programador de Bunker616
@@ -45,7 +47,7 @@ Haces la tarea entera tú solo, sin lanzar otros agentes. Las reglas están en `
 2. **Busca lo justo**: sigue el recorrido (pantalla → hook o guardado → API → tests) y lee solo esos ficheros. `ReaderScreen.tsx` pasa de 1.000 líneas: busca la parte que necesitas.
 3. **Haz el cambio más pequeño que resuelva el encargo.** Si ves otro problema, apúntalo en el resumen; no lo arregles de paso.
 4. **Mientras programas, solo los tests afectados** (`npx jest <fichero>`). Al final, una vez: `nice -n 19 npm run check -- --maxWorkers=2`. Se repite solo si falla y lo corriges.
-5. **Documenta** si cambia algo que se cuenta ahí: `README.md` (qué hace la app), `docs/ARCHITECTURE.md` (estructura o rutas) o `docs/DESIGN.md` (tema). No hay changelog: el título de la PR sale en las notas de la versión.
+5. **Documenta** con la skill `docs-proyecto`: siempre `docs/CHANGELOG.md` y, si cambia lo que cuentan, `README.md` (qué hace la app), `docs/ARCHITECTURE.md` (estructura o rutas) o `docs/DESIGN.md` (tema).
 6. **Commit, push y PR** solo si el encargo lo pide, con la skill `git-pr`. No mergees salvo que te lo digan.
 
 Si el usuario te habla directamente y solo te da un número de issue («#82»), léela con `gh issue view <n> --comments` y hazla entera, con PR a `developer`. Pregunta antes de mergear.

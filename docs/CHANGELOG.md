@@ -2,6 +2,15 @@
 
 Cambios por fecha, lo más nuevo arriba. Lo publicado en cada versión está en las [Releases](https://github.com/ale-dm/bunker616/releases).
 
+## 2026-12-25 (skills `apk` y `paquete`, y repaso de las demás)
+
+- `/apk` da el APK de prueba y qué mirar en el móvil; `release` queda solo para publicar versiones.
+- `/paquete` hace varias filas seguidas del plan, sin sacar versión, y termina con un resumen y una lista de pruebas.
+- `tarea`, `pantallas`, `lector` y `datos-offline` recogen los casos que más se han repetido en las revisiones: datos viejos o a medio cargar, sin conexión, textos largos, móvil en horizontal y tableta, y cancelar o salir a mitad.
+- `probar` dice dónde, con qué cómic concreto y qué tiene que pasar; cada fila de prueba lleva como mucho tres comprobaciones.
+- `idea` también busca ideas nuevas antes de crear issues, y `tarea` borra al terminar las ramas locales de la tarea.
+- El `programador` ya no lee que «no hay changelog»: lo actualiza siempre. Solo documentación.
+
 ## 2026-12-24 (fondo dinámico del lector)
 
 - «Ajustes de lectura» añade «Dinámico» junto a Negro, Sepia y Blanco (#94): el fondo del lector toma el color medio de los bordes de la página visible y cambia con una transición suave de 350 ms al pasar página. En doble página mezcla las dos páginas del grupo, en una página apaisada dividida usa la misma página y en webtoon la página visible; en la página de fin o si no hay color (error, sin módulo nativo, sin red, sin miniatura) mantiene el anterior (negro al empezar) sin avisos. Los fondos fijos no cambian y los controles, hojas y pantalla de fin conservan sus colores fijos o del tema.

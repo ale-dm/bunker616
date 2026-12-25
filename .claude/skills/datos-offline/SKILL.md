@@ -26,6 +26,9 @@ Solo en el Keychain (`bunker616.servers`, desde `AuthContext`). Un servidor se v
 ## Descargas y progreso
 
 - `offlineStore.ts` descarga de una en una, reintenta cada página y, si falla, borra la carpeta: no debe quedar un número a medias dado por bueno.
+- Una cola tarda minutos: antes de cada descarga vuelve a mirar los registros y si sigue habiendo wifi (#89).
+- Leer, cambiar y guardar los registros va dentro de `withRecordsLock`: sin él, dos a la vez se pisan (#89).
+- Lo que una pantalla enseña sin conexión tiene que estar en `OfflineBookRecord`; un campo nuevo es opcional, porque las descargas antiguas no lo tienen (#113).
 - Quien enseña descargas se suscribe con `useOfflineBook` o `useOfflineRecords`.
 - El progreso se envía al momento; si falla, va a `sync/progressQueue.ts`, que guarda solo el último de cada número. Al abrir uno, el pendiente manda sobre el de Komga (#64).
 - Enviar uno bueno descarta el pendiente: si no, un progreso viejo pisaría al nuevo.
