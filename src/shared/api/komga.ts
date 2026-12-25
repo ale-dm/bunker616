@@ -1,9 +1,11 @@
 import { AxiosInstance, isAxiosError } from 'axios';
 import {
+  Author,
   Book,
   BookPage,
   Collection,
   Library,
+  NotableEntity,
   Page,
   ReadList,
   Series,
@@ -69,12 +71,26 @@ export async function getReadLists(
   page = 0,
   size = 100,
   signal?: AbortSignal,
+  search?: string,
 ): Promise<Page<ReadList>> {
   const { data } = await api.get<Page<ReadList>>('/api/v1/readlists', {
-    params: { page, size },
+    params: {
+      page,
+      size,
+      ...(search?.trim() ? { search: search.trim() } : {}),
+    },
     ...(signal ? { signal } : {}),
   });
   return toPage(data);
+}
+
+export async function searchReadLists(
+  api: AxiosInstance,
+  term: string,
+  size = 12,
+  signal?: AbortSignal,
+): Promise<Page<ReadList>> {
+  return getReadLists(api, 0, size, signal, term);
 }
 
 export async function getAllReadLists(
@@ -238,6 +254,7 @@ export async function getSeries(
     size?: number;
     sort?: SeriesSort;
     readStatus?: 'UNREAD' | 'IN_PROGRESS' | 'READ';
+    signal?: AbortSignal;
   },
 ): Promise<Page<Series>> {
   const { data } = await api.get<Page<Series>>('/api/v1/series', {
@@ -249,6 +266,7 @@ export async function getSeries(
       sort: SERIES_SORT_PARAMS[opts.sort ?? 'title'],
       read_status: opts.readStatus,
     },
+    ...(opts.signal ? { signal: opts.signal } : {}),
   });
   return toPage(data);
 }
@@ -281,15 +299,93 @@ export async function getRecentBooksByCreated(
   api: AxiosInstance,
   page = 0,
   size = 500,
+  signal?: AbortSignal,
 ): Promise<Page<Book>> {
   const { data } = await api.get<Page<Book>>('/api/v1/books', {
     params: { page, size, sort: 'createdDate,desc' },
+    ...(signal ? { signal } : {}),
   });
   return toPage(data);
 }
 
-export async function searchBooks(api: AxiosInstance, term: string, size = 20): Promise<Page<Book>> {
-  const { data } = await api.get<Page<Book>>('/api/v1/books', { params: { search: term, size } });
+export async function searchBooks(
+  api: AxiosInstance,
+  term: string,
+  size = 20,
+  options: { readStatus?: 'UNREAD' | 'IN_PROGRESS' | 'READ'; signal?: AbortSignal } = {},
+): Promise<Page<Book>> {
+  const { data } = await api.get<Page<Book>>('/api/v1/books', {
+    params: {
+      search: term,
+      size,
+      ...(options.readStatus ? { read_status: options.readStatus } : {}),
+    },
+    ...(options.signal ? { signal: options.signal } : {}),
+  });
+  return toPage(data);
+}
+
+interface RawNotableEntityPage {
+  content?: NotableEntity[];
+  page?: number;
+  size?: number;
+  totalElements?: number;
+  totalPages?: number;
+  first?: boolean;
+  last?: boolean;
+}
+
+// GET /api/v3/notable-entities (Komga 1.29+). Devuelve PageResponse con
+// `page` en vez de `number`; se normaliza a Page para el resto de la app.
+export async function searchNotableEntities(
+  api: AxiosInstance,
+  opts: {
+    search?: string;
+    kind?: string;
+    page?: number;
+    size?: number;
+    signal?: AbortSignal;
+  } = {},
+): Promise<Page<NotableEntity>> {
+  const page = opts.page ?? 0;
+  const { data } = await api.get<RawNotableEntityPage>('/api/v3/notable-entities', {
+    params: {
+      page,
+      size: opts.size ?? 20,
+      ...(opts.search?.trim() ? { search: opts.search.trim() } : {}),
+      ...(opts.kind?.trim() ? { kind: opts.kind.trim() } : {}),
+    },
+    ...(opts.signal ? { signal: opts.signal } : {}),
+  });
+  const totalPages = data?.totalPages ?? 0;
+  const number = typeof data?.page === 'number' ? data.page : page;
+  return {
+    content: Array.isArray(data?.content) ? data!.content : [],
+    totalPages,
+    totalElements: data?.totalElements ?? 0,
+    number,
+    size: data?.size ?? 0,
+    first: data?.first ?? number === 0,
+    last: data?.last ?? (totalPages === 0 || number >= totalPages - 1),
+  };
+}
+
+// GET /api/v2/authors (Komga 1.20+): devuelve nombre y papel; la pantalla
+// quita los nombres repetidos.
+export async function searchAuthors(
+  api: AxiosInstance,
+  term: string,
+  size = 20,
+  signal?: AbortSignal,
+): Promise<Page<Author>> {
+  const { data } = await api.get<Page<Author>>('/api/v2/authors', {
+    params: {
+      page: 0,
+      size,
+      ...(term.trim() ? { search: term.trim() } : {}),
+    },
+    ...(signal ? { signal } : {}),
+  });
   return toPage(data);
 }
 
@@ -335,6 +431,10 @@ export interface ConditionPageOptions {
 
 export function isUnsupportedConditionError(error: unknown): boolean {
   return isAxiosError(error) && error.response?.status === 400;
+}
+
+export function isNotFoundError(error: unknown): boolean {
+  return isAxiosError(error) && error.response?.status === 404;
 }
 
 function abortError(): Error {
