@@ -2,6 +2,12 @@
 
 Cambios por fecha, lo más nuevo arriba. Lo publicado en cada versión está en las [Releases](https://github.com/ale-dm/bunker616/releases).
 
+## 2026-12-25 (Biblioteca: altura de las pastillas)
+
+- Las pastillas de apartados de Biblioteca (#120) ya no se estiran en vertical hasta ocupar media pantalla: `TabPills` (`src/shared/components/TabPills.tsx`) quita el `flexGrow` y el `flexShrink` por defecto de su `ScrollView` horizontal (`flexGrow: 0, flexShrink: 0`), así que conserva su altura natural lo use quien lo use (Biblioteca, Explorar #122 o una ficha #121), dentro o fuera de una columna con sitio libre. Las pastillas usan `layout.buttonHeight` (48), como los botones pastilla del rediseño. El fallo no llegó a publicarse en ninguna versión; no cambia ninguna clave `bunker616.*`, ni dependencias ni código nativo.
+- Revisados los otros `ScrollView` horizontales de Biblioteca: los chips de biblioteca y de estado de Series y el `FlatList` horizontal de las guías de Komga de Guías van dentro de cabeceras de listas verticales sin altura propia y no crecen; Colecciones y Descargas no tienen desplazamiento horizontal.
+- Test nuevo en `__tests__/libraryNueva.test.tsx`: recorre los cuatro apartados con y sin aviso de sin conexión y comprueba que el `ScrollView` de `TabPills` tiene `flexGrow: 0` y `flexShrink: 0` y que las pastillas usan `layout.buttonHeight`; falla sin el arreglo. `nice -n 19 npm run check -- --maxWorkers=2` en verde: tipos, lint sin errores (quedan 67 avisos antiguos) y 382 tests.
+
 ## 2026-12-25 (skill `tarea`: quién programa y qué hacer con lo grande)
 
 - `tarea` empieza diciendo que el trabajo se encarga al `programador`: Claude no edita ficheros, tampoco en cambios pequeños.

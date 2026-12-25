@@ -29,7 +29,7 @@ export function TabPills<T extends string>({ options, value, onChange, style }: 
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      style={style}
+      style={[style, styles.scroll]}
       contentContainerStyle={{
         paddingHorizontal: layout.screenPadding,
         columnGap: spacing.sm,
@@ -48,7 +48,7 @@ export function TabPills<T extends string>({ options, value, onChange, style }: 
             style={[
               styles.pill,
               {
-                minHeight: layout.roundButtonSize,
+                minHeight: layout.buttonHeight,
                 paddingHorizontal: spacing.lg,
                 borderRadius: radii.pill,
                 backgroundColor: active ? colors.buttonContrast : colors.buttonSecondary,
@@ -69,5 +69,8 @@ export function TabPills<T extends string>({ options, value, onChange, style }: 
 }
 
 const styles = StyleSheet.create({
+  // Sin flexGrow ni flexShrink: dentro de una columna con sitio libre (como la
+  // Biblioteca) el ScrollView crecía en vertical y estiraba las pastillas.
+  scroll: { flexGrow: 0, flexShrink: 0 },
   pill: { alignItems: 'center', justifyContent: 'center' },
 });
