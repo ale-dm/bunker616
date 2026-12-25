@@ -1,6 +1,6 @@
 # Siguientes pasos
 
-El plan: qué toca, en qué orden y qué necesita saber quien lo encarga. Actualizado el 2026-12-24. Lo hecho se borra de aquí y se apunta en el [CHANGELOG](CHANGELOG.md).
+El plan: qué toca, en qué orden y qué necesita saber quien lo encarga. Actualizado el 2026-12-25. Lo hecho se borra de aquí y se apunta en el [CHANGELOG](CHANGELOG.md).
 
 ## 1. Dónde estamos
 
@@ -24,13 +24,7 @@ Las pantallas están hechas y no quedan tareas.
 
 **Al terminar la fase 1:** APK de prueba, pruebas T-07 a T-11 de [TAREAS.md](planificacion/TAREAS.md) y proponer al usuario publicar versión. Lo que falle en esas pruebas se arregla antes de publicar.
 
-### Fase 2 · Lector
-
-| Issue | Qué deja para las siguientes | Dónde empieza | A tener en cuenta |
-|---|---|---|---|
-| #96 Recortar márgenes | La carga y reducción del bitmap de página en `PageBitmap.kt` (`loadReduced`) y el análisis de bordes (`edgeColor`) | `src/features/reader/components/` | **Preguntar** antes si pide más código nativo; reutilizar `PageBitmap` sin duplicar la descarga. Antes, una prueba de rendimiento |
-
-### Fase 3 · Biblioteca y explorar
+### Fase 2 · Biblioteca y explorar
 
 | Issue | Qué deja para las siguientes | Dónde empieza | A tener en cuenta |
 |---|---|---|---|
@@ -39,7 +33,7 @@ Las pantallas están hechas y no quedan tareas.
 | #121 Personaje y autor | Las páginas a las que llevan los buscadores y la ficha | `metadata.notableEntities` y autores | Si el servidor no tiene personajes, no aparece nada de personajes |
 | #122 Explorar | | `src/features/search/` | Sustituye al buscador que dejó #114 en la pestaña |
 
-### Fase 4 · Ajustes y servidores
+### Fase 3 · Ajustes y servidores
 
 Las tres primeras añaden opciones a pantallas que #123 cambia de aspecto: por eso van antes.
 
@@ -51,9 +45,9 @@ Las tres primeras añaden opciones a pantallas que #123 cambia de aspecto: por e
 | #123 Lo que queda, con el aspecto nuevo | La app entera con un solo aspecto | `src/features/settings/` | Borrar las piezas y los colores viejos |
 | #124 Seguir a un personaje | | Páginas de #121 e Inicio (#116) | Se guarda en el móvil: tiene que entrar en `BACKUP_KEYS` |
 
-**Al terminar la fase 4:** repasar la app entera en el móvil con los criterios de #125, cerrarla y proponer publicar versión.
+**Al terminar la fase 3:** repasar la app entera en el móvil con los criterios de #125, cerrarla y proponer publicar versión.
 
-### Fase 5 · Remates
+### Fase 4 · Remates
 
 | Issue | A tener en cuenta |
 |---|---|
@@ -73,6 +67,7 @@ iOS (#17), EPUB (#19) y más tests (#20). Cada tarea ya añade los suyos.
 
 Lo que las tareas de arriba pueden usar. Cada PR añade aquí lo suyo.
 
+- **Recortar márgenes del lector** (#96): ajuste `cropMargins` (`bunker616.cropMargins`, en `BACKUP_KEYS` y en presets como `fitMode`) en `SettingsSheet.tsx`; el análisis nativo es `AppNativeModule.getPageMargins`/`PageBitmap.contentRect` (300 px en `PageBitmap.kt`) y en JS `requestPageMargins`/`normalizeCropRect`/`computeCropLayout`/`preloadMarginIndices` (`src/features/reader/pageMargins.ts`) con `usePageMargins` y `resolvePageAnalysisSource` (`analysisSource.ts`, compartido con el fondo dinámico). `ZoomablePage`, `PagedReader` y `WebtoonReader` reciben `getPageCrop` y recortan al pintar sin tocar el original ni las miniaturas.
 - **Fondo dinámico del lector** (#94): `src/features/reader/readerBackground.ts` añade `'dynamic'` al tipo `ReaderBackground` (`bunker616.readerBackground`, ya en `BACKUP_KEYS`); se lee con los valores publicados (`black`, `sepia`, `white`) y `ReaderSurface` (`src/features/reader/components/ReaderSurface.tsx`) lo pinta con una capa `Animated.View` de Reanimated (`withTiming` 350 ms, siempre aplicada: los fondos fijos fijan el color sin animación) mientras las páginas van transparentes, así que no hay cambios en los fondos fijos. Para pedir el color, `useDynamicBackground` (`src/features/reader/hooks/useDynamicBackground.ts`) usa `visiblePageIndices` y `blendPageColors` de `dynamicBackground.ts`: en paginado toma la página o las dos del grupo (media de colores), en mitad de apaisada la misma página, en webtoon la visible, y en la pantalla de fin ninguna; si falla o no hay color mantiene el anterior (negro al empezar). Las fuentes y resultados están en `dynamicBackground.ts`: `requestPageColor` cachea por URI y comparte peticiones en curso; `pending` se descarta por token si llega tarde. El origen es el fichero local si está descargado, el prefetch cacheado si existe, y si no la miniatura de Komga (`bookPageThumbnailUrl`) con `Authorization` (nunca se registra; sin conexión no se pide). El puente es `getPageEdgeColor` en `src/shared/native/appNative.ts` y `AppNativeModule.getPageEdgeColor` en Kotlin, que llama en un executor de fondo a `PageBitmap.loadReduced`/`edgeColor` (`android/app/src/main/java/com/comicreader/PageBitmap.kt`, `inSampleSize` hasta 48 px). `loadReduced` y `edgeColor` quedan reutilizables para el análisis de márgenes de #96 (nombre de fichero y cómo se usan allí). En `SettingsSheet.tsx` la opción se llama «Dinámico» y los textos y barras del lector conservan sus colores fijos.
 - **Pantalla de fin del cómic** (#105): tras la última página se añade una página más con `EndScreen` (`src/features/reader/components/EndScreen.tsx`), integrada en `PagedReader` y `WebtoonReader` mediante `buildReadingGroups(..., true)` de `pageGroups.ts` (slot `end`) y `resolveReaderMove`/`isReaderEndIndex`/`clampRealPageIndex` de `readerEnd.ts`, que guardan el progreso en la última página real sin contar la final en barra, miniaturas, marcadores ni precarga. La tarjeta del siguiente sale de `buildNextBookInfo`/`getFinishedLabel` (`endData.ts`) y de `getNextBook`/`findNextOfflineBook` (`nextBook.ts`, con `nextReaderParams` conservando `guide`); «O cambia de historia» usa `getBooksInProgress` o `getOfflineBooksInProgress` (`src/features/offline/offlineProgress.ts`) y la cuenta atrás sigue en `ReaderScreen.tsx`. El fondo sigue en `readerBackground.ts` y las páginas y el `fitMode` en `PagedReader`/`WebtoonReader`/`ZoomablePage` (#96).
 - **Controles del lector** (#119): `ReaderScreen.tsx` usa `ReaderTopBar`, `ReaderBottomBar`, `PageGridSheet`, `MoreSheet` y `SettingsSheet` (`src/features/reader/components/`), con colores fijos en `readerTheme.ts` y las cuentas puras en `pageScrub.ts` y `pageGroups.ts` (`pageIndexFromScrubPosition`, `scrubRatioForPage`, `getReadingGroupPageLabel`; `bookPageThumbnailUrl` en `src/shared/api/komga.ts`). El fondo sigue en `readerBackground.ts` (#94) y las páginas y el `fitMode` en `PagedReader`/`WebtoonReader`/`ZoomablePage` (#96).

@@ -18,6 +18,7 @@ import {
 } from '../pageGroups';
 import { PageSource } from '../types';
 import { FitMode, PageLayout } from '../readerPrefs';
+import { CropRect } from '../pageMargins';
 import { resolveEdgeTap, TapZones } from '../tapZones';
 import { ZoomablePage } from './ZoomablePage';
 
@@ -31,6 +32,8 @@ export interface PagedReaderRef {
 interface Props {
   pages: BookPage[];
   getPageSource: (page: BookPage) => PageSource;
+  getPageCrop?: (page: BookPage) => CropRect | null;
+  cropEnabled?: boolean;
   rtl: boolean;
   pageLayout: PageLayout;
   splitSpreads: boolean;
@@ -48,6 +51,8 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
   {
     pages,
     getPageSource,
+    getPageCrop,
+    cropEnabled = false,
     rtl,
     pageLayout,
     splitSpreads,
@@ -171,6 +176,9 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
     }
   };
 
+  const pageAspect = (page: BookPage) =>
+    page.width && page.height ? page.width / page.height : undefined;
+
   const renderHalf = (slot: PageSlot, page: BookPage, key: string) => {
     // La página completa (dos veces la pantalla) se recorta a la mitad visible.
     const shift = slot.half === 'second' ? -SCREEN_W : 0;
@@ -185,6 +193,9 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
             width={SCREEN_W * 2}
             height={SCREEN_H}
             xOffset={shift}
+            cropEnabled={cropEnabled}
+            crop={getPageCrop?.(page) ?? null}
+            imageAspect={pageAspect(page)}
           />
         </View>
       </View>
@@ -220,6 +231,9 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
                 onTap={handleTap}
                 backgroundColor={backgroundColor}
                 fitMode={fitMode}
+                cropEnabled={cropEnabled}
+                crop={getPageCrop?.(page) ?? null}
+                imageAspect={pageAspect(page)}
               />
             </View>
           );
@@ -253,6 +267,9 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
                   fitMode={fitMode}
                   width={half}
                   xOffset={index * half}
+                  cropEnabled={cropEnabled}
+                  crop={getPageCrop?.(page) ?? null}
+                  imageAspect={pageAspect(page)}
                 />
               );
             })}

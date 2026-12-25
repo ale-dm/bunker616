@@ -51,6 +51,7 @@ Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con Re
 - Toque en los bordes para pasar página (normal, invertido o avanzar con ambos bordes) y en el centro para mostrar/ocultar controles.
 - Controles superpuestos con volver, título, ajuste de página y «más» arriba; barra de progreso con salto directo y vista previa de la página, cuadrícula de miniaturas, contador, tiempo restante y anterior/siguiente abajo (en manga RTL la barra y las flechas se invierten). El marcador y «Ajustes de lectura» están en «más».
 - Precarga de páginas.
+- Ajuste «Recortar márgenes», apagado por defecto: quita los bordes lisos y uniformes de páginas escaneadas (blancos o negros) para que la viñeta se vea más grande en paginado y webtoon, con o sin conexión, sin tocar la imagen original (guardar en la galería guarda la página original), y deja enteras las páginas dudosas.
 - Marcadores, guardar página en la galería, fondo de lectura (negro, sepia, blanco o dinámico del color de la página), brillo, atenuación nocturna y modo incógnito.
 - Ajustes de lectura guardables por serie o por biblioteca.
 - Pantalla de fin tras la última página con «Nº 4 terminado» o «Tomo 2 terminado», la tarjeta grande del siguiente cómic (portada, páginas, si está descargado, «Leer el nº 4» y «Ver serie») y «O cambia de historia» con lo que está a medias; en el último lo dice y propone otra lectura. Funciona también sin conexión con lo descargado y en webtoon.
