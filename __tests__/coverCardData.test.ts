@@ -4,6 +4,7 @@ import {
   getSeriesCoverText,
   getSeriesProgressLabel,
   getSeriesProgressRatio,
+  getSeriesReadLabel,
   getSeriesUnreadLabel,
 } from '../src/shared/utils/coverCardData';
 
@@ -75,5 +76,12 @@ describe('coverCardData', () => {
     expect(getSeriesProgressLabel({ booksCount: 9, booksReadCount: 4 })).toBe('4 de 9 leídos');
     expect(getSeriesProgressLabel({ booksCount: 1, booksReadCount: 1 })).toBe('1 de 1 leído');
     expect(getSeriesProgressLabel({ booksCount: 0, booksReadCount: 4 })).toBeUndefined();
+  });
+
+  it('prepara la línea corta «7 de 9» de la cuadrícula de Biblioteca', () => {
+    expect(getSeriesReadLabel({ booksCount: 9, booksReadCount: 7 })).toBe('7 de 9');
+    expect(getSeriesReadLabel({ booksCount: 1, booksReadCount: 0 })).toBe('0 de 1');
+    expect(getSeriesReadLabel({ booksCount: 9, booksReadCount: 20 })).toBe('9 de 9');
+    expect(getSeriesReadLabel({ booksCount: 0, booksReadCount: 2 })).toBeUndefined();
   });
 });

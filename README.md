@@ -28,12 +28,12 @@ Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con Re
 
 ### Biblioteca
 
-- Pestañas por biblioteca con su progreso de lectura, buscador y orden por título, llegada, última lectura o actualizadas.
-- **Guías de lectura** y **colecciones** de Komga (solo lectura): una guía muestra su progreso, «Seguir por el N» y los cómics en orden para leer sagas; las colecciones agrupan series.
-- Favoritos y **Mis listas** personalizadas, que viven solo en el móvil y comparten sitio con las guías.
-- Vista de cuadrícula o lista, con columnas adaptadas al ancho de pantalla.
-- Portadas personalizadas por serie y badges de no leídos.
-- Descargas por serie o por número.
+- Arriba «Biblioteca» y cuatro apartados en pastillas desplazables en horizontal: **Series**, **Guías**, **Colecciones** y **Descargas**. Cada apartado recuerda su sitio al cambiar o volver atrás.
+- **Series**: recuento y orden que cambia al tocarlo (título, llegada, última lectura o actualizadas), filtro por nombre, filtros por biblioteca y por lectura, favoritas, vista de cuadrícula o lista y cuadrícula virtualizada con bandas de serie, nombre, «7 de 9» leídos y la etiqueta «2 nuevos» / «1 nuevo» en las series que sigues. En móvil tres columnas y en tableta crece hasta seis.
+- **Guías de lectura** y **colecciones** de Komga (solo lectura): una guía muestra su progreso, «Seguir por el N» y los cómics en orden para leer sagas; las colecciones agrupan series. Las vacías no aparecen y los errores dejan reintentar.
+- **Mis listas** personalizadas, que viven solo en el móvil y comparten sitio con las guías.
+- **Descargas** por número para leer sin conexión. Con el modo sin conexión activo, Biblioteca abre Descargas y los demás apartados lo explican; Guías conserva «Mis listas».
+- Portadas personalizadas por serie; filtros, favoritas y vista de cuadrícula o lista se conservan entre aperturas.
 
 ### Series
 

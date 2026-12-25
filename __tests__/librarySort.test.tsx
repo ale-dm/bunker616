@@ -2,13 +2,13 @@ import React from 'react';
 import { Text, TextInput } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 
-let mockFocusCallback: (() => void) | undefined;
+let mockFocusCallbacks: Array<() => void> = [];
 let mockInfiniteOptions: any;
 const mockInvalidateQueries = jest.fn();
 const mockGetSeries = jest.fn();
 
 const mockSeriesQuery = {
-  data: { pages: [{ content: [] }] },
+  data: { pages: [{ content: [], totalElements: 8 }] },
   isLoading: false,
   isError: false,
   isRefetching: false,
@@ -48,27 +48,76 @@ jest.mock('../src/shared/theme', () => {
 
 jest.mock('../src/shared/components', () => {
   const mockReact = require('react');
-  const { Text: MockText, TouchableOpacity: MockTouchableOpacity, View } = require('react-native');
+  const { ScrollView, Text: MockText, TextInput: MockInput, TouchableOpacity, View } = require('react-native');
   return {
     ScreenBackground: ({ children }: { children: React.ReactNode }) =>
       mockReact.createElement(View, null, children),
+    TabPills: ({
+      options,
+      value,
+      onChange,
+    }: {
+      options: { value: string; label: string }[];
+      value: string;
+      onChange: (value: string) => void;
+    }) =>
+      mockReact.createElement(
+        ScrollView,
+        { horizontal: true },
+        options.map(option =>
+          mockReact.createElement(
+            TouchableOpacity,
+            {
+              key: option.value,
+              accessibilityLabel: `pill ${option.label}`,
+              accessibilityState: { selected: value === option.value },
+              onPress: () => onChange(option.value),
+            },
+            mockReact.createElement(MockText, null, option.label),
+          ),
+        ),
+      ),
+    CoverGrid: ({
+      data,
+      renderItem,
+      header,
+      empty,
+      viewMode = 'grid',
+    }: {
+      data: any[];
+      renderItem: (item: any, index: number, layout: any) => React.ReactElement;
+      header?: React.ReactElement | null;
+      empty?: React.ReactElement | null;
+      viewMode?: 'grid' | 'list';
+    }) =>
+      mockReact.createElement(
+        View,
+        null,
+        header ?? null,
+        data.length > 0
+          ? data.map((item, index) =>
+              mockReact.createElement(
+                mockReact.Fragment,
+                { key: item.id ?? index },
+                renderItem(item, index, { cardWidth: 112, columns: 3, viewMode }),
+              ),
+            )
+          : empty ?? null,
+      ),
     SegmentedControl: () => null,
     ErrorState: ({ message }: { message?: string }) =>
       mockReact.createElement(MockText, null, message ?? 'Error al cargar'),
     EmptyState: ({ message }: { message: string }) =>
       mockReact.createElement(MockText, null, message),
-    CoverCard: () => null,
-    Chip: ({
-      label,
-      active,
-      onPress,
-    }: {
-      label: string;
-      active?: boolean;
-      onPress: () => void;
-    }) =>
+    CoverCard: (props: { title: string; detail?: string; label?: string }) =>
       mockReact.createElement(
-        MockTouchableOpacity,
+        View,
+        { accessibilityLabel: [props.title, props.detail, props.label].filter(Boolean).join(', ') },
+        mockReact.createElement(MockText, null, props.title),
+      ),
+    Chip: ({ label, active, onPress }: { label: string; active?: boolean; onPress: () => void }) =>
+      mockReact.createElement(
+        TouchableOpacity,
         {
           accessibilityLabel: label,
           accessibilityState: { selected: !!active },
@@ -76,12 +125,13 @@ jest.mock('../src/shared/components', () => {
         },
         mockReact.createElement(MockText, null, label),
       ),
+    TextInput: MockInput,
   };
 });
 
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (callback: () => void) => {
-    mockFocusCallback = callback;
+    mockFocusCallbacks.push(callback);
   },
 }));
 
@@ -104,6 +154,10 @@ jest.mock('@features/auth/AuthContext', () => ({
 
 jest.mock('@features/sync/progressQueue', () => ({
   flushPendingProgress: jest.fn(() => Promise.resolve()),
+}));
+
+jest.mock('@features/offline/offlineMode', () => ({
+  useOfflineState: () => ({ offline: false, manual: false, auto: true }),
 }));
 
 jest.mock('@shared/api/komga', () => ({
@@ -204,7 +258,8 @@ describe('orden de la Biblioteca', () => {
       last: true,
     });
     mockInfiniteOptions = undefined;
-    mockFocusCallback = undefined;
+    mockFocusCallbacks = [];
+    mockSeriesQuery.data = { pages: [{ content: [], totalElements: 8 }] };
   });
 
   it('ofrece Título, Llegada, Última lectura y Actualizadas', () => {
@@ -216,26 +271,31 @@ describe('orden de la Biblioteca', () => {
     ]);
   });
 
-  it('marca el orden activo y lo aplica junto a biblioteca, búsqueda y filtro', async () => {
+  it('muestra el recuento y cambia el orden al tocar, aplicado con biblioteca, búsqueda y filtro', async () => {
     const tree = await renderLibrary();
 
-    const titleButton = tree.root.findByProps({ accessibilityLabel: 'Título' });
-    expect(titleButton.props.accessibilityState).toEqual({ selected: true });
-    expect(tree.root.findAllByType(Text).map(node => node.props.children)).toContain('Llegada');
-    expect(tree.root.findAllByType(Text).map(node => node.props.children)).toContain('Última lectura');
-    expect(tree.root.findAllByType(Text).map(node => node.props.children)).toContain('Actualizadas');
+    const texts = tree.root.findAllByType(Text).map(node => node.props.children);
+    expect(texts).toContain('8 series');
+    expect(texts).toContain('Título');
 
     await act(async () => {
       pressByLabel(tree, 'Mi biblioteca').props.onPress();
       pressByLabel(tree, 'En curso').props.onPress();
       tree.root
         .findAllByType(TextInput)
-        .find(input => input.props.placeholder === 'Buscar series')!
+        .find(input => input.props.placeholder === 'Filtrar por nombre')!
         .props.onChangeText('lobo');
     });
 
     await act(async () => {
-      pressByLabel(tree, 'Última lectura').props.onPress();
+      pressByLabel(tree, 'Orden: Título').props.onPress();
+    });
+    expect(
+      tree.root.findAllByType(Text).map(node => node.props.children),
+    ).toContain('Llegada');
+
+    await act(async () => {
+      pressByLabel(tree, 'Orden: Llegada').props.onPress();
     });
 
     expect(mockInfiniteOptions.queryKey).toEqual([
@@ -245,10 +305,9 @@ describe('orden de la Biblioteca', () => {
       'readDate',
       'IN_PROGRESS',
     ]);
-    expect(pressByLabel(tree, 'Última lectura').props.accessibilityState).toEqual({
-      selected: true,
-    });
-    expect(pressByLabel(tree, 'Título').props.accessibilityState).toEqual({ selected: false });
+    expect(
+      tree.root.findAllByType(Text).map(node => node.props.children),
+    ).toContain('Última lectura');
 
     await mockInfiniteOptions.queryFn({ pageParam: 1 });
     expect(mockGetSeries).toHaveBeenCalledWith(expect.anything(), {
@@ -267,7 +326,7 @@ describe('orden de la Biblioteca', () => {
     mockInvalidateQueries.mockClear();
 
     await act(async () => {
-      mockFocusCallback?.();
+      mockFocusCallbacks.forEach(callback => callback());
       await new Promise<void>(resolve => setTimeout(() => resolve(), 0));
     });
     expect(
@@ -275,14 +334,24 @@ describe('orden de la Biblioteca', () => {
         ([options]) => options?.queryKey?.[0] === 'series',
       ),
     ).toBe(false);
+    expect(
+      mockInvalidateQueries.mock.calls.some(
+        ([options]) =>
+          options?.queryKey?.[0] === 'library' &&
+          options?.queryKey?.[1] === 'recent-created-books',
+      ),
+    ).toBe(false);
 
     await act(async () => {
-      pressByLabel(tree, 'Última lectura').props.onPress();
+      pressByLabel(tree, 'Orden: Título').props.onPress();
+    });
+    await act(async () => {
+      pressByLabel(tree, 'Orden: Llegada').props.onPress();
     });
     mockInvalidateQueries.mockClear();
 
     await act(async () => {
-      mockFocusCallback?.();
+      mockFocusCallbacks.forEach(callback => callback());
       await new Promise<void>(resolve => setTimeout(() => resolve(), 0));
     });
     expect(mockInvalidateQueries).toHaveBeenCalledWith({

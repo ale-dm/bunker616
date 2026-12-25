@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text, TextInput } from 'react-native';
+import { Text } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 
 let mockCollectionsQuery: any = null;
@@ -73,11 +73,11 @@ jest.mock('../src/shared/theme', () => {
 
 jest.mock('../src/shared/components', () => {
   const mockReact = require('react');
-  const { Text: MockText, TouchableOpacity, View } = require('react-native');
+  const { ScrollView, Text: MockText, TouchableOpacity, View } = require('react-native');
   return {
     ScreenBackground: ({ children }: { children: React.ReactNode }) =>
       mockReact.createElement(View, null, children),
-    SegmentedControl: ({
+    TabPills: ({
       options,
       value,
       onChange,
@@ -87,14 +87,14 @@ jest.mock('../src/shared/components', () => {
       onChange: (value: string) => void;
     }) =>
       mockReact.createElement(
-        View,
-        null,
+        ScrollView,
+        { horizontal: true },
         options.map(option =>
           mockReact.createElement(
             TouchableOpacity,
             {
               key: option.value,
-              accessibilityLabel: `segmento ${option.label}`,
+              accessibilityLabel: `pill ${option.label}`,
               accessibilityState: { selected: value === option.value },
               onPress: () => onChange(option.value),
             },
@@ -102,6 +102,34 @@ jest.mock('../src/shared/components', () => {
           ),
         ),
       ),
+    CoverGrid: ({
+      data,
+      renderItem,
+      header,
+      empty,
+      viewMode = 'grid',
+    }: {
+      data: any[];
+      renderItem: (item: any, index: number, layout: any) => React.ReactElement;
+      header?: React.ReactElement | null;
+      empty?: React.ReactElement | null;
+      viewMode?: 'grid' | 'list';
+    }) =>
+      mockReact.createElement(
+        View,
+        null,
+        header ?? null,
+        data.length > 0
+          ? data.map((item, index) =>
+              mockReact.createElement(
+                mockReact.Fragment,
+                { key: item.id ?? index },
+                renderItem(item, index, { cardWidth: 112, columns: 3, viewMode }),
+              ),
+            )
+          : empty ?? null,
+      ),
+    SegmentedControl: () => null,
     ErrorState: ({ message }: { message?: string }) =>
       mockReact.createElement(MockText, null, message ?? 'Error al cargar'),
     EmptyState: ({ message }: { message: string }) =>
@@ -134,6 +162,10 @@ jest.mock('@features/auth/AuthContext', () => ({
 
 jest.mock('@features/sync/progressQueue', () => ({
   flushPendingProgress: jest.fn(() => Promise.resolve()),
+}));
+
+jest.mock('@features/offline/offlineMode', () => ({
+  useOfflineState: () => ({ offline: false, manual: false, auto: true }),
 }));
 
 jest.mock('@shared/api/komga', () => ({
@@ -197,11 +229,21 @@ function textLabels(tree: renderer.ReactTestRenderer): string[] {
   return tree.root.findAllByType(Text).map(node => node.props.children);
 }
 
-async function clickSegment(tree: renderer.ReactTestRenderer, label: string) {
+function panel(tree: renderer.ReactTestRenderer, name: string) {
+  const panelNode = tree.root
+    .findAll(instance => instance.props.testID === `library-panel-${name}`)
+    .at(-1);
+  if (!panelNode) {
+    throw new Error(`No se encontró el panel ${name}`);
+  }
+  return panelNode;
+}
+
+async function clickPill(tree: renderer.ReactTestRenderer, label: string) {
   const button = tree.root
     .findAll(
       node =>
-        node.props.accessibilityLabel === `segmento ${label}` &&
+        node.props.accessibilityLabel === `pill ${label}` &&
         typeof node.props.onPress === 'function',
     )
     .at(-1);
@@ -221,6 +263,8 @@ describe('segmento Colecciones de Biblioteca', () => {
     const tree = await renderLibrary();
     const labels = textLabels(tree);
     expect(labels).toContain('Series');
+    expect(labels).toContain('Guías');
+    expect(labels).toContain('Descargas');
     expect(labels).not.toContain('Colecciones');
     act(() => tree.unmount());
   });
@@ -229,8 +273,10 @@ describe('segmento Colecciones de Biblioteca', () => {
     mockCollectionsQuery = errorCollectionsQuery();
     const tree = await renderLibrary();
     expect(textLabels(tree)).toContain('Colecciones');
-    await clickSegment(tree, 'Colecciones');
-    expect(textLabels(tree)).toContain('Error al cargar');
+    await clickPill(tree, 'Colecciones');
+    expect(panel(tree, 'collections').props.accessibilityElementsHidden).toBe(false);
+    expect(panel(tree, 'series').props.accessibilityElementsHidden).toBe(true);
+    expect(textLabels(tree)).toContain('No se pudieron cargar las colecciones.');
     act(() => tree.unmount());
   });
 
@@ -244,8 +290,8 @@ describe('segmento Colecciones de Biblioteca', () => {
   it('si estaba seleccionado y desaparece vuelve a Series', async () => {
     mockCollectionsQuery = nonEmptyCollectionsQuery();
     const tree = await renderLibrary();
-    await clickSegment(tree, 'Colecciones');
-    expect(tree.root.findAllByType(TextInput)).toHaveLength(0);
+    await clickPill(tree, 'Colecciones');
+    expect(panel(tree, 'collections').props.accessibilityElementsHidden).toBe(false);
 
     mockCollectionsQuery = emptyCollectionsQuery();
     await act(async () => {
@@ -254,9 +300,7 @@ describe('segmento Colecciones de Biblioteca', () => {
       );
     });
     expect(textLabels(tree)).not.toContain('Colecciones');
-    expect(
-      tree.root.findAllByType(TextInput).some(input => input.props.placeholder === 'Buscar series'),
-    ).toBe(true);
+    expect(panel(tree, 'series').props.accessibilityElementsHidden).toBe(false);
     act(() => tree.unmount());
   });
 });

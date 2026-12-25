@@ -1,4 +1,4 @@
-import { getAllSeriesBooks, getSeries } from '../src/shared/api/komga';
+import { getAllSeriesBooks, getRecentBooksByCreated, getSeries } from '../src/shared/api/komga';
 import {
   filterAndSortSeriesBooks,
   getScrollTargetRowIndex,
@@ -61,6 +61,17 @@ describe('API de la serie', () => {
     });
     expect(get).toHaveBeenNthCalledWith(2, '/api/v1/series/s1/books', {
       params: { page: 1, size: 2, sort: 'metadata.numberSort,asc' },
+    });
+  });
+});
+
+describe('cómics recientes para novedades', () => {
+  it('pide los cómics por fecha de creación de más nuevo a más viejo', async () => {
+    const get = jest.fn().mockResolvedValue({ data: null });
+    const page = await getRecentBooksByCreated({ get } as never, 2, 300);
+    expect(page.content).toEqual([]);
+    expect(get).toHaveBeenCalledWith('/api/v1/books', {
+      params: { page: 2, size: 300, sort: 'createdDate,desc' },
     });
   });
 });
