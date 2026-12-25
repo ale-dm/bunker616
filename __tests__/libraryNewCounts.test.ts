@@ -1,5 +1,8 @@
 import { getRecentBooksByCreated } from '../src/shared/api/komga';
-import { fetchNewSeriesCounts } from '../src/features/library/useSeriesNewCounts';
+import {
+  computeNewSeriesCounts,
+  fetchRecentBookEntries,
+} from '../src/features/library/useSeriesNewCounts';
 import { Book } from '../src/shared/types/komga';
 
 jest.mock('../src/shared/api/komga', () => ({
@@ -13,6 +16,10 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 jest.mock('@features/auth/AuthContext', () => ({
   useAuth: () => ({ api: null }),
+}));
+
+jest.mock('@react-navigation/native', () => ({
+  useFocusEffect: jest.fn(),
 }));
 
 jest.mock('@tanstack/react-query', () => ({
@@ -65,25 +72,36 @@ describe('cómics nuevos de las series seguidas', () => {
         false,
       ),
     );
+    const lastSeen = {
+      s1: '2026-01-10T00:00:00Z',
+      s2: '2026-01-05T00:00:00Z',
+    };
 
-    const counts = await fetchNewSeriesCounts(
-      {} as never,
-      ['s1', 's2', 's3'],
-      {
-        s1: '2026-01-10T00:00:00Z',
-        s2: '2026-01-05T00:00:00Z',
-      },
-    );
+    const entries = await fetchRecentBookEntries({} as never, ['s1', 's2', 's3'], lastSeen);
 
-    expect(counts).toEqual({ s1: 2, s2: 1 });
+    // Solo se guarda lo necesario y de las series seguidas.
+    expect(entries).toEqual([
+      { seriesId: 's1', created: '2026-01-12T10:00:00Z' },
+      { seriesId: 's2', created: '2026-01-11T10:00:00Z' },
+      { seriesId: 's1', created: '2026-01-11T09:00:00Z' },
+    ]);
+    expect(computeNewSeriesCounts(['s1', 's2', 's3'], entries, lastSeen)).toEqual({
+      s1: 2,
+      s2: 1,
+    });
     // Una sola petición aunque haya varias series seguidas.
     expect(mockGetRecentBooksByCreated).toHaveBeenCalledTimes(1);
     expect(mockGetRecentBooksByCreated).toHaveBeenCalledWith(expect.anything(), 0, 500);
   });
 
   it('sin series seguidas o sin última visita no pide nada y no inventa nuevos', async () => {
-    expect(await fetchNewSeriesCounts({} as never, [], { s1: '2026-01-10T00:00:00Z' })).toEqual({});
-    expect(await fetchNewSeriesCounts({} as never, ['s1'], {})).toEqual({});
+    expect(await fetchRecentBookEntries({} as never, [], { s1: '2026-01-10T00:00:00Z' })).toEqual([]);
+    expect(await fetchRecentBookEntries({} as never, ['s1'], {})).toEqual([]);
+    expect(
+      computeNewSeriesCounts([], [{ seriesId: 's1', created: '2026-01-12T10:00:00Z' }], {
+        s1: '2026-01-10T00:00:00Z',
+      }),
+    ).toEqual({});
     expect(mockGetRecentBooksByCreated).not.toHaveBeenCalled();
   });
 
@@ -97,8 +115,45 @@ describe('cómics nuevos de las series seguidas', () => {
         true,
       ),
     );
+    const lastSeen = { s1: '2026-01-10T00:00:00Z' };
+    const entries = await fetchRecentBookEntries({} as never, ['s1'], lastSeen);
+    expect(entries).toEqual([]);
+    expect(computeNewSeriesCounts(['s1'], entries, lastSeen)).toEqual({});
+  });
+
+  it('recalcula en memoria cuando una serie acaba de verse', () => {
+    const entries = [
+      { seriesId: 's1', created: '2026-01-12T10:00:00Z' },
+      { seriesId: 's1', created: '2026-01-11T09:00:00Z' },
+      { seriesId: 's2', created: '2026-01-11T10:00:00Z' },
+    ];
     expect(
-      await fetchNewSeriesCounts({} as never, ['s1'], { s1: '2026-01-10T00:00:00Z' }),
-    ).toEqual({});
+      computeNewSeriesCounts(['s1', 's2'], entries, {
+        s1: '2026-01-10T00:00:00Z',
+        s2: '2026-01-05T00:00:00Z',
+      }),
+    ).toEqual({ s1: 2, s2: 1 });
+    expect(
+      computeNewSeriesCounts(['s1', 's2'], entries, {
+        s1: '2026-01-13T00:00:00Z',
+        s2: '2026-01-05T00:00:00Z',
+      }),
+    ).toEqual({ s2: 1 });
+  });
+
+  it('no pasa de cuatro páginas aunque no llegue a la fecha más antigua', async () => {
+    let call = 0;
+    mockGetRecentBooksByCreated.mockImplementation(async () => {
+      call += 1;
+      const content = Array.from({ length: 500 }, (_, index) =>
+        book(`b${call}-${index}`, 's1', '2026-01-20T10:00:00Z'),
+      );
+      return page(content, false);
+    });
+    const entries = await fetchRecentBookEntries({} as never, ['s1'], {
+      s1: '2025-01-01T00:00:00Z',
+    });
+    expect(mockGetRecentBooksByCreated).toHaveBeenCalledTimes(4);
+    expect(entries).toHaveLength(2000);
   });
 });

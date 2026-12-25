@@ -166,7 +166,7 @@ jest.mock('@tanstack/react-query', () => ({
     if (key[0] === 'libraries') {
       return mockLibrariesState;
     }
-    if (key[0] === 'series' && key[1] === 'new-counts') {
+    if (key[0] === 'library' && key[1] === 'recent-created-books') {
       return mockNewCountsState;
     }
     if (key[0] === 'readlists') {
@@ -284,8 +284,16 @@ describe('Biblioteca nueva', () => {
       isRefetching: false,
       refetch: jest.fn(),
     };
+    mockStorage['bunker616.seriesLastSeen'] = JSON.stringify({
+      s1: '2026-01-10T00:00:00Z',
+      s2: '2026-01-05T00:00:00Z',
+    });
     mockNewCountsState = {
-      data: { s1: 2, s2: 1 },
+      data: [
+        { seriesId: 's1', created: '2026-01-12T10:00:00Z' },
+        { seriesId: 's1', created: '2026-01-11T09:00:00Z' },
+        { seriesId: 's2', created: '2026-01-11T10:00:00Z' },
+      ],
       isLoading: false,
       isError: false,
       refetch: jest.fn(),

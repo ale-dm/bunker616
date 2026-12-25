@@ -2,7 +2,7 @@ import React from 'react';
 import { Text, TextInput } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 
-let mockFocusCallback: (() => void) | undefined;
+let mockFocusCallbacks: Array<() => void> = [];
 let mockInfiniteOptions: any;
 const mockInvalidateQueries = jest.fn();
 const mockGetSeries = jest.fn();
@@ -131,7 +131,7 @@ jest.mock('../src/shared/components', () => {
 
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (callback: () => void) => {
-    mockFocusCallback = callback;
+    mockFocusCallbacks.push(callback);
   },
 }));
 
@@ -258,7 +258,7 @@ describe('orden de la Biblioteca', () => {
       last: true,
     });
     mockInfiniteOptions = undefined;
-    mockFocusCallback = undefined;
+    mockFocusCallbacks = [];
     mockSeriesQuery.data = { pages: [{ content: [], totalElements: 8 }] };
   });
 
@@ -326,12 +326,19 @@ describe('orden de la Biblioteca', () => {
     mockInvalidateQueries.mockClear();
 
     await act(async () => {
-      mockFocusCallback?.();
+      mockFocusCallbacks.forEach(callback => callback());
       await new Promise<void>(resolve => setTimeout(() => resolve(), 0));
     });
     expect(
       mockInvalidateQueries.mock.calls.some(
-        ([options]) => options?.queryKey?.[0] === 'series' && options?.queryKey?.[1] !== 'new-counts',
+        ([options]) => options?.queryKey?.[0] === 'series',
+      ),
+    ).toBe(false);
+    expect(
+      mockInvalidateQueries.mock.calls.some(
+        ([options]) =>
+          options?.queryKey?.[0] === 'library' &&
+          options?.queryKey?.[1] === 'recent-created-books',
       ),
     ).toBe(false);
 
@@ -344,7 +351,7 @@ describe('orden de la Biblioteca', () => {
     mockInvalidateQueries.mockClear();
 
     await act(async () => {
-      mockFocusCallback?.();
+      mockFocusCallbacks.forEach(callback => callback());
       await new Promise<void>(resolve => setTimeout(() => resolve(), 0));
     });
     expect(mockInvalidateQueries).toHaveBeenCalledWith({

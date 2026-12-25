@@ -2,6 +2,12 @@
 
 Cambios por fecha, lo más nuevo arriba. Lo publicado en cada versión está en las [Releases](https://github.com/ale-dm/bunker616/releases).
 
+## 2026-12-25 (Biblioteca nueva: novedades sin repetir peticiones)
+
+- La etiqueta «N nuevos» de Biblioteca ya no vuelve a pedir los cómics recientes cada vez que se entra en la pantalla (#120). `useSeriesNewCounts` (`src/features/library/useSeriesNewCounts.ts`) cachea la respuesta de `getRecentBooksByCreated` en `['library','recent-created-books', ids]`, separada de `['series', …]`, con un `staleTime` de 5 minutos, como mucho 4 páginas de 500 cómics y guardando solo `{ seriesId, created }`; `SeriesSection` deja de invalidarla en el `focus`. Las fechas de última visita (`seriesSeen.ts`) se releen en cada `focus` y los contadores se recalculan en memoria: al abrir una serie y volver, su etiqueta desaparece sin ninguna petición. Tirar para recargar sí refresca los cómics recientes.
+- Se comprobó en `origin/developer` que el filtro por nombre, los chips de biblioteca y el estado de lectura ya se ignoraban con «solo favoritas» activado; se mantiene igual. No cambia ninguna clave `bunker616.*`, ni dependencias ni código nativo.
+- Tests nuevos en `__tests__/libraryNewCountsFocus.test.tsx` (volver a la pantalla no repite la petición y quita la etiqueta de la serie recién vista; tirar para recargar sí vuelve a pedir) y ampliados `__tests__/libraryNewCounts.test.ts` (caché solo con `seriesId` y `created`, recálculo en memoria y tope de 4 páginas), `__tests__/libraryNueva.test.tsx` y `__tests__/librarySort.test.tsx`. `nice -n 19 npm run check -- --maxWorkers=2` en verde: tipos, lint sin errores (quedan 67 avisos antiguos) y 381 tests.
+
 ## 2026-12-25 (Biblioteca nueva)
 
 - La Biblioteca tiene el aspecto del rediseño (#120): arriba «Biblioteca» y cuatro apartados en pastillas desplazables en horizontal —Series, Guías, Colecciones y Descargas—, con la activa opaca; debajo, a la izquierda cuántas series hay y a la derecha el orden elegido, que cambia al tocarlo entre los cuatro de `LIBRARY_SORT_OPTIONS`. La cuadrícula virtualizada pinta las bandas lisas de serie, el nombre, «7 de 9» (leídos de total) y la etiqueta «2 nuevos» / «1 nuevo» solo en las series que sigues. En móvil va a tres columnas y en tableta crece hasta seis; al girar se vuelve a montar sin romperse.

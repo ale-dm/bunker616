@@ -93,7 +93,6 @@ export function SeriesSection({ onOpenSeries, offline, offlineMessage }: Props) 
           queryClient.invalidateQueries({ queryKey: ['readlist'] });
           queryClient.invalidateQueries({ queryKey: ['collections'] });
           queryClient.invalidateQueries({ queryKey: ['reader', 'next'] });
-          queryClient.invalidateQueries({ queryKey: ['series', 'new-counts'] });
           // La fecha de última lectura cambia al leer: solo refresca la lista
           // actual cuando ese es el orden elegido, y no todas las series.
           const key = seriesQueryKeyRef.current;
