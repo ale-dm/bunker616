@@ -10,7 +10,7 @@ El plan: qué toca, en qué orden y qué necesita saber quien lo encarga. Actual
 
 ## 2. Cómo se sigue este plan
 
-- **La siguiente tarea es siempre la primera fila que quede en «Orden».** Una por hilo y sin saltar: casi todas usan piezas de la anterior.
+- **La siguiente tarea es siempre la primera fila que quede en «Orden».** Una por hilo, o varias seguidas con `/paquete`, y sin saltar: casi todas usan piezas de la anterior.
 - **Al encargarla**, pasa al programador lo que dice su fila, lo que haya en «Lo que ya está hecho» y qué tarea viene después, para que no le cierre la puerta.
 - **En la misma PR** se borra la fila y se apunta en «Lo que ya está hecho» lo que la siguiente necesita: nombre de la pieza, fichero y cómo se usa, en una o dos líneas.
 - **Decisiones**: vale la «Propuesta» de cada issue, salvo donde la fila dice «Preguntar».

@@ -1,17 +1,8 @@
 ---
 name: release
-description: Genera un APK de prueba de Bunker616 o publica una versión (número, PR developer → main, etiqueta, APK y GitHub Release). Solo para Claude. Cárgala cuando el usuario pida un APK, probar algo en el móvil, sacar una versión, subir a main o una etiqueta. No la cargues para mergear PR normales a developer (git-pr).
-argument-hint: '[prueba | X.Y.Z]'
+description: Publica una versión de Bunker616 (número, PR developer → main, etiqueta, APK y GitHub Release). Solo para Claude. Cárgala cuando el usuario pida sacar una versión, subir a main o una etiqueta. No la cargues para un APK de prueba (apk) ni para mergear PR normales a developer (git-pr).
+argument-hint: '[X.Y.Z]'
 ---
-
-## APK de prueba (no publica nada)
-
-1. Lo que hay en `developer` ya se compila solo al mezclarlo: usa esa ejecución. Para otra rama, o si no hay ninguna, `gh workflow run release.yml --ref <rama>`.
-2. Busca el número con `gh run list --workflow release.yml --limit 1` y espera con `gh run watch <id> --exit-status`.
-3. Da el enlace de la ejecución: el APK está abajo, en «Artifacts», como `bunker616-X.Y.Z-prueba.N.apk`, sin zip (hay que tener sesión en GitHub). Ajustes enseña ese mismo número. Se instala encima de la versión que haya, sin perder datos.
-4. Di qué probar, en una lista corta: lo que cambia desde la última versión y lo que se podría haber roto.
-
-## Publicar una versión
 
 Solo si se pide. La etiqueta publica el APK para todo el mundo. **PARA y pregunta** si el CI de `developer` no está en verde, si quedan PR abiertas hacia `developer` o si nadie ha probado en el móvil lo que cambia.
 

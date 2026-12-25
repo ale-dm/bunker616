@@ -2,6 +2,15 @@
 
 Cambios por fecha, lo más nuevo arriba. Lo publicado en cada versión está en las [Releases](https://github.com/ale-dm/bunker616/releases).
 
+## 2026-12-25 (skills `apk` y `paquete`, y repaso de las demás)
+
+- `/apk` da el APK de prueba y qué mirar en el móvil; `release` queda solo para publicar versiones.
+- `/paquete` hace varias filas seguidas del plan, sin sacar versión, y termina con un resumen y una lista de pruebas.
+- `tarea`, `pantallas`, `lector` y `datos-offline` recogen los casos que más se han repetido en las revisiones: datos viejos o a medio cargar, sin conexión, textos largos, móvil en horizontal y tableta, y cancelar o salir a mitad.
+- `probar` dice dónde, con qué cómic concreto y qué tiene que pasar; cada fila de prueba lleva como mucho tres comprobaciones.
+- `idea` también busca ideas nuevas antes de crear issues, y `tarea` borra al terminar las ramas locales de la tarea.
+- El `programador` ya no lee que «no hay changelog»: lo actualiza siempre. Solo documentación.
+
 ## 2026-12-25 (recortar márgenes del lector)
 
 - «Ajustes de lectura» añade «Recortar márgenes», apagado por defecto (#96): quita al pintar los bordes lisos y uniformes (blancos o negros, con algo de ruido de escaneo) para que la viñeta se vea más grande en paginado (página suelta, doble página, apaisada dividida y manga RTL) y en webtoon, con o sin conexión. El original no se toca: guardar la página en la galería sigue guardando la original y las miniaturas y la pantalla de fin no se recortan. Ante la duda (márgenes que no son uniformes, página casi en blanco o negra entera, recorte de más del 25 % por lado, resultado inválido, error o sin miniatura sin conexión) se pinta la página entera; con el ajuste apagado todo queda como antes.

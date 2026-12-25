@@ -58,4 +58,4 @@ Cuando la PR la abre un agente por encargo del dueño del proyecto, la mergea un
 
 ## Trabajar con agentes
 
-El proyecto está preparado para T3 Code, Claude Code y OpenCode. Las instrucciones están en [`AGENTS.md`](AGENTS.md) y las skills, en `.claude/skills/`. Órdenes útiles: `/tarea <issue>`, `/fallo <qué pasa>`, `/idea <frase>` y `/release`.
+El proyecto está preparado para T3 Code, Claude Code y OpenCode. Las instrucciones están en [`AGENTS.md`](AGENTS.md) y las skills, en `.claude/skills/`. Órdenes útiles: `/tarea <issue>`, `/paquete`, `/fallo <qué pasa>`, `/idea <frase>`, `/probar`, `/apk` y `/release`.

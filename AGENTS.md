@@ -34,9 +34,11 @@ Viven en `.claude/skills/` y las leen Claude Code y OpenCode. Quien hace el trab
 | Tema | Skill |
 |---|---|
 | Encargar una tarea de principio a fin (solo Claude) | `tarea` |
+| Varias issues seguidas, sin sacar versión (solo Claude) | `paquete` |
 | Investigar un fallo de la app (solo Claude) | `fallo` |
-| Apuntar una idea como issue (solo Claude) | `idea` |
-| APK de prueba o versión publicada (solo Claude) | `release` |
+| Apuntar una idea como issue o buscar ideas nuevas (solo Claude) | `idea` |
+| APK de prueba para el móvil (solo Claude) | `apk` |
+| Publicar una versión (solo Claude) | `release` |
 | Pantallas, navegación, componentes y tema | `pantallas` |
 | Lector: páginas, gestos, zoom, ajustes de lectura | `lector` |
 | API de Komga, sesión, datos guardados, descargas, progreso, copia de seguridad | `datos-offline` |

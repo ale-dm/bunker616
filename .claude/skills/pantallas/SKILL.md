@@ -24,6 +24,21 @@ description: Pantallas, navegación, componentes compartidos y tema de Bunker616
 - Tres estados distintos: cargando, **error** (`ErrorState` con `onRetry`) y **vacío** (`EmptyState`). Un fallo de red nunca se enseña como «no hay resultados» (#65, #66).
 - Después de cambiar algo, `invalidateQueries` con la misma `queryKey`; busca dónde más se usa ese dato (Inicio, Biblioteca y Serie comparten varios).
 - Con el modo sin conexión activado, la pantalla enseña lo descargado, no un error.
+- **Si falla al refrescar, se queda lo que había**: enseña `data` aunque haya `isError`; el error, solo cuando no hay nada (#116).
+- **Lo que se decide con dos consultas espera a que acaben las dos**, bien o mal: si no, enseña una cosa y salta a otra (#116, #142).
+- **Una `queryKey`, una sola forma de pedirlo**: si pides menos elementos, usa otra clave o recortarás los datos de otra pantalla (#118).
+- No copies datos del servidor a un `useState`: al volver de leer se quedan viejos (#117).
+
+## Casos que se olvidan
+
+Han salido en casi todas las revisiones. Comprueba los que toquen y di en la PR cuáles has mirado.
+
+- **Textos largos**: con un nombre de serie de dos líneas o la letra al máximo, lo importante («Tomo N») sigue a la vista, en su propio `Text` (#113).
+- **Móvil en horizontal y tableta**: una hoja o menú se puede desplazar entero y respeta los insets; las portadas crecen con `useGridColumns()` (#115, #119).
+- **Ninguno, uno y muchos**: un apartado vacío no aparece y con uno solo no queda descolocado (#103).
+- **Cancelar no cambia nada**: lo que guarda o borra va después de confirmar (#103).
+- **Salir y volver**: una cuenta atrás o un temporizador se para al perder el foco. Desde el Stack se vuelve a una pestaña con `popTo`, no con `navigate`; una pestaña no lleva «Volver» (#105, #114).
+- **Lo que flota** (menús, hojas) lleva fondo opaco, `colors.surface` (#114).
 
 ## Accesibilidad y textos
 

@@ -1,6 +1,6 @@
 ---
 name: tarea
-description: Lleva una tarea de Bunker616 de principio a fin como orquestador (encargo al programador, revisión, merge y resumen). Solo para Claude. Cárgala cuando el usuario escriba /tarea, dé un número de issue para hacer, pida un cambio, pida revisar una PR o pregunte qué toca ahora. No la cargues si eres el programador ni para preguntas que no cambian nada.
+description: Lleva una tarea de Bunker616 de principio a fin como orquestador (encargo al programador, revisión, merge y resumen). Solo para Claude. Cárgala cuando el usuario escriba /tarea, dé un número de issue para hacer, pida un cambio, pida revisar una PR o pregunte qué toca ahora. No la cargues si eres el programador, para varias issues seguidas (paquete) ni para preguntas que no cambian nada.
 argument-hint: '[nº de issue o descripción; vacío = qué toca ahora]'
 ---
 
@@ -27,6 +27,7 @@ Después viene: #<siguiente>, que usará <qué>. Déjalo preparado, sin hacerlo
 Skills: <pantallas, lector, datos-offline, android-nativo>, git-pr
 Hecho cuando:
 - <criterio comprobable>
+- Casos, los que toquen: primera carga lenta y fallo al refrescar · sin conexión · nombre muy largo, móvil en horizontal y tableta · uno o ningún elemento · cancelar, o salir a otra pantalla y volver
 - Hay un test del caso que podría romperlo y `npm run check` pasa
 No toques: <límites>
 Plan: en esta misma PR, borra la fila de #<n> en docs/SIGUIENTES_PASOS.md y apunta en «Lo que ya está hecho» qué dejas, en qué fichero y cómo se usa
@@ -48,8 +49,10 @@ Una ronda de correcciones, al mismo hilo. **Pregunta antes de mergear** si puede
 
 ## 4. Mergear
 
-Con el check `checks` en verde: squash, cierra la issue (GitHub no lo hace al mergear en `developer`), borra la rama y deja la carpeta en `developer` al día. Si la tarea sale en #125, marca su casilla.
+Con el check `checks` en verde: squash, cierra la issue (GitHub no lo hace al mergear en `developer`), borra la rama remota y deja la carpeta en `developer` al día. Si la tarea sale en #125, marca su casilla.
+
+**Limpia lo tuyo**: con la PR en `MERGED`, `git worktree remove <ruta>` si el encargo usó copia de trabajo y `git branch -D` de sus dos ramas locales, la de la PR y la `t3/…` que crea T3. Si la copia tiene cambios sin guardar, no la fuerces: dilo. No toques ramas ni copias de otras tareas.
 
 ## 5. Resumen al usuario
 
-Breve: qué cambia, PR, qué probar en el móvil, qué queda sin comprobar y la siguiente del plan (`/tarea <n>`), en un hilo nuevo. Si con esta termina una fase, haz antes lo que dice el plan al final de esa fase. Si hay cosas que solo se ven en el móvil, ofrece un APK de prueba (skill `release`).
+Breve: qué cambia, PR, qué probar en el móvil, qué queda sin comprobar y la siguiente del plan (`/tarea <n>`), en un hilo nuevo. Si con esta termina una fase, haz antes lo que dice el plan al final de esa fase. Si hay cosas que solo se ven en el móvil, ofrece un APK de prueba (skill `apk`).
