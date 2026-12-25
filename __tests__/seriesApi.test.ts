@@ -1,4 +1,4 @@
-import { getAllSeriesBooks } from '../src/shared/api/komga';
+import { getAllSeriesBooks, getSeries } from '../src/shared/api/komga';
 import {
   filterAndSortSeriesBooks,
   getScrollTargetRowIndex,
@@ -62,6 +62,27 @@ describe('API de la serie', () => {
     expect(get).toHaveBeenNthCalledWith(2, '/api/v1/series/s1/books', {
       params: { page: 1, size: 2, sort: 'metadata.numberSort,asc' },
     });
+  });
+});
+
+describe('orden de la Biblioteca en la API', () => {
+  it('traduce cada orden al parámetro de Komga sin cambiar Recientes para Inicio', async () => {
+    const get = jest.fn().mockResolvedValue({
+      data: { content: [], number: 0, size: 24, totalElements: 0, totalPages: 0, first: true, last: true },
+    });
+    const api = { get } as never;
+
+    await getSeries(api, { sort: 'title' });
+    await getSeries(api, { sort: 'recent' });
+    await getSeries(api, { sort: 'readDate' });
+    await getSeries(api, { sort: 'modified' });
+
+    expect(get.mock.calls.map(call => call[1].params.sort)).toEqual([
+      'metadata.titleSort,asc',
+      'createdDate,desc',
+      'readDate,desc',
+      'lastModifiedDate,desc',
+    ]);
   });
 });
 

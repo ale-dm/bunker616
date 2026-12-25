@@ -206,11 +206,12 @@ export function buildSeriesSearchQuery(filters: SeriesSearchFilters): string {
   return parts.join(' ');
 }
 
-export type SeriesSort = 'title' | 'recent' | 'modified';
+export type SeriesSort = 'title' | 'recent' | 'readDate' | 'modified';
 
 const SERIES_SORT_PARAMS: Record<SeriesSort, string> = {
   title: 'metadata.titleSort,asc',
   recent: 'createdDate,desc',
+  readDate: 'readDate,desc',
   modified: 'lastModifiedDate,desc',
 };
 
