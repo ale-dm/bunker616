@@ -33,6 +33,7 @@ interface Props {
   pages: BookPage[];
   getPageSource: (page: BookPage) => PageSource;
   getPageCrop?: (page: BookPage) => CropRect | null;
+  cropEnabled?: boolean;
   rtl: boolean;
   pageLayout: PageLayout;
   splitSpreads: boolean;
@@ -51,6 +52,7 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
     pages,
     getPageSource,
     getPageCrop,
+    cropEnabled = false,
     rtl,
     pageLayout,
     splitSpreads,
@@ -191,6 +193,7 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
             width={SCREEN_W * 2}
             height={SCREEN_H}
             xOffset={shift}
+            cropEnabled={cropEnabled}
             crop={getPageCrop?.(page) ?? null}
             imageAspect={pageAspect(page)}
           />
@@ -228,6 +231,7 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
                 onTap={handleTap}
                 backgroundColor={backgroundColor}
                 fitMode={fitMode}
+                cropEnabled={cropEnabled}
                 crop={getPageCrop?.(page) ?? null}
                 imageAspect={pageAspect(page)}
               />
@@ -263,6 +267,7 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
                   fitMode={fitMode}
                   width={half}
                   xOffset={index * half}
+                  cropEnabled={cropEnabled}
                   crop={getPageCrop?.(page) ?? null}
                   imageAspect={pageAspect(page)}
                 />

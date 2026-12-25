@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text } from 'react-native';
+import { FlatList, Image, StyleSheet, Text } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 
 const mockStore = new Map<string, string>();
@@ -45,6 +45,7 @@ import {
   usePageMargins,
 } from '../src/features/reader/hooks/usePageMargins';
 import { getCropMargins, setCropMargins } from '../src/features/reader/readerPrefs';
+import { WebtoonReader } from '../src/features/reader/components/WebtoonReader';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -146,6 +147,10 @@ describe('geometría del recorte', () => {
   it('coloca la imagen completa para que se vea solo el contenido con contain', () => {
     const layout = computeCropLayout(600, 900, 2 / 3, crop, 'contain');
     expect(layout).not.toBeNull();
+    expect(layout!.boxLeft).toBeCloseTo(0);
+    expect(layout!.boxTop).toBeCloseTo(0);
+    expect(layout!.boxWidth).toBeCloseTo(600);
+    expect(layout!.boxHeight).toBeCloseTo(900);
     expect(layout!.width).toBeCloseTo(750);
     expect(layout!.height).toBeCloseTo(1125);
     expect(layout!.left).toBeCloseTo(-75);
@@ -156,17 +161,44 @@ describe('geometría del recorte', () => {
     const narrowCrop = { left: 0.2, top: 0, right: 0.8, bottom: 1 };
     const contain = computeCropLayout(1000, 1000, 1, narrowCrop, 'contain');
     expect(contain).not.toBeNull();
-    expect(contain!.left).toBeCloseTo(0);
+    expect(contain!.boxLeft).toBeCloseTo(200);
+    expect(contain!.boxTop).toBeCloseTo(0);
+    expect(contain!.boxWidth).toBeCloseTo(600);
+    expect(contain!.boxHeight).toBeCloseTo(1000);
+    expect(contain!.left).toBeCloseTo(-200);
     expect(contain!.top).toBeCloseTo(0);
     expect(contain!.width).toBeCloseTo(1000);
     expect(contain!.height).toBeCloseTo(1000);
 
     const cover = computeCropLayout(1000, 1000, 1, narrowCrop, 'cover');
     expect(cover).not.toBeNull();
+    expect(cover!.boxLeft).toBeCloseTo(0);
+    expect(cover!.boxTop).toBeCloseTo(0);
+    expect(cover!.boxWidth).toBeCloseTo(1000);
+    expect(cover!.boxHeight).toBeCloseTo(1000);
     expect(cover!.left).toBeCloseTo(-333.3333, 3);
     expect(cover!.top).toBeCloseTo(-333.3333, 3);
     expect(cover!.width).toBeCloseTo(1666.6667, 3);
     expect(cover!.height).toBeCloseTo(1666.6667, 3);
+  });
+
+  it('con contain la caja visible no deja ver ningún píxel fuera del contenido', () => {
+    const verticalCrop = { left: 0.1, top: 0.15, right: 0.9, bottom: 0.85 };
+    const layout = computeCropLayout(400, 800, 2 / 3, verticalCrop, 'contain');
+    expect(layout).not.toBeNull();
+    expect(layout!.boxWidth).toBeCloseTo(400);
+    expect(layout!.boxHeight).toBeCloseTo(525);
+    expect(layout!.boxTop).toBeCloseTo(137.5);
+    expect(layout!.boxHeight).toBeLessThan(800);
+
+    const visibleLeft = -layout!.left / layout!.width;
+    const visibleRight = (layout!.boxWidth - layout!.left) / layout!.width;
+    const visibleTop = -layout!.top / layout!.height;
+    const visibleBottom = (layout!.boxHeight - layout!.top) / layout!.height;
+    expect(visibleLeft).toBeCloseTo(verticalCrop.left);
+    expect(visibleRight).toBeCloseTo(verticalCrop.right);
+    expect(visibleTop).toBeCloseTo(verticalCrop.top);
+    expect(visibleBottom).toBeCloseTo(verticalCrop.bottom);
   });
 
   it('calcula la proporción y la altura en webtoon', () => {
@@ -211,35 +243,39 @@ describe('geometría del recorte', () => {
 });
 
 describe('análisis de márgenes con caché', () => {
-  it('descarta fracciones inválidas, página entera y fallos', async () => {
+  const rect = { left: 0.1, top: 0.1, right: 0.9, bottom: 0.9 };
+
+  it('no cachea un fallo ni un resultado inválido, pero sí el análisis sin recorte', async () => {
     mockGetPageMargins
       .mockResolvedValueOnce({ left: NaN, top: 0, right: 1, bottom: 1 })
+      .mockResolvedValueOnce(rect)
       .mockResolvedValueOnce({ left: 0, top: 0, right: 1, bottom: 1 })
-      .mockRejectedValueOnce(new Error('fallo'));
+      .mockRejectedValueOnce(new Error('corte de red'))
+      .mockResolvedValueOnce(rect)
+      .mockResolvedValueOnce(null);
     expect(await requestPageMargins('/invalida')).toBeNull();
+    expect(await requestPageMargins('/invalida')).toEqual(rect);
+    expect(await requestPageMargins('/entera')).toBeNull();
     expect(await requestPageMargins('/entera')).toBeNull();
     expect(await requestPageMargins('/falla')).toBeNull();
-    expect(mockGetPageMargins).toHaveBeenCalledTimes(3);
+    expect(await requestPageMargins('/falla')).toEqual(rect);
+    expect(await requestPageMargins('/sincorte')).toBeNull();
+    expect(await requestPageMargins('/sincorte')).toBeNull();
+    expect(mockGetPageMargins).toHaveBeenCalledTimes(6);
   });
 
-  it('cachea el resultado, también el «sin recorte», y comparte peticiones en curso', async () => {
+  it('cachea el resultado y comparte peticiones en curso', async () => {
     const pending = deferred<unknown>();
     mockGetPageMargins.mockReturnValueOnce(pending.promise);
     const first = requestPageMargins('/misma', 'Bearer secreto');
     const second = requestPageMargins('/misma', 'Bearer secreto');
     expect(mockGetPageMargins).toHaveBeenCalledTimes(1);
     expect(mockGetPageMargins).toHaveBeenCalledWith('/misma', 'Bearer secreto');
-    const rect = { left: 0.1, top: 0.1, right: 0.9, bottom: 0.9 };
     pending.resolve(rect);
     expect(await first).toEqual(rect);
     expect(await second).toEqual(rect);
     expect(await requestPageMargins('/misma')).toEqual(rect);
     expect(mockGetPageMargins).toHaveBeenCalledTimes(1);
-
-    mockGetPageMargins.mockResolvedValueOnce(null);
-    expect(await requestPageMargins('/sincorte')).toBeNull();
-    expect(await requestPageMargins('/sincorte')).toBeNull();
-    expect(mockGetPageMargins).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -314,5 +350,67 @@ describe('hook de márgenes por página', () => {
     await settle();
     expect(probeText(tree)).toBe('0.1,0.1,0.9,0.9');
     unmount(tree);
+  });
+});
+
+describe('webtoon al llegar el recorte', () => {
+  const pages = [
+    { number: 1, fileName: '1.jpg', mediaType: 'image/jpeg', width: 1000, height: 1500 },
+  ];
+  const crop = { left: 0.1, top: 0.2, right: 0.9, bottom: 0.8 };
+  const baseProps = {
+    pages,
+    getPageSource: () => ({ uri: '/pagina-1' }),
+    backgroundColor: '#000000',
+    initialPageIndex: 0,
+    onPageIndexChange: jest.fn(),
+    onTapCenter: jest.fn(),
+  };
+
+  it('mantiene la posición de lectura solo con el ajuste activo', () => {
+    let off!: renderer.ReactTestRenderer;
+    act(() => {
+      off = renderer.create(<WebtoonReader {...baseProps} cropEnabled={false} />);
+    });
+    expect(
+      off.root.findByType(FlatList).props.maintainVisibleContentPosition,
+    ).toBeUndefined();
+    act(() => off.unmount());
+
+    let on!: renderer.ReactTestRenderer;
+    act(() => {
+      on = renderer.create(
+        <WebtoonReader
+          {...baseProps}
+          cropEnabled
+          getPageCrop={() => crop}
+        />,
+      );
+    });
+    expect(
+      on.root.findByType(FlatList).props.maintainVisibleContentPosition,
+    ).toEqual({ minIndexForVisible: 0 });
+    act(() => on.unmount());
+  });
+
+  it('no remonta la imagen cuando llega el recorte y cambia la altura', () => {
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <WebtoonReader {...baseProps} cropEnabled getPageCrop={() => null} />,
+      );
+    });
+    const before = tree.root.findByType(Image);
+    const beforeHeight = StyleSheet.flatten(before.parent!.props.style).height;
+    act(() => {
+      tree.update(
+        <WebtoonReader {...baseProps} cropEnabled getPageCrop={() => crop} />,
+      );
+    });
+    const after = tree.root.findByType(Image);
+    const afterHeight = StyleSheet.flatten(after.parent!.props.style).height;
+    expect(after).toBe(before);
+    expect(afterHeight).toBeLessThan(beforeHeight);
+    act(() => tree.unmount());
   });
 });

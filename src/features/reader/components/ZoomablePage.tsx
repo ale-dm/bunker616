@@ -9,7 +9,11 @@ import Animated, {
 } from 'react-native-reanimated';
 import { PageSource } from '../types';
 import { FitMode } from '../readerPrefs';
-import { computeCropLayout, CropRect } from '../pageMargins';
+import {
+  computeCropLayout,
+  CropRect,
+  FULL_PAGE_RECT,
+} from '../pageMargins';
 
 const MAX_SCALE = 4;
 const DOUBLE_TAP_SCALE = 2.5;
@@ -25,6 +29,7 @@ interface Props {
   xOffset?: number;
   backgroundColor?: string;
   fitMode?: FitMode;
+  cropEnabled?: boolean;
   crop?: CropRect | null;
   // Ancho/alto originales de la página, si se conocen.
   imageAspect?: number;
@@ -48,6 +53,7 @@ export function ZoomablePage({
   xOffset = 0,
   backgroundColor = '#000000',
   fitMode = 'contain',
+  cropEnabled = false,
   crop,
   imageAspect,
 }: Props) {
@@ -68,9 +74,10 @@ export function ZoomablePage({
   }, [source.uri]);
 
   const aspect = imageAspect ?? loadedAspect;
+  const activeCrop = cropEnabled ? crop ?? FULL_PAGE_RECT : null;
   const cropLayout =
-    crop && aspect
-      ? computeCropLayout(pageWidth, pageHeight, aspect, crop, fitMode)
+    activeCrop && aspect
+      ? computeCropLayout(pageWidth, pageHeight, aspect, activeCrop, fitMode)
       : null;
 
   const handleLoad = (event: ImageLoadEvent) => {
@@ -146,29 +153,48 @@ export function ZoomablePage({
 
   return (
     <GestureDetector gesture={composedGesture}>
-      <Animated.View style={[styles.container, { width: pageWidth, height: pageHeight, backgroundColor }]}>
-        {cropLayout ? (
+      <Animated.View
+        style={[
+          styles.container,
+          cropEnabled && styles.clipContainer,
+          { width: pageWidth, height: pageHeight, backgroundColor },
+        ]}>
+        {cropEnabled ? (
           <Animated.View
-            style={[styles.cropBox, { width: pageWidth, height: pageHeight }, animatedStyle]}>
+            style={[
+              styles.cropBox,
+              cropLayout
+                ? {
+                    left: cropLayout.boxLeft,
+                    top: cropLayout.boxTop,
+                    width: cropLayout.boxWidth,
+                    height: cropLayout.boxHeight,
+                  }
+                : [styles.cropBoxFallback, { width: pageWidth, height: pageHeight }],
+              animatedStyle,
+            ]}>
             <Animated.Image
               source={source}
               onLoad={handleLoad}
-              style={[
-                styles.croppedImage,
-                {
-                  left: cropLayout.left,
-                  top: cropLayout.top,
-                  width: cropLayout.width,
-                  height: cropLayout.height,
-                },
-              ]}
-              resizeMode="stretch"
+              style={
+                cropLayout
+                  ? [
+                      styles.croppedImage,
+                      {
+                        left: cropLayout.left,
+                        top: cropLayout.top,
+                        width: cropLayout.width,
+                        height: cropLayout.height,
+                      },
+                    ]
+                  : styles.fillImage
+              }
+              resizeMode={cropLayout ? 'stretch' : fitMode}
             />
           </Animated.View>
         ) : (
           <Animated.Image
             source={source}
-            onLoad={handleLoad}
             style={[styles.image, { width: pageWidth, height: pageHeight }, animatedStyle]}
             resizeMode={fitMode}
           />
@@ -183,11 +209,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  clipContainer: {
+    overflow: 'hidden',
+  },
   image: {},
   cropBox: {
+    position: 'absolute',
     overflow: 'hidden',
+  },
+  cropBoxFallback: {
+    position: 'absolute',
+    overflow: 'hidden',
+    left: 0,
+    top: 0,
   },
   croppedImage: {
     position: 'absolute',
+  },
+  fillImage: {
+    width: '100%',
+    height: '100%',
   },
 });

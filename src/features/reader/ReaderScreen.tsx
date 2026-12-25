@@ -817,6 +817,7 @@ export function ReaderScreen({ route, navigation }: Props) {
           pages={pages}
           getPageSource={getPageSource}
           getPageCrop={getPageCrop}
+          cropEnabled={cropMargins}
           rtl={rtl}
           pageLayout={pageLayout}
           splitSpreads={splitSpreads}
@@ -841,6 +842,7 @@ export function ReaderScreen({ route, navigation }: Props) {
           pages={pages}
           getPageSource={getPageSource}
           getPageCrop={getPageCrop}
+          cropEnabled={cropMargins}
           backgroundColor={pageBackgroundColor}
           initialPageIndex={initialIndex}
           onPageIndexChange={handlePageIndexChange}

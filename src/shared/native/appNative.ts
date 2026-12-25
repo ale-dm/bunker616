@@ -90,8 +90,9 @@ export async function getPageEdgeColor(
 /**
  * Rectángulo de contenido de una página en fracciones (0 a 1, de izquierda
  * arriba a derecha abajo): URL con Authorization o ruta local reducida en
- * Kotlin. Devuelve null si no hay módulo, falla o no encuentra márgenes
- * uniformes; nunca registra la cabecera ni la dirección.
+ * Kotlin. Devuelve null si no hay módulo nativo o el análisis no encuentra
+ * márgenes uniformes; si falla, propaga el error para que no se confunda con
+ * un «sin recorte». Nunca registra la cabecera ni la dirección.
  */
 export async function getPageMargins(
   source: string,
@@ -100,20 +101,19 @@ export async function getPageMargins(
   if (!native?.getPageMargins) {
     return null;
   }
-  try {
-    const rect = await native.getPageMargins(source, authorization);
-    if (!rect || typeof rect !== 'object') {
-      return null;
-    }
-    const { left, top, right, bottom } = rect;
-    const values = [left, top, right, bottom];
-    if (values.some(value => typeof value !== 'number' || !Number.isFinite(value))) {
-      return null;
-    }
-    return { left, top, right, bottom };
-  } catch {
+  const rect = await native.getPageMargins(source, authorization);
+  if (rect == null) {
     return null;
   }
+  if (typeof rect !== 'object') {
+    throw new Error('invalid page margins');
+  }
+  const { left, top, right, bottom } = rect;
+  const values = [left, top, right, bottom];
+  if (values.some(value => typeof value !== 'number' || !Number.isFinite(value))) {
+    throw new Error('invalid page margins');
+  }
+  return { left, top, right, bottom };
 }
 
 /**

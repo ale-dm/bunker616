@@ -3,6 +3,8 @@ import type { FitMode } from './readerPrefs';
 
 export type CropRect = PageMargins;
 
+export const FULL_PAGE_RECT: CropRect = { left: 0, top: 0, right: 1, bottom: 1 };
+
 // Límites compartidos con el análisis nativo: evitan recortes dudosos.
 export const MAX_CROP_FRACTION = 0.25;
 export const MIN_CONTENT_FRACTION = 0.5;
@@ -78,7 +80,17 @@ export function getCroppedAspectRatio(
   return (imageAspect * cropWidth) / cropHeight;
 }
 
+/**
+ * Caja visible (`box*`, el rectángulo del contenido dentro del contenedor) y
+ * colocación de la imagen completa dentro de esa caja (`left/top/size`). La
+ * caja es la que lleva `overflow: hidden`: en `contain` ajusta al rectángulo
+ * mostrado y deja fuera las franjas; en `cover` ocupa todo el contenedor.
+ */
 export interface CropLayout {
+  boxLeft: number;
+  boxTop: number;
+  boxWidth: number;
+  boxHeight: number;
   left: number;
   top: number;
   width: number;
@@ -87,8 +99,8 @@ export interface CropLayout {
 
 /**
  * Coloca la imagen completa dentro de un contenedor recortado, con la misma
- * semántica que `contain` o `cover` sobre la página ya recortada. El contenedor
- * tiene que recortar lo que se salga de sus límites.
+ * semántica que `contain` o `cover` sobre la página ya recortada. La caja
+ * visible recorta la imagen a las fracciones del rectángulo de contenido.
  */
 export function computeCropLayout(
   containerWidth: number,
@@ -131,11 +143,21 @@ export function computeCropLayout(
   }
   const innerWidth = displayWidth / cropWidth;
   const innerHeight = displayHeight / cropHeight;
-  const boxLeft = (containerWidth - displayWidth) / 2;
-  const boxTop = (containerHeight - displayHeight) / 2;
+  const displayLeft = (containerWidth - displayWidth) / 2;
+  const displayTop = (containerHeight - displayHeight) / 2;
+  const boxLeft = fitMode === 'cover' ? 0 : displayLeft;
+  const boxTop = fitMode === 'cover' ? 0 : displayTop;
+  const boxWidth = fitMode === 'cover' ? containerWidth : displayWidth;
+  const boxHeight = fitMode === 'cover' ? containerHeight : displayHeight;
+  const imageLeftInContainer = displayLeft - rect.left * innerWidth;
+  const imageTopInContainer = displayTop - rect.top * innerHeight;
   return {
-    left: boxLeft - rect.left * innerWidth,
-    top: boxTop - rect.top * innerHeight,
+    boxLeft,
+    boxTop,
+    boxWidth,
+    boxHeight,
+    left: imageLeftInContainer - boxLeft,
+    top: imageTopInContainer - boxTop,
     width: innerWidth,
     height: innerHeight,
   };
@@ -166,9 +188,10 @@ function rememberMargins(source: string, rect: CropRect | null): void {
 }
 
 /**
- * Márgenes de una página con caché en memoria (también los «sin recorte») y
- * peticiones en curso compartidas. Un fallo o un resultado inválido equivale a
- * página entera.
+ * Márgenes de una página con caché en memoria y peticiones en curso
+ * compartidas. Se guarda el «sin recorte» de un análisis correcto, pero no un
+ * fallo ni un resultado inválido: así un corte de red puntual se reintenta más
+ * adelante. Cualquier incidencia pinta la página entera.
  */
 export function requestPageMargins(
   source: string,
@@ -186,15 +209,19 @@ export function requestPageMargins(
   }
   const task = getPageMargins(source, authorization)
     .then(raw => {
+      if (raw === null) {
+        rememberMargins(source, null);
+        return null;
+      }
       const rect = normalizeCropRect(raw);
-      const result = rect && hasEffectiveCrop(rect) ? rect : null;
+      if (!rect) {
+        return null;
+      }
+      const result = hasEffectiveCrop(rect) ? rect : null;
       rememberMargins(source, result);
       return result;
     })
-    .catch(() => {
-      rememberMargins(source, null);
-      return null;
-    })
+    .catch(() => null)
     .finally(() => {
       inFlight.delete(source);
     });
