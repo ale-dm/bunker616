@@ -386,6 +386,46 @@ describe('Explorar sin escribir: descubrimiento', () => {
     expect(content).toContain('1 guía');
   });
 
+  it('con la muestra truncada conserva el orden pero no inventa recuentos', async () => {
+    setQuery(['explore', 'people'], {
+      data: {
+        truncated: true,
+        characters: [
+          { key: 'character|la zarpa', name: 'La Zarpa', kind: 'character', count: 12 },
+          { key: 'character|niebla 9', name: 'Niebla 9', kind: 'character', count: 4 },
+        ],
+        authors: [
+          { key: 'ana', name: 'Ana Rius', count: 21 },
+          { key: 'leo', name: 'Leo Sanz', count: 19 },
+        ],
+      },
+    });
+    setQuery(['explore', 'guides'], { data: [] });
+
+    const tree = await renderExplore();
+    const content = texts(tree);
+    expect(content).toContain('La Zarpa');
+    expect(content).toContain('Ana Rius');
+    expect(content).toContain('Leo Sanz');
+    expect(content.indexOf('Ana Rius')).toBeLessThan(content.indexOf('Leo Sanz'));
+    expect(content).not.toContain('Ana Rius · 21');
+    expect(content).not.toContain('Leo Sanz · 19');
+    await pressByLabel(tree, 'La Zarpa');
+    expect(mockNavigation.navigate).toHaveBeenCalledWith('Character', {
+      name: 'La Zarpa',
+      kind: 'character',
+    });
+    await pressByLabel(tree, 'Ana Rius');
+    expect(mockNavigation.navigate).toHaveBeenCalledWith('Author', { name: 'Ana Rius' });
+    expect(
+      tree.root.findAll(
+        node =>
+          node.props.accessibilityLabel === 'La Zarpa, 12 cómics' ||
+          node.props.accessibilityLabel === 'Ana Rius, 21 cómics',
+      ),
+    ).toHaveLength(0);
+  });
+
   it('se adapta a móvil estrecho, horizontal y tableta', async () => {
     const original = Dimensions.get('window');
     const setWindow = (width: number, height: number) => {
@@ -684,73 +724,78 @@ describe('Explorar: búsqueda', () => {
     mockRecords = [
       {
         bookId: 'b1',
-        seriesId: 's1',
-        title: 'Cómic descargado',
+        title: 'Faro descargado',
+        pages: [],
+        bytes: 10,
+        downloadedAt: 1,
+      },
+      {
+        bookId: 'b2',
+        title: 'Otra descarga',
         pages: [],
         bytes: 10,
         downloadedAt: 1,
       },
     ];
     await rerender(tree);
+    const beforeCalls = (searchExplore as jest.Mock).mock.calls.length;
     await pressByLabel(tree, 'Descargado');
     const downloadedOptions = mockQueryOptions[
       JSON.stringify(['explore', 'search', 'faro', 'downloaded'])
     ];
-    expect(downloadedOptions.enabled).toBe(true);
-    (searchExplore as jest.Mock).mockResolvedValueOnce({
+    expect(downloadedOptions.enabled).toBe(false);
+    expect(texts(tree)).toContain('Faro descargado');
+    expect(texts(tree)).not.toContain('Otra descarga');
+    expect((searchExplore as jest.Mock).mock.calls.length).toBe(beforeCalls);
+  });
+
+  it('«Descargado» busca solo en el móvil aunque el servidor no devuelva ese cómic', async () => {
+    setQuery(['explore', 'people'], { data: { characters: [], authors: [] } });
+    setQuery(['explore', 'guides'], { data: [] });
+    mockRecords = [
+      {
+        bookId: 'b1',
+        title: 'Faro descargado',
+        pages: [],
+        bytes: 10,
+        downloadedAt: 1,
+      },
+    ];
+    (searchExplore as jest.Mock).mockResolvedValue({
       characters: [],
       guides: [],
-      series: [
-        {
-          id: 's1',
-          libraryId: 'lib',
-          name: 'Serie descargada',
-          booksCount: 1,
-          metadata: { title: 'Serie descargada' },
-        },
-        {
-          id: 's2',
-          libraryId: 'lib',
-          name: 'Serie sin descargar',
-          booksCount: 1,
-          metadata: { title: 'Serie sin descargar' },
-        },
-      ],
-      books: [
-        {
-          id: 'b1',
-          seriesId: 's1',
-          libraryId: 'lib',
-          name: 'Cómic descargado',
-          number: 1,
-          media: { status: 'READY', pagesCount: 24 },
-          metadata: { title: 'Cómic descargado', number: '1' },
-        },
-        {
-          id: 'b2',
-          seriesId: 's2',
-          libraryId: 'lib',
-          name: 'Cómic sin descargar',
-          number: 1,
-          media: { status: 'READY', pagesCount: 24 },
-          metadata: { title: 'Cómic sin descargar', number: '1' },
-        },
-      ],
+      series: [],
+      books: [],
       authors: [],
     });
-    setQuery(['explore', 'search', 'faro', 'downloaded'], {
-      data: await downloadedOptions.queryFn({ signal: new AbortController().signal }),
-    });
+    const tree = await renderExplore();
+    setupSearchTerm(tree, 'faro');
     await rerender(tree);
-    expect(texts(tree)).toContain('Serie descargada');
-    expect(texts(tree)).toContain('Cómic descargado');
-    expect(texts(tree)).not.toContain('Serie sin descargar');
-    expect(texts(tree)).not.toContain('Cómic sin descargar');
-    expect(searchExplore).toHaveBeenLastCalledWith(
-      expect.anything(),
-      'faro',
-      expect.objectContaining({ includePeopleAndGuides: false, limit: 40 }),
-    );
+    const beforeCalls = (searchExplore as jest.Mock).mock.calls.length;
+    await pressByLabel(tree, 'Descargado');
+    await rerender(tree);
+    expect(texts(tree)).toContain('Faro descargado');
+    expect((searchExplore as jest.Mock).mock.calls.length).toBe(beforeCalls);
+    expect(
+      mockQueryOptions[JSON.stringify(['explore', 'search', 'faro', 'downloaded'])].enabled,
+    ).toBe(false);
+  });
+
+  it('con el filtro «Descargado» y el campo vacío enseña todos los descargados sin pedir al servidor', async () => {
+    setQuery(['explore', 'people'], { data: { characters: [], authors: [] } });
+    setQuery(['explore', 'guides'], { data: [] });
+    mockRecords = [
+      { bookId: 'b1', title: 'Faro descargado', pages: [], bytes: 10, downloadedAt: 1 },
+      { bookId: 'b2', title: 'Otra descarga', pages: [], bytes: 10, downloadedAt: 1 },
+    ];
+    const tree = await renderExplore();
+    await pressByLabel(tree, 'Descargado');
+    await rerender(tree);
+    expect(texts(tree)).toContain('Faro descargado');
+    expect(texts(tree)).toContain('Otra descarga');
+    expect(
+      mockQueryOptions[JSON.stringify(['explore', 'search', '', 'downloaded'])].enabled,
+    ).toBe(false);
   });
 
   it('con el filtro «Descargado» sin descargas lo dice y no lanza la búsqueda', async () => {

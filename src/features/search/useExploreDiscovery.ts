@@ -36,6 +36,7 @@ export function useExploreDiscovery(api: AxiosInstance | null, enabled: boolean)
   const authors = Array.isArray(people.authors)
     ? people.authors.slice(0, DISCOVERY_PEOPLE_LIMIT)
     : [];
+  const peopleTruncated = peopleQuery.data?.truncated === true;
   const guideGroups = Array.isArray(guidesQuery.data) ? guidesQuery.data : EMPTY_GUIDES;
 
   const peopleLoading = !!peopleQuery.isLoading && !peopleQuery.data;
@@ -44,6 +45,7 @@ export function useExploreDiscovery(api: AxiosInstance | null, enabled: boolean)
   return {
     characters,
     authors,
+    peopleTruncated,
     guideGroups,
     peopleLoading,
     guidesLoading,

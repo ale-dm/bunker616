@@ -23,8 +23,8 @@ Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con Re
 ### Explorar
 
 - Buscador de personajes, series, cómics, guías y autores con resultados agrupados por tipo; cada uno abre su página. Espera antes de buscar, no enseña resultados de la búsqueda anterior y guarda las búsquedas recientes en el móvil.
-- Filtros rápidos **Sin empezar**, **A medias** y **Descargado**; con un filtro activo se muestran solo series y cómics que correspondan. Sin conexión busca solo entre los números descargados.
-- Sin escribir nada propone **personajes** con más cómics, **guías de lectura por tipo** (eventos, personajes, épocas y etapas) y **autores** con más cómics, sin enseñar bloques vacíos. Los recuentos de personajes y autores salen de una muestra acotada del servidor; un fallo de red deja reintentar y no se confunde con «sin resultados».
+- Filtros rápidos **Sin empezar**, **A medias** y **Descargado**; con un filtro activo se muestran solo series y cómics que correspondan. «Descargado» busca solo en las descargas del móvil sin pedir al servidor, y sin escribir enseña todas. Sin conexión busca solo entre los números descargados.
+- Sin escribir nada propone **personajes** con más cómics, **guías de lectura por tipo** (eventos, personajes, épocas y etapas) y **autores** con más cómics, sin enseñar bloques vacíos. Los recuentos de personajes y autores salen de una muestra acotada del servidor; si no cubre toda la biblioteca no se muestran los números (ni en el lector de pantalla), aunque se conserva el orden. Un fallo de red deja reintentar y no se confunde con «sin resultados».
 
 ### Ficha de un cómic
 

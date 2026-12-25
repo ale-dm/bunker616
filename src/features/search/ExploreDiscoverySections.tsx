@@ -26,6 +26,7 @@ interface Props {
   baseUrl: string;
   characters: readonly ExplorePerson[];
   authors: readonly ExplorePerson[];
+  peopleTruncated: boolean;
   guideGroups: readonly GuideTypeGroup[];
   peopleLoading: boolean;
   guidesLoading: boolean;
@@ -43,6 +44,7 @@ export function ExploreDiscoverySections({
   baseUrl,
   characters,
   authors,
+  peopleTruncated,
   guideGroups,
   peopleLoading,
   guidesLoading,
@@ -128,7 +130,11 @@ export function ExploreDiscoverySections({
                   coverUri={coverUri}
                   size={layout.characterSize}
                   onPress={() => onOpenCharacter(person)}
-                  accessibilityLabel={`${person.name}, ${person.count} ${comicWord}`}
+                  accessibilityLabel={
+                    peopleTruncated
+                      ? person.name
+                      : `${person.name}, ${person.count} ${comicWord}`
+                  }
                 />
               );
             })}
@@ -180,7 +186,7 @@ export function ExploreDiscoverySections({
               <ExploreAuthorPill
                 key={person.key}
                 name={person.name}
-                count={person.count}
+                count={peopleTruncated ? undefined : person.count}
                 onPress={() => onOpenAuthor(person)}
               />
             ))}

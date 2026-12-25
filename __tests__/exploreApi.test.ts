@@ -84,11 +84,12 @@ describe('descubrimiento acotado de Explorar', () => {
       sort: 'createdDate,desc',
     });
     expect(get.mock.calls[3][1].params.page).toBe(3);
+    expect(result.truncated).toBe(true);
     expect(result.characters[0]).toMatchObject({ name: 'La Zarpa', count: 4 });
     expect(result.authors[0]).toMatchObject({ name: 'Ana Rius', count: 4 });
   });
 
-  it('para antes si la última página llega marcada como last', async () => {
+  it('marca la muestra como completa si la última página llega antes del tope', async () => {
     const get = jest.fn(async (_url: string, config: { params: { page: number; size: number } }) => ({
       data:
         config.params.page === 0
@@ -106,6 +107,7 @@ describe('descubrimiento acotado de Explorar', () => {
     }));
     const result = await fetchExplorePeople({ get } as never);
     expect(get).toHaveBeenCalledTimes(2);
+    expect(result.truncated).toBe(false);
     expect(result.characters[0].count).toBe(1);
   });
 

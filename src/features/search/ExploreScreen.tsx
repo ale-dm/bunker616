@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   RefreshControl,
@@ -35,13 +35,9 @@ import {
   getSearchHistory,
 } from './searchHistory';
 import {
-  filterBooksByDownloaded,
-  filterSeriesByDownloaded,
-  getDownloadedIds,
   getReadStatusForFilter,
   QUICK_FILTER_OPTIONS,
   QuickFilter,
-  SEARCH_RESULT_LIMIT,
   toggleQuickFilter,
 } from './exploreData';
 import { searchExplore, ExploreSearchData } from './exploreApi';
@@ -53,7 +49,6 @@ import { ExploreResults } from './ExploreResults';
 
 const DEBOUNCE_MS = 300;
 const SEARCH_STALE_TIME_MS = 5 * 60_000;
-const DOWNLOADED_SEARCH_LIMIT = 40;
 
 type ExploreNavigation = CompositeNavigationProp<
   BottomTabNavigationProp<TabParamList, 'ExploreTab'>,
@@ -81,13 +76,10 @@ function SearchIcon({ color }: { color: string }) {
 }
 
 function getFilterHint(filter: QuickFilter): string {
-  if (filter === 'unread') {
-    return 'Escribe para buscar entre lo que no has empezado.';
-  }
   if (filter === 'inprogress') {
     return 'Escribe para buscar lo que tienes a medias.';
   }
-  return 'Escribe para buscar entre tus cómics descargados.';
+  return 'Escribe para buscar entre lo que no has empezado.';
 }
 
 function hasAnyResult(data: ExploreSearchData | undefined): boolean {
@@ -147,12 +139,8 @@ export function ExploreScreen() {
     online && trimmed.length === 0 && filter === '',
   );
 
-  const downloadedIds = useMemo(() => getDownloadedIds(records), [records]);
   const searchEnabled =
-    online &&
-    term.length > 0 &&
-    queryReady &&
-    (filter !== 'downloaded' || records.length > 0);
+    online && term.length > 0 && queryReady && filter !== 'downloaded';
 
   const searchQuery = useQuery({
     queryKey: ['explore', 'search', term, filter],
@@ -161,31 +149,12 @@ export function ExploreScreen() {
         signal,
         readStatus: getReadStatusForFilter(filter),
         includePeopleAndGuides: filter === '',
-        limit:
-          filter === 'downloaded' ? DOWNLOADED_SEARCH_LIMIT : SEARCH_RESULT_LIMIT,
       }),
     enabled: searchEnabled,
     staleTime: SEARCH_STALE_TIME_MS,
     retry: false,
   });
-
-  const searchData = useMemo<ExploreSearchData | undefined>(() => {
-    const data = searchQuery.data;
-    if (!data) {
-      return undefined;
-    }
-    if (filter !== 'downloaded') {
-      return data;
-    }
-    return {
-      ...data,
-      series: filterSeriesByDownloaded(data.series, downloadedIds, SEARCH_RESULT_LIMIT),
-      books: filterBooksByDownloaded(data.books, downloadedIds, SEARCH_RESULT_LIMIT),
-      characters: [],
-      guides: [],
-      authors: [],
-    };
-  }, [searchQuery.data, filter, downloadedIds]);
+  const searchData: ExploreSearchData | undefined = searchQuery.data;
 
   const remember = (value: string) => {
     addSearchTerm(value)
@@ -264,6 +233,10 @@ export function ExploreScreen() {
     : manual
       ? 'No tienes números descargados. Desactiva el modo sin conexión en Ajustes para explorar.'
       : 'No tienes números descargados. Podrás explorar cuando vuelva la conexión con el servidor.';
+  const downloadedEmptyMessage =
+    trimmed && records.length > 0
+      ? `Sin descargas que coincidan con "${trimmed}".`
+      : 'No tienes cómics descargados.';
 
   let content: React.ReactNode;
   if (offline) {
@@ -280,6 +253,15 @@ export function ExploreScreen() {
       <View style={{ paddingHorizontal: layout.screenPadding }}>
         <EmptyState message="No hay ningún servidor activo." />
       </View>
+    );
+  } else if (filter === 'downloaded') {
+    content = (
+      <ExploreOffline
+        records={records}
+        term={trimmed}
+        emptyMessage={downloadedEmptyMessage}
+        onOpenBook={openOfflineBook}
+      />
     );
   } else if (trimmed.length === 0) {
     if (filter !== '') {
@@ -318,6 +300,7 @@ export function ExploreScreen() {
             baseUrl={baseUrl}
             characters={discovery.characters}
             authors={discovery.authors}
+            peopleTruncated={discovery.peopleTruncated}
             guideGroups={discovery.guideGroups}
             peopleLoading={discovery.peopleLoading}
             guidesLoading={discovery.guidesLoading}
@@ -342,12 +325,6 @@ export function ExploreScreen() {
     content = (
       <ActivityIndicator style={styles.loader} color={colors.textHighlight} />
     );
-  } else if (filter === 'downloaded' && records.length === 0) {
-    content = (
-      <View style={{ paddingHorizontal: layout.screenPadding }}>
-        <EmptyState message="No tienes cómics descargados." />
-      </View>
-    );
   } else if (searchQuery.isError && !searchQuery.data) {
     content = (
       <ErrorState
@@ -358,13 +335,7 @@ export function ExploreScreen() {
   } else if (!hasAnyResult(searchData)) {
     content = (
       <View style={{ paddingHorizontal: layout.screenPadding }}>
-        <EmptyState
-          message={
-            filter === 'downloaded'
-              ? `Sin descargas que coincidan con "${term}".`
-              : `Sin resultados para "${term}".`
-          }
-        />
+        <EmptyState message={`Sin resultados para "${term}".`} />
       </View>
     );
   } else {

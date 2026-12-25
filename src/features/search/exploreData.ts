@@ -53,6 +53,11 @@ export interface ExplorePeople {
   authors: ExplorePerson[];
 }
 
+export interface ExplorePeopleSample extends ExplorePeople {
+  /** true si se cortó la muestra y quedan páginas de cómics sin pedir. */
+  truncated: boolean;
+}
+
 // Personajes y autores con más cómics dentro de la muestra acotada de cómics
 // (las primeras páginas que se piden, nunca la biblioteca entera). Cuenta un
 // cómic una sola vez por persona aunque tenga varios papeles.
@@ -235,41 +240,6 @@ export function buildGuideTypeGroups(guides: readonly ReadList[]): GuideTypeGrou
       coverBookIds: entry.coverBookIds,
     };
   });
-}
-
-export interface DownloadedIds {
-  bookIds: Set<string>;
-  seriesIds: Set<string>;
-}
-
-export function getDownloadedIds(records: readonly OfflineBookRecord[]): DownloadedIds {
-  const bookIds = new Set<string>();
-  const seriesIds = new Set<string>();
-  for (const record of records) {
-    if (typeof record?.bookId === 'string' && record.bookId) {
-      bookIds.add(record.bookId);
-    }
-    if (typeof record?.seriesId === 'string' && record.seriesId) {
-      seriesIds.add(record.seriesId);
-    }
-  }
-  return { bookIds, seriesIds };
-}
-
-export function filterBooksByDownloaded<T extends { id: string }>(
-  books: readonly T[],
-  downloaded: DownloadedIds,
-  limit = SEARCH_RESULT_LIMIT,
-): T[] {
-  return books.filter(book => downloaded.bookIds.has(book.id)).slice(0, limit);
-}
-
-export function filterSeriesByDownloaded<T extends { id: string }>(
-  series: readonly T[],
-  downloaded: DownloadedIds,
-  limit = SEARCH_RESULT_LIMIT,
-): T[] {
-  return series.filter(item => downloaded.seriesIds.has(item.id)).slice(0, limit);
 }
 
 export function normalizeSearchText(value: string): string {

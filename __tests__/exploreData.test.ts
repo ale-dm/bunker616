@@ -4,11 +4,8 @@ import {
   buildGuideTypeGroups,
   collectDiscoveryPeople,
   dedupeAuthorNames,
-  filterBooksByDownloaded,
   filterNotableCharacters,
   filterOfflineRecordsByTerm,
-  filterSeriesByDownloaded,
-  getDownloadedIds,
   getGuideCountLabel,
   getReadStatusForFilter,
   matchesOfflineTerm,
@@ -178,29 +175,6 @@ describe('guías por tipo', () => {
 });
 
 describe('descargas en Explorar', () => {
-  it('filtra series y cómics por lo descargado y respeta el límite', () => {
-    const records = [
-      record('b1', { seriesId: 's1' }),
-      record('b2', { seriesId: 's2' }),
-    ];
-    const ids = getDownloadedIds(records);
-    expect(Array.from(ids.bookIds)).toEqual(['b1', 'b2']);
-    expect(Array.from(ids.seriesIds)).toEqual(['s1', 's2']);
-    expect(
-      filterBooksByDownloaded(
-        [{ id: 'b1' }, { id: 'b3' }, { id: 'b2' }],
-        ids,
-        1,
-      ).map(item => item.id),
-    ).toEqual(['b1']);
-    expect(
-      filterSeriesByDownloaded(
-        [{ id: 's1' }, { id: 's3' }, { id: 's2' }],
-        ids,
-      ).map(item => item.id),
-    ).toEqual(['s1', 's2']);
-  });
-
   it('busca en las descargas sin mayúsculas ni tildes y por serie o número', () => {
     const records = [
       record('b1', { title: 'La Zarpa', seriesTitle: 'La Zarpa', number: '2' }),

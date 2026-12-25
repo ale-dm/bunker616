@@ -20,7 +20,7 @@ import {
   DISCOVERY_BOOK_PAGE_SIZE,
   DISCOVERY_GUIDE_MAX_PAGES,
   DISCOVERY_GUIDE_PAGE_SIZE,
-  ExplorePeople,
+  ExplorePeopleSample,
   filterNotableCharacters,
   GuideTypeGroup,
   SEARCH_RESULT_LIMIT,
@@ -45,14 +45,16 @@ export interface ExplorePeopleOptions {
 // Los personajes y autores con más cómics salen de una muestra acotada de
 // cómics (como mucho 4 páginas de 500): Komga no tiene un endpoint que cuente
 // por personaje o autor, y pedir uno a uno sería demasiado. Nunca se descarga
-// la biblioteca entera sin límite.
+// la biblioteca entera sin límite. Si la muestra se corta, `truncated` avisa
+// para no enseñar recuentos falsos.
 export async function fetchExplorePeople(
   api: AxiosInstance,
   options: ExplorePeopleOptions = {},
-): Promise<ExplorePeople> {
+): Promise<ExplorePeopleSample> {
   const pageSize = Math.max(1, options.pageSize ?? DISCOVERY_BOOK_PAGE_SIZE);
   const maxPages = Math.max(1, options.maxPages ?? DISCOVERY_BOOK_MAX_PAGES);
   const books: Book[] = [];
+  let truncated = false;
   for (let page = 0; page < maxPages; page += 1) {
     if (options.signal?.aborted) {
       throw abortError();
@@ -67,8 +69,11 @@ export async function fetchExplorePeople(
     ) {
       break;
     }
+    if (page === maxPages - 1) {
+      truncated = true;
+    }
   }
-  return collectDiscoveryPeople(books);
+  return { ...collectDiscoveryPeople(books), truncated };
 }
 
 // Guías por tipo: se piden como mucho 5 páginas de 100 listas de lectura.
