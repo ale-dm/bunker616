@@ -10,21 +10,52 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 jest.mock('@tanstack/react-query', () => ({
-  useQuery: () => ({ data: undefined, isLoading: false, isError: false, refetch: jest.fn() }),
+  useQuery: () => ({
+    data: undefined,
+    isLoading: false,
+    isError: false,
+    isFetching: false,
+    isRefetching: false,
+    refetch: jest.fn(),
+  }),
 }));
 
 jest.mock('../src/features/auth/AuthContext', () => ({
-  useAuth: () => ({ api: null, credentials: null }),
+  useAuth: () => ({ api: {}, credentials: { baseUrl: 'https://example.test' } }),
+}));
+
+jest.mock('../src/features/offline/offlineMode', () => ({
+  useOfflineState: () => ({ offline: false, manual: false, auto: true }),
+}));
+
+jest.mock('../src/features/offline/useOfflineBook', () => ({
+  useOfflineRecords: () => [],
+}));
+
+jest.mock('../src/features/offline/offlineStore', () => ({
+  localPageUri: () => '',
 }));
 
 jest.mock('../src/features/library/coverStore', () => ({
   seriesCoverUri: () => '',
 }));
 
+jest.mock('../src/features/people/peopleCoverStore', () => ({
+  customPersonCoverUri: () => undefined,
+  personCoverKey: (kind: string, name: string) => `${kind}:${name}`,
+}));
+
 jest.mock('../src/shared/api/komga', () => ({
   bookThumbnailUrl: () => '',
   getSeries: jest.fn(),
   searchBooks: jest.fn(),
+  getReadLists: jest.fn(),
+  getRecentBooksByCreated: jest.fn(),
+  searchReadLists: jest.fn(),
+  searchNotableEntities: jest.fn(),
+  searchAuthors: jest.fn(),
+  isNotFoundError: jest.fn(() => false),
+  isUnsupportedConditionError: jest.fn(() => false),
 }));
 
 jest.mock('../src/features/search/searchHistory', () => ({
@@ -42,15 +73,16 @@ jest.mock('../src/shared/components', () => {
     EmptyState: ({ message }: { message: string }) => mockReact.createElement(MockText, null, message),
     ErrorState: () => null,
     CoverImage: () => null,
+    TabPills: () => null,
   };
 });
 
 jest.mock('../src/shared/theme', () => {
   const { darkColors } = require('../src/shared/theme/colors');
   const { typography } = require('../src/shared/theme/typography');
-  const { radii, spacing } = require('../src/shared/theme/spacing');
+  const { radii, spacing, layout } = require('../src/shared/theme/spacing');
   return {
-    useTheme: () => ({ colors: darkColors, spacing, radii, typography, isDark: true }),
+    useTheme: () => ({ colors: darkColors, spacing, radii, layout, typography, isDark: true }),
   };
 });
 
@@ -58,33 +90,37 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-import { SearchScreen } from '../src/features/search/SearchScreen';
+import { ExploreScreen } from '../src/features/search/ExploreScreen';
 
-async function renderSearch() {
+async function renderExplore() {
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
-    tree = renderer.create(<SearchScreen />);
+    tree = renderer.create(<ExploreScreen />);
   });
   return tree;
 }
 
-describe('buscador en el Stack y en la pestaña Explorar', () => {
+describe('Explorar en el Stack y en la pestaña', () => {
   afterEach(() => {
     mockRouteName = 'Search';
   });
 
   it('en el Stack muestra «Volver» y enfoca el campo al abrirse', async () => {
     mockRouteName = 'Search';
-    const tree = await renderSearch();
-    expect(tree.root.findAllByType(Text).filter(node => node.props.children === '‹ Volver')).toHaveLength(1);
+    const tree = await renderExplore();
+    expect(
+      tree.root.findAllByType(Text).filter(node => node.props.children === '‹ Volver'),
+    ).toHaveLength(1);
     expect(tree.root.findByType(TextInput).props.autoFocus).toBe(true);
     act(() => tree.unmount());
   });
 
   it('como pestaña Explorar no muestra «Volver» ni enfoca el teclado solo', async () => {
     mockRouteName = 'ExploreTab';
-    const tree = await renderSearch();
-    expect(tree.root.findAllByType(Text).filter(node => node.props.children === '‹ Volver')).toHaveLength(0);
+    const tree = await renderExplore();
+    expect(
+      tree.root.findAllByType(Text).filter(node => node.props.children === '‹ Volver'),
+    ).toHaveLength(0);
     expect(tree.root.findByType(TextInput).props.autoFocus).toBe(false);
     act(() => tree.unmount());
   });

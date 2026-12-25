@@ -8,7 +8,7 @@ let mockDark = true;
 
 jest.mock('../src/features/home/HomeScreen', () => ({ HomeScreen: () => null }));
 jest.mock('../src/features/library/LibraryScreen', () => ({ LibraryScreen: () => null }));
-jest.mock('../src/features/search/SearchScreen', () => ({ SearchScreen: () => null }));
+jest.mock('../src/features/search/ExploreScreen', () => ({ ExploreScreen: () => null }));
 jest.mock('../src/features/settings/SettingsScreen', () => ({ SettingsScreen: () => null }));
 jest.mock('../src/navigation/TabIcon', () => ({ TabIcon: () => null }));
 
@@ -45,7 +45,7 @@ jest.mock('../src/shared/theme', () => {
 });
 
 import { Tabs } from '../src/navigation/Tabs';
-import { SearchScreen } from '../src/features/search/SearchScreen';
+import { ExploreScreen } from '../src/features/search/ExploreScreen';
 import { darkColors, lightColors } from '../src/shared/theme/colors';
 
 function renderTabs() {
@@ -63,11 +63,11 @@ describe('barra inferior', () => {
     mockDark = true;
   });
 
-  it('tiene cuatro pestañas en orden y Explorar abre el buscador actual', () => {
+  it('tiene cuatro pestañas en orden y Explorar abre la pantalla Explorar', () => {
     const tree = renderTabs();
     expect(mockScreens.map(screen => screen.name)).toEqual(['HomeTab', 'ExploreTab', 'LibraryTab', 'SettingsTab']);
     expect(mockScreens.map(screen => screen.options.title)).toEqual(['Inicio', 'Explorar', 'Biblioteca', 'Ajustes']);
-    expect(mockScreens[1].component).toBe(SearchScreen);
+    expect(mockScreens[1].component).toBe(ExploreScreen);
     expect(mockScreenOptions.tabBarAllowFontScaling).toBe(false);
     expect(mockScreenOptions.tabBarHideOnKeyboard).toBe(true);
     act(() => tree.unmount());

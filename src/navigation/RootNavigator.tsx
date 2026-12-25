@@ -11,7 +11,7 @@ import { CollectionScreen } from '@features/collections/CollectionScreen';
 import { CharacterScreen } from '@features/people/CharacterScreen';
 import { AuthorScreen } from '@features/people/AuthorScreen';
 import { ReaderScreen } from '@features/reader/ReaderScreen';
-import { SearchScreen } from '@features/search/SearchScreen';
+import { ExploreScreen } from '@features/search/ExploreScreen';
 import { ServersScreen } from '@features/settings/ServersScreen';
 import { ReadingSettingsScreen } from '@features/settings/ReadingSettingsScreen';
 import { AppearanceSettingsScreen } from '@features/settings/AppearanceSettingsScreen';
@@ -83,7 +83,7 @@ export function RootNavigator() {
           <Stack.Screen name="Collection" component={CollectionScreen} />
           <Stack.Screen name="Character" component={CharacterScreen} />
           <Stack.Screen name="Author" component={AuthorScreen} />
-          <Stack.Screen name="Search" component={SearchScreen} />
+          <Stack.Screen name="Search" component={ExploreScreen} />
           <Stack.Screen name="Reader" component={ReaderScreen} />
           <Stack.Screen name="AddServer" options={{ presentation: 'modal' }}>
             {({ navigation, route }) => (

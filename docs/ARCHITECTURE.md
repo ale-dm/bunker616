@@ -28,7 +28,7 @@ src/
     series/             # detalle de serie, notas, acciones sobre la serie
     people/             # página de personaje y de autor, imagen elegida
     reader/             # lector paginado/webtoon, zoom, ajustes, progreso
-    search/             # búsqueda global e historial
+    search/             # Explorar: descubrimiento, búsqueda global e historial
     offline/            # descargas, almacenamiento local y modo sin conexión
     sync/               # cola de progreso pendiente de sincronizar
     history/            # estadísticas y registro de lectura
@@ -88,10 +88,10 @@ solo cuando lo usen 2+ sitios" ya evita la duplicación sin la ceremonia extra.
 RootNavigator (Stack)
  ├─ Tabs (Bottom Tabs, barra opaca con degradado o blanca con línea)
  │   ├─ HomeTab    → HomeScreen
- │   ├─ ExploreTab → SearchScreen (buscador actual hasta #122)
+ │   ├─ ExploreTab → ExploreScreen
  │   ├─ LibraryTab → LibraryScreen
  │   └─ SettingsTab → SettingsScreen
- ├─ Search     (búsqueda global con «Volver» y foco; Inicio ya no lleva botón Buscar)
+ ├─ Search     (la misma Explorar desde el Stack, con «Volver» y foco; Inicio ya no lleva botón Buscar)
  ├─ AddServer  (añadir/editar servidor)
  ├─ SettingsServers / SettingsReading / SettingsAppearance / SettingsOffline
  │           / SettingsData / SettingsSecurity / SettingsAbout (subpantallas)
@@ -99,8 +99,8 @@ RootNavigator (Stack)
  ├─ Comic      (push desde Home/Library/Serie/Guía/Descargas, ficha de un cómic)
  ├─ Guide      (push desde Home/Library, una guía de lectura)
  ├─ Collection (push desde Library, una colección de Komga)
- ├─ Character  (personaje, equipo o lugar: desde ficha, serie o Explorar #122)
- ├─ Author     (autor: desde ficha, serie o Explorar #122)
+ ├─ Character  (personaje, equipo o lugar: desde ficha, serie o Explorar)
+ ├─ Author     (autor: desde ficha, serie o Explorar)
  └─ Reader     (push desde Home/Serie/Guía/Comic, pantalla completa)
 ```
 

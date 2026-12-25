@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { HomeScreen } from '@features/home/HomeScreen';
 import { LibraryScreen } from '@features/library/LibraryScreen';
-import { SearchScreen } from '@features/search/SearchScreen';
+import { ExploreScreen } from '@features/search/ExploreScreen';
 import { SettingsScreen } from '@features/settings/SettingsScreen';
 import { useTheme } from '@shared/theme';
 import { TabParamList } from './types';
@@ -70,7 +70,7 @@ export function Tabs() {
       />
       <Tab.Screen
         name="ExploreTab"
-        component={SearchScreen}
+        component={ExploreScreen}
         options={{
           title: 'Explorar',
           tabBarIcon: ExploreTabIcon,
