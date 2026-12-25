@@ -758,11 +758,29 @@ export function ComicScreen({ route, navigation }: Props) {
                     Autores
                   </Text>
                   {authors.map(group => (
-                    <Text
+                    <View
                       key={group.role}
-                      style={[typography.body, { color: colors.text, marginTop: spacing.xs }]}>
-                      {group.role ? `${group.role}: ${group.names.join(', ')}` : group.names.join(', ')}
-                    </Text>
+                      style={[styles.authorLine, { marginTop: spacing.xs }]}>
+                      {!!group.role && (
+                        <Text style={[typography.body, { color: colors.text }]}>
+                          {`${group.role}: `}
+                        </Text>
+                      )}
+                      {group.names.map((name, index) => (
+                        <React.Fragment key={name}>
+                          {index > 0 && (
+                            <Text style={[typography.body, { color: colors.text }]}>, </Text>
+                          )}
+                          <TouchableOpacity
+                            accessibilityRole="button"
+                            accessibilityLabel={`Ver autor ${name}`}
+                            onPress={() => navigation.navigate('Author', { name })}
+                            hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}>
+                            <Text style={[typography.body, { color: colors.text }]}>{name}</Text>
+                          </TouchableOpacity>
+                        </React.Fragment>
+                      ))}
+                    </View>
                   ))}
                 </View>
               )}
@@ -924,6 +942,13 @@ export function ComicScreen({ route, navigation }: Props) {
                           name={entity.name}
                           size={layout.characterSmallSize}
                           showName
+                          onPress={() =>
+                            navigation.navigate('Character', {
+                              name: entity.name,
+                              kind: entity.kind,
+                            })
+                          }
+                          accessibilityLabel={`Ver personaje ${entity.name}`}
                         />
                       </View>
                     ))}
@@ -1020,6 +1045,7 @@ const styles = StyleSheet.create({
   actionItem: { alignItems: 'center', justifyContent: 'center', marginHorizontal: 18 },
   actionLabel: { marginTop: 4, textAlign: 'center' },
   flex: { flex: 1 },
+  authorLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
   seriesCard: { flexDirection: 'row', alignItems: 'center' },
   seriesCover: { width: 56, aspectRatio: 2 / 3, overflow: 'hidden' },
   guideRow: {

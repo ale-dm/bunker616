@@ -26,6 +26,7 @@ src/
     collections/        # colecciones de Komga y sus series
     comic/              # ficha de un cómic: portada, acciones, pestañas
     series/             # detalle de serie, notas, acciones sobre la serie
+    people/             # página de personaje y de autor, imagen elegida
     reader/             # lector paginado/webtoon, zoom, ajustes, progreso
     search/             # búsqueda global e historial
     offline/            # descargas, almacenamiento local y modo sin conexión
@@ -98,9 +99,11 @@ RootNavigator (Stack)
  ├─ Comic      (push desde Home/Library/Serie/Guía/Descargas, ficha de un cómic)
  ├─ Guide      (push desde Home/Library, una guía de lectura)
  ├─ Collection (push desde Library, una colección de Komga)
+ ├─ Character  (personaje, equipo o lugar: desde ficha, serie o Explorar #122)
+ ├─ Author     (autor: desde ficha, serie o Explorar #122)
  └─ Reader     (push desde Home/Serie/Guía/Comic, pantalla completa)
 ```
 
-`Series`, `Comic`, `Guide`, `Collection` y `Reader` viven en el Stack raíz, no dentro de los Tabs, para que
+`Series`, `Comic`, `Guide`, `Collection`, `Character`, `Author` y `Reader` viven en el Stack raíz, no dentro de los Tabs, para que
 ocupen toda la pantalla (sin la barra de tabs) y se abran con la animación de
 "push" nativa habitual al entrar a un detalle o al lector.

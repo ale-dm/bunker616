@@ -8,6 +8,8 @@ import { SeriesScreen } from '@features/series/SeriesScreen';
 import { ComicScreen } from '@features/comic/ComicScreen';
 import { GuideScreen } from '@features/guides/GuideScreen';
 import { CollectionScreen } from '@features/collections/CollectionScreen';
+import { CharacterScreen } from '@features/people/CharacterScreen';
+import { AuthorScreen } from '@features/people/AuthorScreen';
 import { ReaderScreen } from '@features/reader/ReaderScreen';
 import { SearchScreen } from '@features/search/SearchScreen';
 import { ServersScreen } from '@features/settings/ServersScreen';
@@ -79,6 +81,8 @@ export function RootNavigator() {
           <Stack.Screen name="Comic" component={ComicScreen} />
           <Stack.Screen name="Guide" component={GuideScreen} />
           <Stack.Screen name="Collection" component={CollectionScreen} />
+          <Stack.Screen name="Character" component={CharacterScreen} />
+          <Stack.Screen name="Author" component={AuthorScreen} />
           <Stack.Screen name="Search" component={SearchScreen} />
           <Stack.Screen name="Reader" component={ReaderScreen} />
           <Stack.Screen name="AddServer" options={{ presentation: 'modal' }}>

@@ -68,19 +68,28 @@ export async function getReadLists(
   api: AxiosInstance,
   page = 0,
   size = 100,
+  signal?: AbortSignal,
 ): Promise<Page<ReadList>> {
   const { data } = await api.get<Page<ReadList>>('/api/v1/readlists', {
     params: { page, size },
+    ...(signal ? { signal } : {}),
   });
   return toPage(data);
 }
 
-export async function getAllReadLists(api: AxiosInstance, pageSize = 100): Promise<ReadList[]> {
+export async function getAllReadLists(
+  api: AxiosInstance,
+  pageSize = 100,
+  signal?: AbortSignal,
+): Promise<ReadList[]> {
   const lists: ReadList[] = [];
   let page = 0;
   let totalPages = 1;
   while (page < totalPages) {
-    const result = await getReadLists(api, page, pageSize);
+    if (signal?.aborted) {
+      throw abortError();
+    }
+    const result = await getReadLists(api, page, pageSize, signal);
     lists.push(...result.content);
     totalPages = result.totalPages || page + 1;
     if (result.content.length === 0) {
@@ -282,6 +291,154 @@ export async function getRecentBooksByCreated(
 export async function searchBooks(api: AxiosInstance, term: string, size = 20): Promise<Page<Book>> {
   const { data } = await api.get<Page<Book>>('/api/v1/books', { params: { search: term, size } });
   return toPage(data);
+}
+
+// Condiciones de POST /api/v1/books/list y /api/v1/series/list (Komga 1.19+;
+// notableEntity necesita 1.29). Se construyen aquí para que las pantallas no
+// repitan la forma del cuerpo.
+export type SearchCondition = Record<string, unknown>;
+
+export function buildNotableEntityCondition(name: string, kind = 'character'): SearchCondition {
+  return { notableEntity: { operator: 'is', value: { kind, name } } };
+}
+
+// Sin rol, Komga busca al autor en cualquier papel (guion, dibujo, tinta…)
+// y devuelve cada cómic una sola vez aunque tenga varios.
+export function buildAuthorCondition(name: string, role?: string): SearchCondition {
+  return {
+    author: {
+      operator: 'is',
+      value: { name, ...(role ? { role } : {}) },
+    },
+  };
+}
+
+export function buildReadStatusCondition(
+  status: 'READ' | 'UNREAD' | 'IN_PROGRESS',
+): SearchCondition {
+  return { readStatus: { operator: 'is', value: status } };
+}
+
+export function combineConditions(conditions: readonly SearchCondition[]): SearchCondition {
+  if (conditions.length === 1) {
+    return conditions[0];
+  }
+  return { allOf: [...conditions] };
+}
+
+export interface ConditionPageOptions {
+  page?: number;
+  size?: number;
+  sort?: string;
+  signal?: AbortSignal;
+}
+
+export function isUnsupportedConditionError(error: unknown): boolean {
+  return isAxiosError(error) && error.response?.status === 400;
+}
+
+function abortError(): Error {
+  const error = new Error('Consulta cancelada');
+  error.name = 'AbortError';
+  return error;
+}
+
+export async function listBooksByCondition(
+  api: AxiosInstance,
+  condition: SearchCondition,
+  opts: ConditionPageOptions = {},
+): Promise<Page<Book>> {
+  if (opts.signal?.aborted) {
+    throw abortError();
+  }
+  const { data } = await api.post<Page<Book>>(
+    '/api/v1/books/list',
+    { condition },
+    {
+      params: {
+        page: opts.page ?? 0,
+        size: opts.size ?? 24,
+        ...(opts.sort ? { sort: opts.sort } : {}),
+      },
+      ...(opts.signal ? { signal: opts.signal } : {}),
+    },
+  );
+  return toPage(data);
+}
+
+export async function listSeriesByCondition(
+  api: AxiosInstance,
+  condition: SearchCondition,
+  opts: ConditionPageOptions = {},
+): Promise<Page<Series>> {
+  if (opts.signal?.aborted) {
+    throw abortError();
+  }
+  const { data } = await api.post<Page<Series>>(
+    '/api/v1/series/list',
+    { condition },
+    {
+      params: {
+        page: opts.page ?? 0,
+        size: opts.size ?? 100,
+        ...(opts.sort ? { sort: opts.sort } : {}),
+      },
+      ...(opts.signal ? { signal: opts.signal } : {}),
+    },
+  );
+  return toPage(data);
+}
+
+export async function getAllBooksByCondition(
+  api: AxiosInstance,
+  condition: SearchCondition,
+  opts: { pageSize?: number; sort?: string; signal?: AbortSignal } = {},
+): Promise<Book[]> {
+  const pageSize = opts.pageSize ?? 500;
+  const books: Book[] = [];
+  let page = 0;
+  let totalPages = 1;
+  while (page < totalPages) {
+    const result = await listBooksByCondition(api, condition, {
+      page,
+      size: pageSize,
+      sort: opts.sort,
+      signal: opts.signal,
+    });
+    books.push(...result.content);
+    totalPages = result.totalPages || page + 1;
+    if (result.content.length === 0 || result.last) {
+      break;
+    }
+    page += 1;
+  }
+  return books;
+}
+
+export async function getAllSeriesByCondition(
+  api: AxiosInstance,
+  condition: SearchCondition,
+  opts: { pageSize?: number; sort?: string; signal?: AbortSignal } = {},
+): Promise<Series[]> {
+  const pageSize = opts.pageSize ?? 500;
+  const series: Series[] = [];
+  let page = 0;
+  let totalPages = 1;
+  while (page < totalPages) {
+    const result = await listSeriesByCondition(api, condition, {
+      page,
+      size: pageSize,
+      sort: opts.sort,
+      signal: opts.signal,
+    });
+    series.push(...result.content);
+    totalPages = result.totalPages || page + 1;
+    if (result.content.length === 0 || result.last) {
+      break;
+    }
+    page += 1;
+  }
+  return series;
 }
 
 export async function getBook(

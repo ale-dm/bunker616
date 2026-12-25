@@ -23,7 +23,7 @@ Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con Re
 ### Ficha de un cómic
 
 - Tocar cualquier portada o fila de un cómic (fuera de «Sigue leyendo», que abre el lector) abre su ficha: portada con progreso y la anterior/siguiente de la serie deslizando o tocando, título, fecha, páginas, sinopsis desplegable, «Seguir por la página N», marcar leído/no leído y descargar o borrar la descarga.
-- Pestañas **Detalles** (autores, edición y serie completa), **Guías** (en cuáles está y su puesto), **Más así** (del mismo autor) y, en un tomo, **Dentro** (personajes y números que contiene); las que no tienen datos no aparecen.
+- Pestañas **Detalles** (autores, edición y serie completa), **Guías** (en cuáles está y su puesto), **Más así** (del mismo autor) y, en un tomo, **Dentro** (personajes y números que contiene); las que no tienen datos no aparecen. Los personajes de «Salen» y los autores llevan a sus páginas.
 - Sin conexión funciona con el cómic descargado (leer, progreso pendiente y borrar descarga).
 
 ### Biblioteca
@@ -38,10 +38,16 @@ Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con Re
 ### Series
 
 - Ficha nueva con portada centrada y bandas, título, años, cuántos tiene y cuántos leídos, «Seguir leyendo» al cómic que toca y «Siguiendo» (el favorito de siempre).
-- Pestañas «Tomos», «Números» o «Cómics» según lo que haya, «Guías» (solo si Komga tiene guías con algún cómic de la serie) y «Detalles», con cuadrícula o lista; en la cuadrícula cada cómic lleva visto, progreso y «Vas por aquí» en el actual, y en una serie larga se salta a él al entrar.
+- Pestañas «Tomos», «Números» o «Cómics» según lo que haya, «Personajes» (solo si Komga tiene `notableEntities` en sus cómics), «Guías» (solo si Komga tiene guías con algún cómic de la serie) y «Detalles», con cuadrícula o lista; en la cuadrícula cada cómic lleva visto, progreso y «Vas por aquí» en el actual, y en una serie larga se salta a él al entrar. Los personajes y autores abren sus páginas.
 - Ordenar por número o fecha, filtrar por estado, notas propias, sinopsis, géneros y autores; compartir, añadir a lista, cambiar o quitar la portada propia, marcar la serie como leída o sin leer y descargar la serie completa (o cancelar la descarga).
 - Descargas automáticas por serie: mantiene descargados los siguientes números sin leer tras el último leído o en curso y borra solo los ya leídos que descargó ella, conservando el último leído.
 - Sin conexión se muestran los números descargados de la serie.
+
+### Personajes y autores
+
+- La página de un personaje o de un autor reúne todos sus cómics, de cualquier serie, ordenados por fecha: imagen circular (la portada de su primer cómic o una elegida desde ⋯), nombre, «Sale en N cómics · M leídos» / «Ha hecho N cómics · M leídos», guías de lectura (solo en personajes), sus series y «También sale en» / «Sus cómics».
+- Los cómics cargan por partes al desplazar; si falla la primera carga deja reintentar, si falla al refrescar se quedan los que había y sin conexión explica que no se pueden ver (sin error). Con un Komga anterior a 1.29 o sin personajes apuntados no aparece nada de personajes y no da error; cuando el autor tiene varios papeles sale una sola vez.
+- La imagen elegida se guarda en el móvil en `bunker616.customPeopleCovers` y entra en la copia de seguridad.
 
 ### Lector
 
@@ -62,7 +68,7 @@ Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con Re
 
 - Tema del sistema, claro u oscuro y dirección de lectura por defecto.
 - Estadísticas: páginas hoy, racha, últimos 7 días y sesiones de lectura.
-- Exportar e importar copia de seguridad de ajustes, marcadores, favoritos, listas y notas.
+- Exportar e importar copia de seguridad de ajustes, marcadores, favoritos, listas, notas e imágenes elegidas de personajes y autores.
 - Gestión de descargas, descarga automática (cuántos números y solo wifi), cambio automático al modo sin conexión, caché de precarga y servidores.
 
 ## Stack

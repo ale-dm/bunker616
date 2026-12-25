@@ -544,6 +544,12 @@ describe('ComicScreen', () => {
     expect(content).toContain('Números americanos');
     expect(content).toContain('#7 El precio');
 
+    act(() => findPressable(tree, 'Ver personaje La Zarpa')!.props.onPress());
+    expect(navigation.navigate).toHaveBeenCalledWith('Character', {
+      name: 'La Zarpa',
+      kind: 'character',
+    });
+
     act(() => findPressable(tree, 'Guías')!.props.onPress());
     expect(texts(tree)).toContain('La noche sin luz');
     expect(texts(tree)).toContain('Evento · 2 de 3');
@@ -567,6 +573,8 @@ describe('ComicScreen', () => {
       seriesId: 's1',
       title: 'La Zarpa',
     });
+    act(() => findPressable(tree, 'Ver autor Ana Rius')!.props.onPress());
+    expect(navigation.navigate).toHaveBeenCalledWith('Author', { name: 'Ana Rius' });
     act(() => tree.unmount());
   });
 

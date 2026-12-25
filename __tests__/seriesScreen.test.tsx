@@ -400,6 +400,35 @@ describe('SeriesScreen', () => {
     act(() => comics.tree.unmount());
   });
 
+  it('muestra Personajes si los cómics los traen y lleva a la página del personaje y del autor', async () => {
+    const book = makeBook('b1', 1, {
+      metadata: {
+        ...makeBook('b1', 1).metadata,
+        notableEntities: [{ kind: 'team', name: 'La Zarpa' }],
+        authors: [{ name: 'Ana Rius', role: 'writer' }],
+      },
+    });
+    setSeriesQueries(makeSeries({ booksCount: 1, booksReadCount: 0 }), [book]);
+    const { tree, navigation } = await renderSeries();
+
+    expect(findPressable(tree, 'Personajes')).toBeDefined();
+    act(() => findPressable(tree, 'Personajes')!.props.onPress());
+    const character = findPressable(tree, 'Ver personaje La Zarpa');
+    expect(character).toBeDefined();
+    act(() => character!.props.onPress());
+    expect(navigation.navigate).toHaveBeenCalledWith('Character', {
+      name: 'La Zarpa',
+      kind: 'team',
+    });
+
+    act(() => findPressable(tree, 'Detalles')!.props.onPress());
+    const author = findPressable(tree, 'Ver autor Ana Rius');
+    expect(author).toBeDefined();
+    act(() => author!.props.onPress());
+    expect(navigation.navigate).toHaveBeenCalledWith('Author', { name: 'Ana Rius' });
+    act(() => tree.unmount());
+  });
+
   it('señala cuál toca ahora y se desplaza a él en cuadrícula y en lista', async () => {
     const books = makeBooks(30);
     books[14] = makeBook('b15', 15, {
