@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -39,6 +39,7 @@ import {
   getSeriesUnreadLabel,
 } from '@shared/utils/coverCardData';
 import { SeriesListItem } from './components/SeriesListItem';
+import { LIBRARY_SORT_OPTIONS } from './sortOptions';
 
 const PAGE_SIZE = 24;
 const VIEW_MODE_KEY = 'bunker616.libraryViewMode';
@@ -52,12 +53,6 @@ const SECTION_OPTIONS: { value: LibrarySection; label: string }[] = [
   { value: 'guias', label: 'Guías' },
   { value: 'colecciones', label: 'Colecciones' },
   { value: 'descargas', label: 'Descargas' },
-];
-
-const SORT_OPTIONS: { value: SeriesSort; label: string }[] = [
-  { value: 'title', label: 'Título' },
-  { value: 'recent', label: 'Recientes' },
-  { value: 'modified', label: 'Actualizadas' },
 ];
 
 type ReadFilter = 'all' | 'UNREAD' | 'IN_PROGRESS' | 'READ';
@@ -88,6 +83,12 @@ export function LibraryScreen({ navigation, route }: LibraryScreenProps) {
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [section, setSection] = useState<LibrarySection>('biblioteca');
   const queryClient = useQueryClient();
+  const seriesQueryKey = useMemo(
+    () => ['series', libraryId, search.trim(), sort, readFilter],
+    [libraryId, search, sort, readFilter],
+  );
+  const seriesQueryKeyRef = useRef(seriesQueryKey);
+  seriesQueryKeyRef.current = seriesQueryKey;
 
   useEffect(() => {
     const requested = route.params?.section;
@@ -110,6 +111,12 @@ export function LibraryScreen({ navigation, route }: LibraryScreenProps) {
           queryClient.invalidateQueries({ queryKey: ['readlist'] });
           queryClient.invalidateQueries({ queryKey: ['collections'] });
           queryClient.invalidateQueries({ queryKey: ['reader', 'next'] });
+          // La fecha de última lectura cambia al leer: solo refresca la lista
+          // actual cuando ese es el orden elegido, y no todas las series.
+          const key = seriesQueryKeyRef.current;
+          if (key[3] === 'readDate') {
+            queryClient.invalidateQueries({ queryKey: key });
+          }
         }
       };
       refreshLibrary().catch(() => undefined);
@@ -141,7 +148,7 @@ export function LibraryScreen({ navigation, route }: LibraryScreenProps) {
 
 
   const seriesQuery = useInfiniteQuery({
-    queryKey: ['series', libraryId, search.trim(), sort, readFilter],
+    queryKey: seriesQueryKey,
     queryFn: ({ pageParam = 0 }) =>
       getSeries(api!, {
         libraryId,
@@ -296,17 +303,20 @@ export function LibraryScreen({ navigation, route }: LibraryScreenProps) {
           styles.sortRow,
           { paddingHorizontal: layout.screenPadding, marginTop: spacing.sm, justifyContent: 'space-between' },
         ]}>
-        <View style={styles.sortRow}>
+        <View style={styles.sortOptions}>
           <Text style={[typography.footnote, { color: colors.secondaryLabel, marginRight: spacing.sm }]}>
             Ordenar:
           </Text>
-          {SORT_OPTIONS.map(option => {
+          {LIBRARY_SORT_OPTIONS.map(option => {
             const active = sort === option.value;
             return (
-              <TouchableOpacity accessibilityRole="button"
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={option.label}
+                accessibilityState={{ selected: active }}
                 key={option.value}
                 onPress={() => setSort(option.value)}
-                style={{ marginRight: spacing.md }}>
+                style={{ marginRight: spacing.md, marginBottom: spacing.xs }}>
                 <Text
                   style={[
                     active ? typography.metaStrong : typography.footnote,
@@ -318,7 +328,7 @@ export function LibraryScreen({ navigation, route }: LibraryScreenProps) {
             );
           })}
         </View>
-        <View style={styles.sortRow}>
+        <View style={[styles.sortActions, { marginLeft: spacing.sm }]}>
           <TouchableOpacity
             onPress={() => setFavoritesOnly(v => !v)}
             accessibilityRole="button"
@@ -416,6 +426,8 @@ const styles = StyleSheet.create({
   searchRow: { flexDirection: 'row', alignItems: 'center' },
   search: { paddingHorizontal: 14, paddingVertical: 10 },
   sortRow: { flexDirection: 'row', alignItems: 'center' },
+  sortOptions: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
+  sortActions: { flexDirection: 'row', alignItems: 'center', flexShrink: 0 },
   libraryChips: { flexDirection: 'row', flexWrap: 'wrap' },
   row: { justifyContent: 'space-between' },
   gridCard: { marginBottom: 18 },

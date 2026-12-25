@@ -2,6 +2,14 @@
 
 Cambios por fecha, lo más nuevo arriba. Lo publicado en cada versión está en las [Releases](https://github.com/ale-dm/bunker616/releases).
 
+## 2026-12-25 (ordenar la Biblioteca)
+
+- La pestaña Series de Biblioteca permite ordenar por «Última lectura» (la fecha de última lectura del usuario en Komga) y renombra «Recientes» a «Llegada», que sigue ordenando por fecha de creación; «Título» y «Actualizadas» no cambian (#78). La petición a Komga envía `sort=readDate,desc` para Última lectura y conserva `createdDate,desc` para Llegada, también en Inicio.
+- La lista de órdenes queda reutilizable en `LIBRARY_SORT_OPTIONS` (`src/features/library/sortOptions.ts`, valor y texto) para la Biblioteca nueva (#120). En móvil estrecho, las opciones saltan de línea sin cortarse ni mover ★ ni «Ver en lista», y cada botón expone `accessibilityState.selected`; los colores y espaciados salen de `useTheme()`.
+- Al volver a la pestaña con orden «Última lectura», se envía antes el progreso pendiente y se invalida solo la consulta actual `['series', biblioteca, búsqueda, orden, filtro]`, para que la serie leída cambie de sitio; con los demás órdenes no se recarga de más y no se invalidan las fichas de serie.
+- Tests nuevos en `__tests__/librarySort.test.tsx` (órdenes y textos, botón activo, combinación con biblioteca/búsqueda/filtro y paginación, petición de `readDate,desc`, invalidación solo con Última lectura) y en `__tests__/seriesApi.test.ts` (traducción de los cuatro órdenes y Recientes intacto para Inicio). `nice -n 19 npm run check -- --maxWorkers=2` en verde: tipos, lint sin errores (quedan 71 avisos antiguos) y 364 tests.
+- En [SIGUIENTES_PASOS.md](SIGUIENTES_PASOS.md) se borra la fila de #78 y se apunta la pieza para #120; en [README.md](../README.md) se actualizan los órdenes de Biblioteca y en [TAREAS.md](planificacion/TAREAS.md) queda la prueba manual T-17. No cambia ninguna clave `bunker616.*`, ni Inicio, ni dependencias o código nativo.
+
 ## 2026-12-25 (skills `apk` y `paquete`, y repaso de las demás)
 
 - `/apk` da el APK de prueba y qué mirar en el móvil; `release` queda solo para publicar versiones.

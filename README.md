@@ -28,7 +28,7 @@ Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con Re
 
 ### Biblioteca
 
-- Pestañas por biblioteca con su progreso de lectura, buscador y orden por título, recientes o actualizadas.
+- Pestañas por biblioteca con su progreso de lectura, buscador y orden por título, llegada, última lectura o actualizadas.
 - **Guías de lectura** y **colecciones** de Komga (solo lectura): una guía muestra su progreso, «Seguir por el N» y los cómics en orden para leer sagas; las colecciones agrupan series.
 - Favoritos y **Mis listas** personalizadas, que viven solo en el móvil y comparten sitio con las guías.
 - Vista de cuadrícula o lista, con columnas adaptadas al ancho de pantalla.
