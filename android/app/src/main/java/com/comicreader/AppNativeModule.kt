@@ -13,6 +13,7 @@ import android.view.WindowManager
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
@@ -149,6 +150,50 @@ class AppNativeModule(private val reactContext: ReactApplicationContext) :
         }
       } catch (error: Exception) {
         promise.reject("edge_color_failed", "No se pudo analizar la imagen")
+      }
+    }
+  }
+
+  /**
+   * Devuelve el rectángulo de contenido de una página en fracciones (0 a 1)
+   * como { left, top, right, bottom }, o null si no se puede leer o no hay
+   * márgenes uniformes que recortar. El bitmap se reduce y todo corre fuera
+   * del hilo de UI; nunca registra la dirección ni la cabecera.
+   */
+  @ReactMethod
+  fun getPageMargins(source: String, authorization: String, promise: Promise) {
+    imageExecutor.execute {
+      try {
+        val bitmap =
+            PageBitmap.loadReduced(
+                source,
+                authorization,
+                PageBitmap.MARGIN_ANALYSIS_SIDE,
+                reactContext,
+            )
+        if (bitmap == null) {
+          promise.resolve(null)
+          return@execute
+        }
+        try {
+          val rect = PageBitmap.contentRect(bitmap)
+          if (rect == null) {
+            promise.resolve(null)
+          } else {
+            val map =
+                Arguments.createMap().apply {
+                  putDouble("left", rect.left)
+                  putDouble("top", rect.top)
+                  putDouble("right", rect.right)
+                  putDouble("bottom", rect.bottom)
+                }
+            promise.resolve(map)
+          }
+        } finally {
+          bitmap.recycle()
+        }
+      } catch (error: Exception) {
+        promise.reject("margins_failed", "No se pudo analizar la imagen")
       }
     }
   }
