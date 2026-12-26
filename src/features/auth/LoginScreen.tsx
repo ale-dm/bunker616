@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { useAuth } from './AuthContext';
+import { ScreenBackground } from '@shared/components';
 import { useTheme } from '@shared/theme';
 
 interface Props {
@@ -56,11 +57,12 @@ export function LoginScreen({ onSuccess, editingServer, reason }: Props) {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={[styles.flex, { backgroundColor: colors.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={[styles.container, { padding: spacing.xl }]}>
-        <Text style={[typography.largeTitle, { color: colors.label, textAlign: 'center' }]}>
+    <ScreenBackground>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={[styles.container, { padding: spacing.xl }]}>
+        <Text style={[typography.logo, { color: colors.label, textAlign: 'center' }]}>
           Bunker616
         </Text>
         <Text
@@ -92,6 +94,7 @@ export function LoginScreen({ onSuccess, editingServer, reason }: Props) {
             ]}
             placeholder="https://komga.midominio.com"
             placeholderTextColor={colors.tertiaryLabel}
+            accessibilityLabel="URL del servidor"
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="url"
@@ -116,6 +119,7 @@ export function LoginScreen({ onSuccess, editingServer, reason }: Props) {
             ]}
             placeholder="usuario@ejemplo.com"
             placeholderTextColor={colors.tertiaryLabel}
+            accessibilityLabel="Email"
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="email-address"
@@ -140,6 +144,7 @@ export function LoginScreen({ onSuccess, editingServer, reason }: Props) {
             ]}
             placeholder="••••••••"
             placeholderTextColor={colors.tertiaryLabel}
+            accessibilityLabel="Contraseña"
             secureTextEntry
             value={password}
             onChangeText={setPassword}
@@ -155,19 +160,20 @@ export function LoginScreen({ onSuccess, editingServer, reason }: Props) {
         <TouchableOpacity accessibilityRole="button"
           style={[
             styles.button,
-            { backgroundColor: colors.accent, borderRadius: radii.md },
+            { backgroundColor: colors.buttonPrimary, borderRadius: radii.md },
             !canSubmit && styles.buttonDisabled,
           ]}
           disabled={!canSubmit}
           onPress={onSubmit}>
           {loading ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={colors.buttonPrimaryText} />
           ) : (
-            <Text style={[typography.headline, { color: '#FFFFFF' }]}>Conectar</Text>
+            <Text style={[typography.button, { color: colors.buttonPrimaryText }]}>Conectar</Text>
           )}
-        </TouchableOpacity>
-      </ScrollView>
-    </KeyboardAvoidingView>
+          </TouchableOpacity>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </ScreenBackground>
   );
 }
 

@@ -261,6 +261,16 @@ describe('search history', () => {
     await addSearchTerm('   ');
     expect(await getSearchHistory()).toEqual([]);
   });
+
+  it('reads the published array format and tolerates damaged values', async () => {
+    const { getSearchHistory } = require('../src/features/search/searchHistory');
+    mockStore.set('bunker616.searchHistory', JSON.stringify(['Akira', '  ', 7, 'Batman']));
+    expect(await getSearchHistory()).toEqual(['Akira', 'Batman']);
+    mockStore.set('bunker616.searchHistory', '{no es json');
+    expect(await getSearchHistory()).toEqual([]);
+    mockStore.set('bunker616.searchHistory', JSON.stringify({ not: 'an array' }));
+    expect(await getSearchHistory()).toEqual([]);
+  });
 });
 
 describe('reading sessions', () => {

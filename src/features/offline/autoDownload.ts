@@ -248,6 +248,10 @@ async function runSeriesSync({
         serverId: credentials.id,
         autoDownloaded: true,
         title: book.metadata.title || book.name,
+        seriesTitle: book.seriesTitle || books[0]?.seriesTitle,
+        number: book.metadata.number,
+        oneshot: book.oneshot === true,
+        tags: book.metadata.tags ?? [],
         pages,
       });
     } catch {

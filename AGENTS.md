@@ -34,9 +34,11 @@ Viven en `.claude/skills/` y las leen Claude Code y OpenCode. Quien hace el trab
 | Tema | Skill |
 |---|---|
 | Encargar una tarea de principio a fin (solo Claude) | `tarea` |
+| Varias issues seguidas, sin sacar versión (solo Claude) | `paquete` |
 | Investigar un fallo de la app (solo Claude) | `fallo` |
-| Apuntar una idea como issue (solo Claude) | `idea` |
-| APK de prueba o versión publicada (solo Claude) | `release` |
+| Apuntar una idea como issue o buscar ideas nuevas (solo Claude) | `idea` |
+| APK de prueba para el móvil (solo Claude) | `apk` |
+| Publicar una versión (solo Claude) | `release` |
 | Pantallas, navegación, componentes y tema | `pantallas` |
 | Lector: páginas, gestos, zoom, ajustes de lectura | `lector` |
 | API de Komga, sesión, datos guardados, descargas, progreso, copia de seguridad | `datos-offline` |
@@ -47,7 +49,7 @@ Viven en `.claude/skills/` y las leen Claude Code y OpenCode. Quien hace el trab
 
 ## Dónde mirar
 
-- `docs/SIGUIENTES_PASOS.md`: estado, prioridades y decisiones abiertas. `docs/planificacion/`: errores, deuda técnica y tareas a mano.
+- `docs/SIGUIENTES_PASOS.md`: el plan, con el orden de las tareas, lo que cada una necesita saber y lo que ya está hecho. `docs/planificacion/`: errores, deuda técnica y tareas a mano.
 - `docs/CHANGELOG.md`: qué ha cambiado.
 - `docs/ARCHITECTURE.md`: estructura, reglas entre carpetas y navegación. `docs/DESIGN.md`: diseño y tema.
 - `README.md`: qué hace la app. `CONTRIBUTING.md`: ramas, PR y versiones.

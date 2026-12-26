@@ -22,19 +22,46 @@ jest.mock('../src/shared/theme', () => ({
     },
     spacing: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 },
     radii: { md: 8, lg: 12, pill: 999 },
+    layout: {
+      screenPadding: 20,
+      sectionGap: 30,
+      sectionTitleGap: 13,
+      coverWidth: 112,
+      coverRadius: 6,
+      coverGap: 8,
+      largeCardHeight: 470,
+      largeCardRadius: 18,
+      guideWidth: 188,
+      guideHeight: 106,
+      guideRadius: 7,
+      buttonHeight: 48,
+      roundButtonSize: 44,
+      characterSize: 84,
+      characterSmallSize: 68,
+    },
     typography: { largeTitle: {}, headline: {}, body: {}, footnote: {}, caption: {} },
   }),
 }));
 
-jest.mock('../src/shared/components', () => ({
-  CoverImage: () => null,
-  EmptyState: () => null,
-  ErrorState: () => null,
-  MediaRail: () => null,
-  SectionHeader: () => null,
-  Chip: () => null,
-  SegmentedControl: () => null,
-}));
+jest.mock('../src/shared/components', () => {
+  const { CoverGrid } = jest.requireActual('../src/shared/components/CoverGrid');
+  return {
+    CoverImage: () => null,
+    CoverCard: () => null,
+    CoverGrid,
+    CoverRow: () => null,
+    EmptyState: () => null,
+    ErrorState: () => null,
+    ScreenBackground: ({ children }: { children: React.ReactNode }) => {
+      const { View: MockView } = require('react-native');
+      return require('react').createElement(MockView, null, children);
+    },
+    SectionTitle: () => null,
+    Chip: () => null,
+    SegmentedControl: () => null,
+    TabPills: () => null,
+  };
+});
 
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: () => undefined,
@@ -81,7 +108,7 @@ jest.mock('@tanstack/react-query', () => ({
 }));
 
 jest.mock('../src/features/offline/offlineMode', () => ({
-  useOfflineMode: () => false,
+  useOfflineState: () => ({ offline: false, manual: false, auto: true }),
 }));
 
 jest.mock('../src/features/offline/offlineStore', () => ({
@@ -112,10 +139,6 @@ jest.mock('../src/features/home/homeRefresh', () => ({
   refreshHomeOnFocus: jest.fn(() => Promise.resolve()),
 }));
 
-jest.mock('../src/features/library/components/SeriesGridItem', () => ({
-  SeriesGridItem: () => null,
-}));
-
 jest.mock('../src/features/library/components/SeriesListItem', () => ({
   SeriesListItem: () => null,
 }));
@@ -130,6 +153,7 @@ jest.mock('../src/features/library/components/ListsSection', () => ({
 
 jest.mock('../src/shared/api/komga', () => ({
   bookThumbnailUrl: () => '',
+  collectionThumbnailUrl: () => '',
   getBooksInProgress: jest.fn(),
   getBooksRead: jest.fn(),
   getOnDeck: jest.fn(),

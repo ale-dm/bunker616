@@ -2,9 +2,15 @@ import { seriesCoverUri } from '@features/library/coverStore';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Series } from '@shared/types/komga';
-import { CoverImage, Badge } from '@shared/components';
+import { CoverImage } from '@shared/components';
 import { useAuth } from '@features/auth/AuthContext';
 import { useTheme } from '@shared/theme';
+import { getSeriesText } from '@shared/utils/comicNaming';
+import {
+  getSeriesProgressLabel,
+  getSeriesProgressRatio,
+  getSeriesUnreadLabel,
+} from '@shared/utils/coverCardData';
 
 interface Props {
   series: Series;
@@ -17,33 +23,45 @@ export function SeriesListItem({ series, onPress }: Props) {
   if (!credentials) {
     return null;
   }
-  const hasProgress = series.booksInProgressCount > 0;
-  const badgeCount = hasProgress ? series.booksInProgressCount : series.booksUnreadCount;
-  const readPercent =
-    series.booksCount > 0
-      ? Math.min(100, Math.round((series.booksReadCount / series.booksCount) * 100))
-      : 0;
+  const seriesText = getSeriesText(series);
+  const title = seriesText.name || series.metadata.title || series.name;
+  const progress = getSeriesProgressRatio(series);
+  const unreadLabel = getSeriesUnreadLabel(series);
+  const accessibilityLabel = [
+    title,
+    seriesText.years,
+    seriesText.count,
+    getSeriesProgressLabel(series),
+    unreadLabel,
+  ]
+    .filter(Boolean)
+    .join(', ');
 
   return (
-    <TouchableOpacity accessibilityRole="button"
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       style={[styles.row, { paddingVertical: spacing.sm }]}
       onPress={onPress}
       activeOpacity={0.7}>
       <View style={[styles.coverWrapper, { borderRadius: radii.sm, backgroundColor: colors.tertiaryBackground }]}>
         <CoverImage uri={seriesCoverUri(credentials.baseUrl, series.id)} style={styles.cover} />
-        <Badge count={badgeCount} tone={hasProgress ? 'progress' : 'accent'} />
       </View>
       <View style={[styles.info, { marginLeft: spacing.md }]}>
         <Text style={[typography.headline, { color: colors.label }]} numberOfLines={1}>
-          {series.metadata.title || series.name}
+          {title}
         </Text>
         <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: 2 }]}>
-          {series.booksCount} números
-          {readPercent > 0 ? ` · ${readPercent}% leído` : ''}
+          {[seriesText.years, seriesText.count].filter(Boolean).join(' · ')}
         </Text>
-        {readPercent > 0 && (
+        {!!unreadLabel && (
+          <Text style={[typography.footnote, styles.metaLine, { color: colors.textHighlight }]}>
+            {unreadLabel}
+          </Text>
+        )}
+        {progress !== undefined && progress > 0 && (
           <View style={[styles.progressTrack, { backgroundColor: colors.tertiaryBackground, marginTop: spacing.xs }]}>
-            <View style={[styles.progressFill, { width: `${readPercent}%`, backgroundColor: colors.progress }]} />
+            <View style={[styles.progressFill, { width: `${progress * 100}%`, backgroundColor: colors.progress }]} />
           </View>
         )}
       </View>
@@ -56,6 +74,7 @@ const styles = StyleSheet.create({
   coverWrapper: { width: 48, aspectRatio: 2 / 3, overflow: 'hidden' },
   cover: { width: '100%', height: '100%' },
   info: { flex: 1 },
+  metaLine: { marginTop: 2 },
   progressTrack: { height: 3, borderRadius: 2, overflow: 'hidden' },
   progressFill: { height: '100%' },
 });

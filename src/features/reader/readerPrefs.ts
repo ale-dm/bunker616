@@ -4,6 +4,7 @@ export type FitMode = 'contain' | 'cover';
 export type PageLayout = 'single' | 'double' | 'auto';
 
 const FIT_KEY = 'bunker616.readerFit';
+const CROP_MARGINS_KEY = 'bunker616.cropMargins';
 const NIGHT_KEY = 'bunker616.nightDimming';
 const SPLIT_KEY = 'bunker616.splitSpreads';
 
@@ -17,6 +18,14 @@ export async function getFitMode(): Promise<FitMode> {
 
 export async function setFitMode(mode: FitMode): Promise<void> {
   await AsyncStorage.setItem(FIT_KEY, mode);
+}
+
+export async function getCropMargins(): Promise<boolean> {
+  return (await AsyncStorage.getItem(CROP_MARGINS_KEY)) === 'true';
+}
+
+export async function setCropMargins(enabled: boolean): Promise<void> {
+  await AsyncStorage.setItem(CROP_MARGINS_KEY, enabled ? 'true' : 'false');
 }
 
 export async function getNightDimmingEnabled(): Promise<boolean> {

@@ -5,7 +5,18 @@ const MAX_ENTRIES = 10;
 
 export async function getSearchHistory(): Promise<string[]> {
   const raw = await AsyncStorage.getItem(KEY);
-  return raw ? JSON.parse(raw) : [];
+  if (!raw) {
+    return [];
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
+  } catch {
+    return [];
+  }
 }
 
 export async function addSearchTerm(term: string): Promise<string[]> {

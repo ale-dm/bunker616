@@ -4,9 +4,14 @@ description: Guía las pruebas manuales pendientes de Bunker616, de cinco en cin
 argument-hint: '[tema o T-NN; vacío = lo más importante]'
 ---
 
-El usuario prueba en el móvil, con un APK de prueba (skill `release`); tú le das los pasos y apuntas. No des por probado algo que no haya confirmado.
+El usuario prueba en el móvil, con un APK de prueba (skill `apk`); tú le das los pasos y apuntas. No des por probado algo que no haya confirmado.
 
 1. **Elegir**: las filas pendientes de `docs/planificacion/TAREAS.md`; con tema o `T-NN`, esa. Si una prueba pide algo que ya no existe, compruébalo y propón quitarla. Si no hay ninguna, dilo.
-2. **Dar una tanda** de hasta cinco, numeradas, en dos líneas: qué hacer y qué tiene que pasar. Termina con: «Contesta, por ejemplo: 1 bien, 2 falla y qué has visto, 3 paso».
+2. **Dar una tanda** de hasta cinco, numeradas. Cada una es un gesto y un resultado; si una fila junta varios, pártela. Di siempre:
+   - **dónde**: el camino exacto, con los nombres que se ven en pantalla;
+   - **con qué**: un caso real y concreto, no «una serie larga». Búscalo tú, solo en lectura, si tienes acceso a sus datos; si no, di cómo encontrarlo;
+   - **qué tiene que pasar**.
+
+   Termina con: «Contesta, por ejemplo: 1 bien, 2 falla y qué has visto, 3 paso». Sus cómics y la dirección de su servidor se quedan en la conversación, nunca en el repositorio.
 3. **Con cada respuesta**: si va bien, se marca. Si falla, pide solo el dato que falte y prepara la issue con la skill `fallo`. Si pasa, sigue pendiente.
 4. **Cerrar**: una sola PR por sesión, rama `docs/pruebas-AAAA-MM-DD`, con las filas actualizadas y el número de issue junto a lo que falla.

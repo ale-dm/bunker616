@@ -31,6 +31,37 @@ export async function enqueueProgress(bookId: string, progress: PendingProgress)
   await writeStore(store);
 }
 
+const progressSaves = new Map<string, Set<Promise<void>>>();
+
+// El lector guarda el progreso sin esperar la respuesta. La ficha espera a
+// estos envíos antes de refrescar para no pisar la página recién leída con
+// una respuesta antigua del servidor.
+export function trackProgressSave(bookId: string, save: Promise<unknown>): void {
+  const set = progressSaves.get(bookId) ?? new Set<Promise<void>>();
+  let tracked: Promise<void>;
+  tracked = Promise.resolve(save)
+    .then(
+      () => undefined,
+      () => undefined,
+    )
+    .then(() => {
+      set.delete(tracked);
+      if (set.size === 0) {
+        progressSaves.delete(bookId);
+      }
+    });
+  set.add(tracked);
+  progressSaves.set(bookId, set);
+}
+
+export async function waitForProgressSaves(bookId: string): Promise<void> {
+  let pending = progressSaves.get(bookId);
+  while (pending && pending.size > 0) {
+    await Promise.all([...pending]);
+    pending = progressSaves.get(bookId);
+  }
+}
+
 // Un progreso enviado con éxito deja obsoleto cualquier pendiente de ese número.
 export async function discardPendingProgress(bookId: string): Promise<void> {
   const store = await readStore();

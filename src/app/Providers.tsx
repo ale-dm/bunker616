@@ -6,7 +6,9 @@ import { AuthProvider } from '@features/auth/AuthContext';
 import { AutoDownloadWatcher } from '@features/offline/AutoDownloadWatcher';
 import { ThemeProvider } from '@shared/theme';
 import { loadCustomCovers } from '@features/library/coverStore';
+import { loadCustomPersonCovers } from '@features/people/peopleCoverStore';
 import { reportQueryResult } from '@features/network/serverStatus';
+import { ServerStatusWatcher } from '@features/network/ServerStatusWatcher';
 import { OfflineBanner } from '@shared/components';
 import { ErrorBoundary } from '@shared/components';
 
@@ -23,7 +25,9 @@ const queryClient = new QueryClient({
 export function Providers({ children }: { children: React.ReactNode }) {
   const [coversReady, setCoversReady] = useState(false);
   useEffect(() => {
-    loadCustomCovers().finally(() => setCoversReady(true));
+    Promise.all([loadCustomCovers(), loadCustomPersonCovers()]).finally(() =>
+      setCoversReady(true),
+    );
   }, []);
 
   if (!coversReady) {
@@ -38,6 +42,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
             <AuthProvider>
               <ErrorBoundary>{children}</ErrorBoundary>
               <AutoDownloadWatcher />
+              <ServerStatusWatcher />
             </AuthProvider>
             <OfflineBanner />
           </QueryClientProvider>

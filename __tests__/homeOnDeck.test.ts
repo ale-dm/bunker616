@@ -60,6 +60,7 @@ describe('refreshHomeOnFocus', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['home', 'in-progress'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['home', 'on-deck'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['home', 'following'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['home', 'read'] });
     expect(mockStore.has('bunker616.pendingProgress')).toBe(false);
   });
 

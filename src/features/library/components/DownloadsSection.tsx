@@ -10,15 +10,14 @@ import { useTheme } from '@shared/theme';
 
 export function DownloadsSection() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { colors, spacing, radii, typography } = useTheme();
+  const { colors, layout, spacing, radii, typography } = useTheme();
   const records = useOfflineRecords();
   const totalBytes = records.reduce((sum, record) => sum + record.bytes, 0);
 
   const openBook = (record: OfflineBookRecord) => {
-    navigation.navigate('Reader', {
+    navigation.navigate('Comic', {
       bookId: record.bookId,
       title: record.title,
-      seriesId: record.seriesId ?? '',
     });
   };
 
@@ -30,7 +29,7 @@ export function DownloadsSection() {
   };
 
   return (
-    <View style={{ flex: 1, paddingHorizontal: spacing.lg }}>
+    <View style={{ flex: 1, paddingHorizontal: layout.screenPadding }}>
       <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: spacing.md }]}>
         {records.length} {records.length === 1 ? 'número' : 'números'} · {formatBytes(totalBytes)}
       </Text>
@@ -40,13 +39,13 @@ export function DownloadsSection() {
         contentContainerStyle={{ paddingTop: spacing.sm, paddingBottom: spacing.xl }}
         ListEmptyComponent={<EmptyState message="No tienes números descargados. Puedes descargarlos desde el lector." />}
         renderItem={({ item }) => (
-          <View style={[styles.row, { backgroundColor: colors.secondaryBackground, borderRadius: radii.md }]}>
+          <View style={[styles.row, { backgroundColor: colors.floatingSurface, borderRadius: radii.md }]}>
             <TouchableOpacity
               accessibilityRole="button"
               onPress={() => openBook(item)}
               onLongPress={() => confirmDelete(item.bookId, item.title)}
               style={styles.openArea}>
-              <Text style={[typography.body, { color: colors.label, fontWeight: '600' }]} numberOfLines={1}>
+              <Text style={[typography.bodyStrong, { color: colors.label }]} numberOfLines={1}>
                 {item.title}
               </Text>
               <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: 2 }]}>

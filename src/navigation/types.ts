@@ -2,16 +2,29 @@ import type { CompositeScreenProps, NavigatorScreenParams } from '@react-navigat
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
+export type LibraryTabSection = 'biblioteca' | 'guias' | 'colecciones' | 'descargas';
+
+export type GuideContext = {
+  readListId: string;
+  title?: string;
+};
+
 export type TabParamList = {
   HomeTab: undefined;
-  LibraryTab: undefined;
+  ExploreTab: undefined;
+  LibraryTab: { section?: LibraryTabSection } | undefined;
   SettingsTab: undefined;
 };
 
 export type RootStackParamList = {
   Tabs: NavigatorScreenParams<TabParamList> | undefined;
   Series: { seriesId: string; title: string };
-  Reader: { bookId: string; title: string; seriesId: string };
+  Comic: { bookId: string; title?: string; guide?: GuideContext };
+  Guide: { readListId: string; title: string };
+  Collection: { collectionId: string; title: string };
+  Character: { name: string; kind?: string };
+  Author: { name: string };
+  Reader: { bookId: string; title: string; seriesId: string; guide?: GuideContext };
   Search: undefined;
   AddServer: { serverId?: string; baseUrl?: string; email?: string } | undefined;
   SettingsServers: undefined;

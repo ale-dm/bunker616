@@ -15,26 +15,34 @@ src/
                          # react-query, auth) — mantiene App.tsx trivial
   navigation/
     RootNavigator.tsx   # Stack raíz (Tabs / detalle / lector / buscador)
+    Tabs.tsx            # barra inferior de cuatro pestañas y su fondo opaco
     TabIcon.tsx         # iconos de la barra inferior, sin librerías externas
     types.ts            # tipos de params de cada navigator
   features/
     auth/               # login, sesión multi-servidor, Keychain, bloqueo biométrico
-    home/               # Inicio: sigue leyendo, raíles, recomendaciones, novedades
+    home/               # Inicio: tarjeta, seguir leyendo, novedades, guías, autor y recientes
     library/            # biblioteca, grid/lista, filtros, favoritos, listas, descargas
+    guides/             # guías de lectura de Komga (listas de lectura)
+    collections/        # colecciones de Komga y sus series
+    comic/              # ficha de un cómic: portada, acciones, pestañas
     series/             # detalle de serie, notas, acciones sobre la serie
+    people/             # página de personaje y de autor, imagen elegida
     reader/             # lector paginado/webtoon, zoom, ajustes, progreso
-    search/             # búsqueda global e historial
+    search/             # Explorar: descubrimiento, búsqueda global e historial
     offline/            # descargas, almacenamiento local y modo sin conexión
     sync/               # cola de progreso pendiente de sincronizar
     history/            # estadísticas y registro de lectura
     notifications/      # avisos de números nuevos
-    network/            # comprobación del estado del servidor
+    network/            # estado del servidor activo, sondeo y comprobación de dirección
     settings/           # ajustes, copia de seguridad y gestión de servidores
   shared/
     api/                 # cliente axios + llamadas REST a Komga
-    components/          # UI genérica reutilizable (CoverImage, Badge, MediaRail, ...)
+    components/          # UI genérica reutilizable (CoverImage, CoverCard,
+                         # CoverRow, LargeCard, GuideCard, CharacterCircle,
+                         # FichaTabs, ScreenBackground, ...)
     native/              # puentes nativos opcionales (notificaciones, compartir)
-    theme/               # design tokens + ThemeProvider (ver docs/DESIGN.md)
+    theme/               # paleta, tipografía Geist/Anton, medidas y ThemeProvider
+                         # (ver docs/DESIGN.md)
     types/               # tipos de las entidades de Komga
     utils/               # utilidades sin dependencias de UI (base64, ...)
 ```
@@ -78,18 +86,24 @@ solo cuando lo usen 2+ sitios" ya evita la duplicación sin la ceremonia extra.
 
 ```
 RootNavigator (Stack)
- ├─ Tabs (Bottom Tabs)
- │   ├─ HomeTab     → HomeScreen
- │   ├─ LibraryTab  → LibraryScreen
+ ├─ Tabs (Bottom Tabs, barra opaca con degradado o blanca con línea)
+ │   ├─ HomeTab    → HomeScreen
+ │   ├─ ExploreTab → ExploreScreen
+ │   ├─ LibraryTab → LibraryScreen
  │   └─ SettingsTab → SettingsScreen
- ├─ Search     (búsqueda global)
+ ├─ Search     (la misma Explorar desde el Stack, con «Volver» y foco; Inicio ya no lleva botón Buscar)
  ├─ AddServer  (añadir/editar servidor)
  ├─ SettingsServers / SettingsReading / SettingsAppearance / SettingsOffline
  │           / SettingsData / SettingsSecurity / SettingsAbout (subpantallas)
- ├─ Series     (push desde Home/Library)
- └─ Reader     (push desde Home/Series, pantalla completa)
+ ├─ Series     (push desde Home/Library/Colección)
+ ├─ Comic      (push desde Home/Library/Serie/Guía/Descargas, ficha de un cómic)
+ ├─ Guide      (push desde Home/Library, una guía de lectura)
+ ├─ Collection (push desde Library, una colección de Komga)
+ ├─ Character  (personaje, equipo o lugar: desde ficha, serie o Explorar)
+ ├─ Author     (autor: desde ficha, serie o Explorar)
+ └─ Reader     (push desde Home/Serie/Guía/Comic, pantalla completa)
 ```
 
-`Series` y `Reader` viven en el Stack raíz, no dentro de los Tabs, para que
+`Series`, `Comic`, `Guide`, `Collection`, `Character`, `Author` y `Reader` viven en el Stack raíz, no dentro de los Tabs, para que
 ocupen toda la pantalla (sin la barra de tabs) y se abran con la animación de
 "push" nativa habitual al entrar a un detalle o al lector.

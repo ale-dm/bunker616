@@ -19,9 +19,9 @@ export function Chip({ label, active = false, onPress }: Props) {
       accessibilityState={{ selected: active }}
       style={[
         styles.chip,
-        { borderRadius: radii.pill, backgroundColor: active ? colors.accent : colors.secondaryBackground },
+        { borderRadius: radii.pill, backgroundColor: active ? colors.buttonContrast : colors.buttonSecondary },
       ]}>
-      <Text style={[typography.footnote, { color: active ? '#FFFFFF' : colors.label, fontWeight: active ? '600' : '400' }]}>
+      <Text style={[active ? typography.metaStrong : typography.footnote, { color: active ? colors.buttonContrastText : colors.label }]}>
         {label}
       </Text>
     </TouchableOpacity>

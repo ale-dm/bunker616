@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { ScreenBackground } from '@shared/components';
 import { useTheme } from '@shared/theme';
 import { isAppLockEnabled, unlockWithBiometrics } from './appLock';
 
@@ -33,15 +34,15 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
 
   if (checking) {
     return (
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <ActivityIndicator color={colors.accent} />
-      </View>
+      <ScreenBackground style={styles.container}>
+        <ActivityIndicator color={colors.textHighlight} />
+      </ScreenBackground>
     );
   }
 
   if (locked) {
     return (
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <ScreenBackground style={styles.container}>
         <Text style={[typography.title, { color: colors.label, marginBottom: spacing.sm }]}>
           Bunker616 está bloqueado
         </Text>
@@ -51,11 +52,11 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
           </Text>
         )}
         <TouchableOpacity accessibilityRole="button"
-          style={[styles.button, { backgroundColor: colors.accent, borderRadius: radii.md }]}
+          style={[styles.button, { backgroundColor: colors.buttonPrimary, borderRadius: radii.md }]}
           onPress={attemptUnlock}>
-          <Text style={[typography.headline, { color: '#FFFFFF' }]}>Desbloquear</Text>
+          <Text style={[typography.button, { color: colors.buttonPrimaryText }]}>Desbloquear</Text>
         </TouchableOpacity>
-      </View>
+      </ScreenBackground>
     );
   }
 

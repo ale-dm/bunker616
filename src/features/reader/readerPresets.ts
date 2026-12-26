@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getDefaultReadingDirection } from './readingDirection';
 import { getReaderBackground, ReaderBackground } from './readerBackground';
-import { FitMode, getFitMode, PageLayout } from './readerPrefs';
+import { FitMode, getCropMargins, getFitMode, PageLayout } from './readerPrefs';
 
 export interface ReaderPrefs {
   readerMode: 'paged' | 'webtoon';
@@ -9,6 +9,7 @@ export interface ReaderPrefs {
   pageLayout: PageLayout;
   fitMode: FitMode;
   background: ReaderBackground;
+  cropMargins: boolean;
 }
 
 type Overrides = Partial<ReaderPrefs>;
@@ -69,12 +70,20 @@ async function writeStore(store: PresetStore) {
 }
 
 export async function getGlobalPrefs(): Promise<ReaderPrefs> {
-  const [direction, background, fitMode] = await Promise.all([
+  const [direction, background, fitMode, cropMargins] = await Promise.all([
     getDefaultReadingDirection(),
     getReaderBackground(),
     getFitMode(),
+    getCropMargins(),
   ]);
-  return { readerMode: 'paged', rtl: direction === 'rtl', pageLayout: 'single', fitMode, background };
+  return {
+    readerMode: 'paged',
+    rtl: direction === 'rtl',
+    pageLayout: 'single',
+    fitMode,
+    background,
+    cropMargins,
+  };
 }
 
 // Orden de prioridad: serie > biblioteca > ajustes globales.

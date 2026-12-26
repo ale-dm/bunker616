@@ -1,330 +1,171 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useFocusEffect } from '@react-navigation/native';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import {
-  ActivityIndicator,
-  FlatList,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LibraryScreenProps } from '@navigation/types';
-import { useAuth } from '@features/auth/AuthContext';
-import {
-  getLibraries,
-  getSeries,
-  getSeriesById,
-  SeriesSort,
-} from '@shared/api/komga';
-import { getFavoriteIds } from './favorites';
-import { useGridColumns } from '@shared/utils/useGridColumns';
-import { Chip, EmptyState, ErrorState, SegmentedControl } from '@shared/components';
-import { DownloadsSection } from './components/DownloadsSection';
-import { ListsSection } from './components/ListsSection';
+import { LibraryScreenProps, LibraryTabSection } from '@navigation/types';
+import { ScreenBackground, TabPills } from '@shared/components';
 import { useTheme } from '@shared/theme';
-import { Series } from '@shared/types/komga';
-import { SeriesGridItem } from './components/SeriesGridItem';
-import { SeriesListItem } from './components/SeriesListItem';
+import { useOfflineState } from '@features/offline/offlineMode';
+import { CollectionsSection, useCollectionsQuery } from './components/CollectionsSection';
+import { DownloadsSection } from './components/DownloadsSection';
+import { GuidesSection } from './components/GuidesSection';
+import { SeriesSection } from './components/SeriesSection';
 
-const PAGE_SIZE = 24;
-const VIEW_MODE_KEY = 'bunker616.libraryViewMode';
-
-type ViewMode = 'grid' | 'list';
-
-type LibrarySection = 'biblioteca' | 'listas' | 'descargas';
-
-const SECTION_OPTIONS: { value: LibrarySection; label: string }[] = [
-  { value: 'biblioteca', label: 'Biblioteca' },
-  { value: 'listas', label: 'Mis listas' },
+const SECTION_OPTIONS: { value: LibraryTabSection; label: string }[] = [
+  { value: 'biblioteca', label: 'Series' },
+  { value: 'guias', label: 'Guías' },
+  { value: 'colecciones', label: 'Colecciones' },
   { value: 'descargas', label: 'Descargas' },
 ];
 
-const SORT_OPTIONS: { value: SeriesSort; label: string }[] = [
-  { value: 'title', label: 'Título' },
-  { value: 'recent', label: 'Recientes' },
-  { value: 'modified', label: 'Actualizadas' },
-];
-
-type ReadFilter = 'all' | 'UNREAD' | 'IN_PROGRESS' | 'READ';
-
-const READ_FILTERS: { value: ReadFilter; label: string }[] = [
-  { value: 'all', label: 'Todas' },
-  { value: 'UNREAD', label: 'Sin empezar' },
-  { value: 'IN_PROGRESS', label: 'En curso' },
-  { value: 'READ', label: 'Leídas' },
-];
-
-export function LibraryScreen({ navigation }: LibraryScreenProps) {
-  const { api } = useAuth();
-  const { colors, spacing, radii, typography } = useTheme();
-  const insets = useSafeAreaInsets();
-  const columns = useGridColumns();
-  const [libraryId, setLibraryId] = useState<string | undefined>(undefined);
-  const [search, setSearch] = useState('');
-  const [sort, setSort] = useState<SeriesSort>('title');
-  const [readFilter, setReadFilter] = useState<ReadFilter>('all');
-  const [viewMode, setViewMode] = useState<ViewMode>('grid');
-  const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
-  const [section, setSection] = useState<LibrarySection>('biblioteca');
-
-  useFocusEffect(
-    useCallback(() => {
-      getFavoriteIds().then(setFavoriteIds);
-    }, []),
-  );
-
-  useEffect(() => {
-    AsyncStorage.getItem(VIEW_MODE_KEY).then(stored => {
-      if (stored === 'grid' || stored === 'list') {
-        setViewMode(stored);
-      }
-    });
-  }, []);
-
-  const toggleViewMode = () => {
-    const next = viewMode === 'grid' ? 'list' : 'grid';
-    setViewMode(next);
-    AsyncStorage.setItem(VIEW_MODE_KEY, next);
-  };
-
-  const librariesQuery = useQuery({
-    queryKey: ['libraries'],
-    queryFn: () => getLibraries(api!),
-    enabled: !!api,
-  });
-
-
-  const seriesQuery = useInfiniteQuery({
-    queryKey: ['series', libraryId, search.trim(), sort, readFilter],
-    queryFn: ({ pageParam = 0 }) =>
-      getSeries(api!, {
-        libraryId,
-        search: search.trim(),
-        sort,
-        readStatus: readFilter === 'all' ? undefined : readFilter,
-        page: pageParam,
-        size: PAGE_SIZE,
-      }),
-    enabled: !!api,
-    initialPageParam: 0,
-    getNextPageParam: lastPage => (lastPage.last ? undefined : lastPage.number + 1),
-  });
-
-  const favoritesQuery = useQuery({
-    queryKey: ['favorites', favoriteIds],
-    queryFn: () => Promise.all(favoriteIds.map(id => getSeriesById(api!, id))),
-    enabled: !!api && favoritesOnly && favoriteIds.length > 0,
-  });
-
-  const handleRefresh = () => {
-    librariesQuery.refetch();
-    if (favoritesOnly) {
-      favoritesQuery.refetch();
-    } else {
-      seriesQuery.refetch();
-    }
-  };
-
-  const series: Series[] = useMemo(() => {
-    if (favoritesOnly) {
-      return favoriteIds.length > 0 ? favoritesQuery.data ?? [] : [];
-    }
-    return seriesQuery.data?.pages.flatMap(p => p.content) ?? [];
-  }, [favoritesOnly, favoriteIds, favoritesQuery.data, seriesQuery.data]);
-
-  const isLoadingSeries = favoritesOnly ? favoritesQuery.isLoading && favoriteIds.length > 0 : seriesQuery.isLoading;
-  const isRefetchingSeries = favoritesOnly ? favoritesQuery.isRefetching : seriesQuery.isRefetching && !seriesQuery.isFetchingNextPage;
-
-  const openSeriesFromList = (seriesId: string, seriesTitle: string) =>
-    navigation.navigate('Series', { seriesId, title: seriesTitle });
-
-  if (section !== 'biblioteca') {
-    return (
-      <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
-        <View style={{ paddingHorizontal: spacing.lg }}>
-          <Text style={[typography.largeTitle, { color: colors.label, marginTop: spacing.sm }]}>Biblioteca</Text>
-          <SegmentedControl options={SECTION_OPTIONS} value={section} onChange={setSection} />
-        </View>
-        {section === 'listas' ? (
-          <ListsSection onOpenSeries={openSeriesFromList} />
-        ) : (
-          <DownloadsSection />
-        )}
-      </View>
-    );
-  }
-
+function SectionPanel({
+  active,
+  testID,
+  children,
+}: {
+  active: boolean;
+  testID: string;
+  children: React.ReactNode;
+}) {
   return (
-    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
-      <View style={{ paddingHorizontal: spacing.lg }}>
-        <Text style={[typography.largeTitle, { color: colors.label, marginTop: spacing.sm }]}>
-          Biblioteca
-        </Text>
-        <SegmentedControl options={SECTION_OPTIONS} value={section} onChange={setSection} />
-
-        <View style={[styles.searchRow, { marginTop: spacing.md }]}>
-          <TextInput
-            style={[
-              styles.search,
-              typography.body,
-              {
-                flex: 1,
-                backgroundColor: colors.secondaryBackground,
-                borderRadius: radii.md,
-                color: colors.label,
-              },
-            ]}
-            placeholder="Buscar series"
-            placeholderTextColor={colors.tertiaryLabel}
-            value={search}
-            onChangeText={setSearch}
-          />
-        </View>
-      </View>
-
-
-      {librariesQuery.data && librariesQuery.data.length > 0 && (
-        <View style={[styles.libraryChips, { paddingHorizontal: spacing.lg, marginTop: spacing.md }]}>
-          {[{ id: undefined, name: 'Todas' }, ...librariesQuery.data].map(item => (
-            <Chip
-              key={item.id ?? 'all'}
-              label={item.name}
-              active={libraryId === item.id}
-              onPress={() => setLibraryId(item.id)}
-            />
-          ))}
-        </View>
-      )}
-
-      <View style={[styles.libraryChips, { paddingHorizontal: spacing.lg, marginTop: spacing.xs }]}>
-        {READ_FILTERS.map(option => (
-          <Chip
-            key={option.value}
-            label={option.label}
-            active={readFilter === option.value}
-            onPress={() => setReadFilter(option.value)}
-          />
-        ))}
-      </View>
-
-
-      <View
-        style={[
-          styles.sortRow,
-          { paddingHorizontal: spacing.lg, marginTop: spacing.sm, justifyContent: 'space-between' },
-        ]}>
-        <View style={styles.sortRow}>
-          <Text style={[typography.footnote, { color: colors.secondaryLabel, marginRight: spacing.sm }]}>
-            Ordenar:
-          </Text>
-          {SORT_OPTIONS.map(option => {
-            const active = sort === option.value;
-            return (
-              <TouchableOpacity accessibilityRole="button"
-                key={option.value}
-                onPress={() => setSort(option.value)}
-                style={{ marginRight: spacing.md }}>
-                <Text
-                  style={[
-                    typography.footnote,
-                    { color: active ? colors.accent : colors.secondaryLabel, fontWeight: active ? '700' : '400' },
-                  ]}>
-                  {option.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-        <View style={styles.sortRow}>
-          <TouchableOpacity
-            onPress={() => setFavoritesOnly(v => !v)}
-            accessibilityRole="button"
-            accessibilityLabel={favoritesOnly ? 'Mostrar todas las series' : 'Mostrar solo favoritas'}
-            accessibilityState={{ selected: favoritesOnly }}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            style={{ marginRight: spacing.md }}>
-            <Text style={{ fontSize: 16, color: favoritesOnly ? colors.progress : colors.secondaryLabel }}>
-              {favoritesOnly ? '★' : '☆'}
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={toggleViewMode}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            accessibilityRole="button"
-            accessibilityLabel={viewMode === 'grid' ? 'Ver en lista' : 'Ver en cuadrícula'}>
-            <Text style={[typography.footnote, { color: colors.accent, fontWeight: '600' }]}>
-              {viewMode === 'grid' ? 'Ver en lista' : 'Ver en grid'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {isLoadingSeries ? (
-        <ActivityIndicator style={styles.loader} color={colors.accent} />
-      ) : (
-        <FlatList
-          key={viewMode === 'grid' ? `grid-${columns}` : 'list'}
-          data={series}
-          keyExtractor={item => item.id}
-          numColumns={viewMode === 'grid' ? columns : 1}
-          columnWrapperStyle={viewMode === 'grid' ? styles.row : undefined}
-          contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.xl }}
-          ItemSeparatorComponent={
-            viewMode === 'list'
-              ? () => <View style={{ height: 1, backgroundColor: colors.separator }} />
-              : undefined
-          }
-          refreshControl={
-            <RefreshControl refreshing={isRefetchingSeries} onRefresh={handleRefresh} tintColor={colors.accent} />
-          }
-          onEndReachedThreshold={0.5}
-          onEndReached={() => {
-            if (!favoritesOnly && seriesQuery.hasNextPage && !seriesQuery.isFetchingNextPage) {
-              seriesQuery.fetchNextPage();
-            }
-          }}
-          renderItem={({ item }) => {
-            const onPress = () =>
-              navigation.navigate('Series', {
-                seriesId: item.id,
-                title: item.metadata.title || item.name,
-              });
-            return viewMode === 'grid' ? (
-              <SeriesGridItem series={item} onPress={onPress} columns={columns} />
-            ) : (
-              <SeriesListItem series={item} onPress={onPress} />
-            );
-          }}
-          ListEmptyComponent={
-            !favoritesOnly && seriesQuery.isError ? (
-              <ErrorState onRetry={() => seriesQuery.refetch()} />
-            ) : (
-              <EmptyState
-                message={favoritesOnly ? 'Todavía no tienes series favoritas.' : 'No se encontraron series.'}
-              />
-            )
-          }
-          ListFooterComponent={
-            !favoritesOnly && seriesQuery.isFetchingNextPage ? <ActivityIndicator color={colors.accent} /> : undefined
-          }
-        />
-      )}
+    <View
+      testID={testID}
+      pointerEvents={active ? 'auto' : 'none'}
+      accessibilityElementsHidden={!active}
+      importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
+      style={[styles.panel, active ? styles.panelActive : styles.panelHidden]}>
+      {children}
     </View>
   );
 }
 
+export function LibraryScreen({ navigation, route }: LibraryScreenProps) {
+  const { colors, layout, spacing, typography } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { offline, manual } = useOfflineState();
+  const [section, setSection] = useState<LibraryTabSection>('biblioteca');
+  const wasOffline = useRef(false);
+
+  const collectionsQuery = useCollectionsQuery(!offline);
+  const collections = useMemo(
+    () => collectionsQuery.data?.pages.flatMap(page => page.content ?? []) ?? [],
+    [collectionsQuery.data],
+  );
+  const hideCollections = collectionsQuery.isSuccess && collections.length === 0;
+  const sectionOptions = useMemo(
+    () =>
+      hideCollections
+        ? SECTION_OPTIONS.filter(option => option.value !== 'colecciones')
+        : SECTION_OPTIONS,
+    [hideCollections],
+  );
+  const activeSection: LibraryTabSection =
+    section === 'colecciones' && hideCollections ? 'biblioteca' : section;
+
+  useEffect(() => {
+    const requested = route.params?.section;
+    if (requested) {
+      setSection(requested);
+      navigation.setParams({ section: undefined });
+    }
+  }, [route.params?.section, navigation]);
+
+  useEffect(() => {
+    if (section === 'colecciones' && hideCollections) {
+      setSection('biblioteca');
+    }
+  }, [section, hideCollections]);
+
+  // Al pasar a modo sin conexión, Biblioteca abre directamente lo descargado;
+  // si después se elige otro apartado, se queda en él y explica la situación.
+  useEffect(() => {
+    if (offline && !wasOffline.current && section === 'biblioteca') {
+      setSection('descargas');
+    }
+    wasOffline.current = offline;
+  }, [offline, section]);
+
+  const openSeries = useCallback(
+    (seriesId: string, title: string) => {
+      navigation.navigate('Series', { seriesId, title });
+    },
+    [navigation],
+  );
+
+  const offlineMessage = manual
+    ? 'Modo sin conexión: solo se muestran los números descargados.'
+    : 'Sin conexión con el servidor: solo se muestran los números descargados.';
+
+  return (
+    <ScreenBackground style={{ paddingTop: insets.top }}>
+      <View style={[styles.header, { paddingHorizontal: layout.screenPadding, marginTop: spacing.sm }]}>
+        <Text
+          accessibilityRole="header"
+          style={[typography.screenTitle, { color: colors.text }]}>
+          Biblioteca
+        </Text>
+      </View>
+      <TabPills
+        options={sectionOptions}
+        value={activeSection}
+        onChange={setSection}
+        style={{ marginTop: spacing.md }}
+      />
+      {offline && (
+        <Text
+          style={[
+            typography.meta,
+            {
+              color: colors.textSecondary,
+              paddingHorizontal: layout.screenPadding,
+              marginTop: spacing.sm,
+            },
+          ]}>
+          {offlineMessage}
+        </Text>
+      )}
+
+      <View style={styles.panels}>
+        <SectionPanel active={activeSection === 'biblioteca'} testID="library-panel-series">
+          <SeriesSection
+            onOpenSeries={openSeries}
+            offline={offline}
+            offlineMessage="En modo sin conexión no se pueden ver las series. Mira tus números descargados en Descargas."
+          />
+        </SectionPanel>
+        <SectionPanel active={activeSection === 'guias'} testID="library-panel-guides">
+          <GuidesSection
+            active={activeSection === 'guias'}
+            offline={offline}
+            onOpenSeries={openSeries}
+            onOpenGuide={guide =>
+              navigation.navigate('Guide', { readListId: guide.id, title: guide.name })
+            }
+          />
+        </SectionPanel>
+        <SectionPanel active={activeSection === 'colecciones'} testID="library-panel-collections">
+          <CollectionsSection
+            query={collectionsQuery}
+            offline={offline}
+            onOpenCollection={collection =>
+              navigation.navigate('Collection', {
+                collectionId: collection.id,
+                title: collection.name,
+              })
+            }
+          />
+        </SectionPanel>
+        <SectionPanel active={activeSection === 'descargas'} testID="library-panel-downloads">
+          <DownloadsSection />
+        </SectionPanel>
+      </View>
+    </ScreenBackground>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  searchRow: { flexDirection: 'row', alignItems: 'center' },
-  search: { paddingHorizontal: 14, paddingVertical: 10 },
-  sortRow: { flexDirection: 'row', alignItems: 'center' },
-  libraryChips: { flexDirection: 'row', flexWrap: 'wrap' },
-  row: { justifyContent: 'space-between' },
-  loader: { marginTop: 40 },
+  header: {},
+  panels: { flex: 1, position: 'relative' },
+  panel: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  panelActive: { opacity: 1, zIndex: 1 },
+  panelHidden: { opacity: 0, zIndex: 0 },
 });

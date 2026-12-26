@@ -177,6 +177,8 @@ describe('preferencias de descargas automáticas', () => {
     expect(BACKUP_KEYS).toContain(prefs.AUTO_DOWNLOAD_COUNT_KEY);
     expect(BACKUP_KEYS).toContain(prefs.AUTO_DOWNLOAD_WIFI_ONLY_KEY);
     expect(BACKUP_KEYS).toContain(prefs.AUTO_DOWNLOAD_SERIES_KEY);
+    expect(BACKUP_KEYS).toContain('bunker616.seriesViewMode');
+    expect(BACKUP_KEYS).toContain('bunker616.autoOfflineMode');
     expect(BACKUP_KEYS).not.toContain('bunker616.offlineBooks');
   });
 });
@@ -661,5 +663,66 @@ describe('sincronización automática', () => {
 
     expect(pagesCalls()).toBe(1);
     expect((await readRecords()).map(record => record.bookId)).toEqual(['book-1']);
+  });
+});
+
+describe('metadatos de descargas sin conexión', () => {
+  it('guarda serie, número, oneshot y etiquetas en una descarga nueva y conserva una antigua', async () => {
+    const { downloadBook, getOfflineRecords } = require('../src/features/offline/offlineStore');
+    const { getOfflineRecordText } = require('../src/features/offline/offlineNaming');
+    await seedRecords([
+      {
+        bookId: 'book-old',
+        seriesId: 'series-1',
+        title: 'La Zarpa (2012-2019)',
+        pages: [{ number: 1, fileName: '1.jpg', mediaType: 'image/jpeg' }],
+        bytes: 100,
+        downloadedAt: 1,
+      },
+    ]);
+
+    await downloadBook({
+      baseUrl: SERVER_A.baseUrl,
+      authHeader: 'Basic x',
+      bookId: 'book-new',
+      seriesId: 'series-1',
+      serverId: SERVER_A.id,
+      title: 'Tomo 2',
+      seriesTitle: 'La Zarpa (2012-2019)',
+      number: '2',
+      oneshot: false,
+      tags: ['tomo'],
+      pages: [
+        { number: 1, fileName: '1.jpg', mediaType: 'image/jpeg' },
+        { number: 2, fileName: '2.jpg', mediaType: 'image/jpeg' },
+      ],
+    });
+
+    const stored = await readRecords();
+    const old = stored.find(record => record.bookId === 'book-old')!;
+    const fresh = stored.find(record => record.bookId === 'book-new')!;
+    expect(old).toEqual({
+      bookId: 'book-old',
+      seriesId: 'series-1',
+      title: 'La Zarpa (2012-2019)',
+      pages: [{ number: 1, fileName: '1.jpg', mediaType: 'image/jpeg' }],
+      bytes: 100,
+      downloadedAt: 1,
+    });
+    expect(fresh).toMatchObject({
+      seriesTitle: 'La Zarpa (2012-2019)',
+      number: '2',
+      oneshot: false,
+      tags: ['tomo'],
+    });
+    expect(getOfflineRecordText(old)).toEqual({ title: 'La Zarpa (2012-2019)' });
+    expect(getOfflineRecordText(fresh)).toEqual({
+      title: 'La Zarpa',
+      subtitle: 'Tomo 2 · 2012 – 2019',
+    });
+    expect((await getOfflineRecords()).map((record: OfflineBookRecord) => record.bookId).sort()).toEqual([
+      'book-new',
+      'book-old',
+    ]);
   });
 });

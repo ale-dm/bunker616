@@ -1,7 +1,7 @@
 import React from 'react';
 import Svg, { Path, Rect } from 'react-native-svg';
 
-export type TabIconName = 'home' | 'library' | 'settings';
+export type TabIconName = 'home' | 'explore' | 'library' | 'settings';
 
 interface Props {
   name: TabIconName;
@@ -25,6 +25,20 @@ export function TabIcon({ name, color, focused }: Props) {
           strokeWidth={strokeWidth}
           strokeLinejoin="round"
         />
+      </Svg>
+    );
+  }
+
+  if (name === 'explore') {
+    return (
+      <Svg width={24} height={24} viewBox="0 0 24 24">
+        <Path
+          d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z"
+          fill={fill}
+          stroke={stroke}
+          strokeWidth={strokeWidth}
+        />
+        <Path d="M15.5 15.5 21 21" stroke={stroke} strokeWidth={strokeWidth} strokeLinecap="round" fill="none" />
       </Svg>
     );
   }

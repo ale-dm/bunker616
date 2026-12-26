@@ -104,11 +104,11 @@ export function ReadingSettingsScreen({ navigation }: Props) {
           <SettingsCard>
             <SettingsRow>
               <Text style={[typography.body, { color: colors.label }]}>Páginas hoy</Text>
-              <Text style={[typography.body, { color: colors.label, fontWeight: '600' }]}>{readStats.today}</Text>
+              <Text style={[typography.bodyStrong, { color: colors.label }]}>{readStats.today}</Text>
             </SettingsRow>
             <SettingsRow>
               <Text style={[typography.body, { color: colors.label, marginTop: spacing.xs }]}>Racha</Text>
-              <Text style={[typography.body, { color: colors.label, fontWeight: '600', marginTop: spacing.xs }]}>
+              <Text style={[typography.bodyStrong, { color: colors.label, marginTop: spacing.xs }]}>
                 {readStats.streak} {readStats.streak === 1 ? 'día' : 'días'}
               </Text>
             </SettingsRow>

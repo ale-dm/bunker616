@@ -35,6 +35,11 @@ export interface Author {
   role: string;
 }
 
+export interface NotableEntity {
+  kind: string;
+  name: string;
+}
+
 export interface Series {
   id: string;
   libraryId: string;
@@ -43,6 +48,9 @@ export interface Series {
   booksReadCount: number;
   booksUnreadCount: number;
   booksInProgressCount: number;
+  booksMetadata?: {
+    tags?: string[];
+  };
   metadata: {
     title: string;
     summary?: string;
@@ -51,6 +59,7 @@ export interface Series {
     publisher?: string;
     ageRating?: number | null;
     language?: string;
+    tags?: string[];
   };
 }
 
@@ -65,9 +74,11 @@ export interface BookPage {
 export interface Book {
   id: string;
   seriesId: string;
+  seriesTitle?: string;
   libraryId: string;
   name: string;
   number: number;
+  oneshot?: boolean;
   created?: string;
   media: {
     status: string;
@@ -80,8 +91,39 @@ export interface Book {
     releaseDate?: string;
     summary?: string;
     authors?: Author[];
+    tags?: string[];
+    publisher?: string;
+    isbn?: string;
+    notableEntities?: NotableEntity[];
+    links?: { label: string; url?: string }[];
   };
   readProgress?: ReadProgress;
+}
+
+export interface Collection {
+  id: string;
+  name: string;
+  ordered: boolean;
+  seriesIds: string[];
+  createdDate?: string;
+  lastModifiedDate?: string;
+  filtered?: boolean;
+}
+
+export interface ReadList {
+  id: string;
+  name: string;
+  summary?: string;
+  ordered: boolean;
+  bookIds: string[];
+  createdDate?: string;
+  lastModifiedDate?: string;
+  filtered?: boolean;
+}
+
+export interface ThumbnailPoster {
+  id: string;
+  selected?: boolean;
 }
 
 export interface UserInfo {

@@ -14,6 +14,7 @@ description: El lector de Bunker616 (src/features/reader/) — modo paginado y w
 ## Lo que se rompe con facilidad
 
 - **Tres índices distintos**: `pageIndex` (página desde 0), índice de grupo y posición del PagerView. En manga la posición va al revés: `groups.length - 1 - grupo`. Komga cuenta las páginas desde 1.
+- **En manga se invierten** la barra de progreso y lo que hacen las flechas; el resto de los controles no cambia de lado (#119).
 - **Cambiar de modo a mitad de lectura** (dirección, doble página, división) tiene que dejarte en la misma página.
 - **Primera pintura**: no se monta el lector hasta tener los ajustes y el progreso pendiente (`prefsLoaded`); si no, empieza en la página 1.
 - **Zoom**: con la imagen ampliada, arrastrar mueve la imagen y no pasa página. Lo que se ejecuta en un gesto necesita `'worklet'`, y para llamar a JavaScript, `runOnJS`.

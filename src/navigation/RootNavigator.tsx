@@ -1,16 +1,17 @@
 import React from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, StyleSheet } from 'react-native';
 import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useAuth } from '@features/auth/AuthContext';
 import { LoginScreen } from '@features/auth/LoginScreen';
-import { HomeScreen } from '@features/home/HomeScreen';
-import { LibraryScreen } from '@features/library/LibraryScreen';
 import { SeriesScreen } from '@features/series/SeriesScreen';
+import { ComicScreen } from '@features/comic/ComicScreen';
+import { GuideScreen } from '@features/guides/GuideScreen';
+import { CollectionScreen } from '@features/collections/CollectionScreen';
+import { CharacterScreen } from '@features/people/CharacterScreen';
+import { AuthorScreen } from '@features/people/AuthorScreen';
 import { ReaderScreen } from '@features/reader/ReaderScreen';
-import { SearchScreen } from '@features/search/SearchScreen';
-import { SettingsScreen } from '@features/settings/SettingsScreen';
+import { ExploreScreen } from '@features/search/ExploreScreen';
 import { ServersScreen } from '@features/settings/ServersScreen';
 import { ReadingSettingsScreen } from '@features/settings/ReadingSettingsScreen';
 import { AppearanceSettingsScreen } from '@features/settings/AppearanceSettingsScreen';
@@ -18,53 +19,16 @@ import { OfflineSettingsScreen } from '@features/settings/OfflineSettingsScreen'
 import { DataSettingsScreen } from '@features/settings/DataSettingsScreen';
 import { SecuritySettingsScreen } from '@features/settings/SecuritySettingsScreen';
 import { AboutSettingsScreen } from '@features/settings/AboutSettingsScreen';
+import { ScreenBackground } from '@shared/components';
 import { useTheme } from '@shared/theme';
-import { RootStackParamList, TabParamList } from './types';
-import { TabIcon } from './TabIcon';
+import { RootStackParamList } from './types';
+import { Tabs } from './Tabs';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
-const Tab = createBottomTabNavigator<TabParamList>();
 
-function Tabs() {
-  const { colors, typography } = useTheme();
-
-  return (
-    <Tab.Navigator
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.accent,
-        tabBarInactiveTintColor: colors.secondaryLabel,
-        tabBarStyle: { backgroundColor: colors.secondaryBackground, borderTopColor: colors.separator },
-        tabBarLabelStyle: typography.caption,
-      }}>
-      <Tab.Screen
-        name="HomeTab"
-        component={HomeScreen}
-        options={{
-          title: 'Inicio',
-          tabBarIcon: ({ color, focused }) => <TabIcon name="home" color={color} focused={focused} />,
-        }}
-      />
-      <Tab.Screen
-        name="LibraryTab"
-        component={LibraryScreen}
-        options={{
-          title: 'Biblioteca',
-          tabBarIcon: ({ color, focused }) => <TabIcon name="library" color={color} focused={focused} />,
-        }}
-      />
-      <Tab.Screen
-        name="SettingsTab"
-        component={SettingsScreen}
-        options={{
-          title: 'Ajustes',
-          tabBarIcon: ({ color, focused }) => <TabIcon name="settings" color={color} focused={focused} />,
-        }}
-      />
-    </Tab.Navigator>
-  );
-}
-
+const styles = StyleSheet.create({
+  loading: { alignItems: 'center', justifyContent: 'center' },
+});
 
 export function RootNavigator() {
   const { status, sessionExpired, activeServer, acknowledgeSessionExpired } = useAuth();
@@ -75,18 +39,18 @@ export function RootNavigator() {
     colors: {
       ...(isDark ? DarkTheme.colors : DefaultTheme.colors),
       background: colors.background,
-      card: colors.secondaryBackground,
-      text: colors.label,
-      border: colors.separator,
-      primary: colors.accent,
+      card: colors.background,
+      text: colors.text,
+      border: colors.line,
+      primary: colors.textHighlight,
     },
   };
 
   if (status === 'loading') {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={colors.accent} size="large" />
-      </View>
+      <ScreenBackground style={styles.loading}>
+        <ActivityIndicator color={colors.textHighlight} size="large" />
+      </ScreenBackground>
     );
   }
 
@@ -107,10 +71,19 @@ export function RootNavigator() {
       {status === 'signedOut' ? (
         <LoginScreen />
       ) : (
-        <Stack.Navigator screenOptions={{ headerShown: false }}>
+        <Stack.Navigator
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: colors.background },
+          }}>
           <Stack.Screen name="Tabs" component={Tabs} />
           <Stack.Screen name="Series" component={SeriesScreen} />
-          <Stack.Screen name="Search" component={SearchScreen} />
+          <Stack.Screen name="Comic" component={ComicScreen} />
+          <Stack.Screen name="Guide" component={GuideScreen} />
+          <Stack.Screen name="Collection" component={CollectionScreen} />
+          <Stack.Screen name="Character" component={CharacterScreen} />
+          <Stack.Screen name="Author" component={AuthorScreen} />
+          <Stack.Screen name="Search" component={ExploreScreen} />
           <Stack.Screen name="Reader" component={ReaderScreen} />
           <Stack.Screen name="AddServer" options={{ presentation: 'modal' }}>
             {({ navigation, route }) => (

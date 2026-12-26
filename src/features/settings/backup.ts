@@ -6,9 +6,11 @@ export const BACKUP_KEYS = [
   'bunker616.readingDirection',
   'bunker616.readerBackground',
   'bunker616.readerFit',
+  'bunker616.cropMargins',
   'bunker616.readerTapZones',
   'bunker616.nightDimming',
   'bunker616.libraryViewMode',
+  'bunker616.seriesViewMode',
   'bunker616.favoriteSeriesIds',
   'bunker616.seriesLastSeen',
   'bunker616.bookmarks',
@@ -18,6 +20,8 @@ export const BACKUP_KEYS = [
   'bunker616.autoDownloadCount',
   'bunker616.autoDownloadWifiOnly',
   'bunker616.autoDownloadSeries',
+  'bunker616.autoOfflineMode',
+  'bunker616.customPeopleCovers',
 ];
 
 export async function exportBackup(): Promise<string> {

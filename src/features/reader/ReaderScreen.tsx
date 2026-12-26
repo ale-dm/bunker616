@@ -1,43 +1,70 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ActivityIndicator,
   Alert,
-  PanResponder,
-  FlatList,
-  Image,
-  Modal,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useIsFocused } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@navigation/types';
 import { useAuth } from '@features/auth/AuthContext';
 import { getAuthHeader } from '@shared/api/client';
-import { bookPageUrl, bookThumbnailUrl, getBook, getBookPages, getLibraries, getSeriesById, getSeriesBooks } from '@shared/api/komga';
-import { CoverImage } from '@shared/components';
-import { BookPage } from '@shared/types/komga';
+import {
+  bookPageThumbnailUrl,
+  bookPageUrl,
+  getBook,
+  getBookPages,
+  getBooksInProgress,
+  getLibraries,
+  getSeriesById,
+} from '@shared/api/komga';
+import { Book, BookPage, Page } from '@shared/types/komga';
 import {
   deleteOfflineBook,
   downloadBook,
   extensionFor,
-  formatBytes,
+  getOfflineRecords,
   localPagePath,
   localPageUri,
 } from '@features/offline/offlineStore';
 import { syncSeriesAutoDownloads } from '@features/offline/autoDownload';
 import { clearOpenBookId, setOpenBookId } from '@features/offline/openBook';
-import { useOfflineBook } from '@features/offline/useOfflineBook';
+import { useOfflineBook, useOfflineRecords } from '@features/offline/useOfflineBook';
+import { useOfflineState } from '@features/offline/offlineMode';
+import { getOfflineBooksInProgress } from '@features/offline/offlineProgress';
+import { offlineRecordToBook } from '@features/comic/offlineRecord';
 import { savePageToGallery } from '@features/offline/gallery';
 import { PagedReader, PagedReaderRef } from './components/PagedReader';
 import { WebtoonReader, WebtoonReaderRef } from './components/WebtoonReader';
+import { ReaderTopBar } from './components/ReaderTopBar';
+import { ReaderBottomBar } from './components/ReaderBottomBar';
+import { EndScreen } from './components/EndScreen';
+import { PageGridSheet } from './components/PageGridSheet';
+import { MoreSheet } from './components/MoreSheet';
+import { SettingsSheet } from './components/SettingsSheet';
+import { ReaderSurface } from './components/ReaderSurface';
 import { useReaderProgress } from './hooks/useReaderProgress';
-import { flushPendingProgress, getPendingProgress } from '@features/sync/progressQueue';
+import { useEndCountdown } from './hooks/useEndCountdown';
+import { returnToLibrary } from './readerNavigation';
+import { getNextBook, nextReaderParams } from './nextBook';
+import {
+  buildNextBookInfo,
+  getFinishedLabel,
+  makeInProgressCoverItem,
+} from './endData';
+import { clampRealPageIndex, isReaderEndIndex, resolveReaderMove } from './readerEnd';
+import {
+  flushPendingProgress,
+  getAllPendingProgress,
+  getPendingProgress,
+} from '@features/sync/progressQueue';
 import { ErrorState } from '@shared/components';
 import {
   READER_BACKGROUND_COLORS,
@@ -45,6 +72,14 @@ import {
   setReaderBackground,
 } from './readerBackground';
 import { PageSource } from './types';
+import { DYNAMIC_FALLBACK_COLOR, visiblePageIndices } from './dynamicBackground';
+import { resolvePageAnalysisSource } from './analysisSource';
+import {
+  DynamicColorSource,
+  useDynamicBackground,
+} from './hooks/useDynamicBackground';
+import { PageMarginSource, usePageMargins } from './hooks/usePageMargins';
+import { CropRect, preloadMarginIndices } from './pageMargins';
 import {
   clearSeriesPreset,
   getPresetStatus,
@@ -52,10 +87,15 @@ import {
   resolvePrefs,
   savePreset,
 } from './readerPresets';
-import { ReaderChip } from './components/ReaderChip';
 import { getTapZones, setTapZones as saveTapZones, TapZones } from './tapZones';
 import { Bookmark, getBookmarks, removeBookmark, toggleBookmark } from './bookmarks';
 import { cachedPagePath, prefetchPages } from './pagePrefetch';
+import {
+  buildReadingGroups,
+  findSlotGroupIndex,
+  getReadingGroupPageLabel,
+  resolveDoublePage,
+} from './pageGroups';
 import {
   FitMode,
   PageLayout,
@@ -63,11 +103,13 @@ import {
   getNightDimmingEnabled,
   getSplitSpreads,
   getVolumePageTurnEnabled,
+  setCropMargins,
   setSplitSpreads,
   isNightHour,
   setFitMode,
 } from './readerPrefs';
 import { recordPageTurn, recordReadingSession } from '@features/history/readingLog';
+import { getComicText } from '@shared/utils/comicNaming';
 import {
   onVolumeKey,
   setReaderImmersive,
@@ -78,27 +120,18 @@ import {
 
 const GESTURE_HINT_KEY = 'bunker616.gestureHintSeen';
 
-// Colores del lector: siempre sobre fondo oscuro, así que usan la variante oscura del tema.
-const READER_ACCENT = '#0A84FF';
-const READER_HIGHLIGHT = '#FF9F0A';
-
-const BACKGROUND_LABELS: Record<ReaderBackground, string> = {
-  black: 'Negro',
-  sepia: 'Sepia',
-  white: 'Blanco',
-};
+import { READER_ACCENT, READER_DIM_LEVELS } from './readerTheme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Reader'>;
 type ReaderMode = 'paged' | 'webtoon';
 
-// No hay un slider real (evita añadir una nueva dependencia nativa solo
-// para esto): se simula el brillo atenuando la pantalla con una capa negra.
-const DIM_LEVELS = [0, 0.15, 0.35, 0.55, 0.75];
-
 export function ReaderScreen({ route, navigation }: Props) {
-  const { bookId, title, seriesId } = route.params;
+  const { bookId, title, seriesId, guide } = route.params;
   const { api, credentials } = useAuth();
+  const queryClient = useQueryClient();
+  const isFocused = useIsFocused();
   const insets = useSafeAreaInsets();
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const pagedRef = useRef<PagedReaderRef>(null);
   const webtoonRef = useRef<WebtoonReaderRef>(null);
   const [showOverlay, setShowOverlay] = useState(true);
@@ -117,45 +150,21 @@ export function ReaderScreen({ route, navigation }: Props) {
   const [readerMode, setReaderMode] = useState<ReaderMode>('paged');
   const [saving, setSaving] = useState(false);
   const [showGestureHints, setShowGestureHints] = useState(false);
-  const [scrubIndex, setScrubIndex] = useState<number | null>(null);
-  const trackWidthRef = useRef(0);
-  const scrubLatest = useRef({ count: 0, goTo: (_index: number) => {} });
-  const goToPageRef = useRef<(pageIndex: number) => void>(() => {});
-
-  const indexFromX = (x: number) => {
-    const { count } = scrubLatest.current;
-    const width = trackWidthRef.current;
-    if (count <= 1 || width <= 0) {
-      return 0;
-    }
-    const ratio = Math.min(1, Math.max(0, x / width));
-    return Math.round(ratio * (count - 1));
-  };
-
-  const scrubResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderGrant: event => setScrubIndex(indexFromX(event.nativeEvent.locationX)),
-      onPanResponderMove: event => setScrubIndex(indexFromX(event.nativeEvent.locationX)),
-      onPanResponderRelease: event => {
-        const index = indexFromX(event.nativeEvent.locationX);
-        setScrubIndex(null);
-        scrubLatest.current.goTo(index);
-      },
-      onPanResponderTerminate: () => setScrubIndex(null),
-    }),
-  ).current;
+  const [pagedGroup, setPagedGroup] = useState<{ index: number; count: number } | null>(null);
 
   const [background, setBackground] = useState<ReaderBackground>('black');
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [fitMode, setFitModeState] = useState<FitMode>('contain');
+  const [cropMargins, setCropMarginsState] = useState(false);
   const [splitSpreads, setSplitSpreadsState] = useState(true);
   const [, setPrefetchTick] = useState(0);
   const sessionStartRef = useRef(Date.now());
   const sessionTurnsRef = useRef(0);
   const incognitoRef = useRef(false);
+  const lastReportedRef = useRef<number | null>(null);
   const { record, progress } = useOfflineBook(bookId);
+  const offlineRecords = useOfflineRecords();
+  const { offline } = useOfflineState();
 
   const seriesQuery = useQuery({
     queryKey: ['series', seriesId],
@@ -171,6 +180,7 @@ export function ReaderScreen({ route, navigation }: Props) {
     setRtl(prefs.rtl);
     setPageLayout(prefs.pageLayout);
     setFitModeState(prefs.fitMode);
+    setCropMarginsState(prefs.cropMargins);
     setBackground(prefs.background);
   };
 
@@ -202,7 +212,14 @@ export function ReaderScreen({ route, navigation }: Props) {
     getPresetStatus(libraryId, seriesId).then(setPresetStatus);
   }, [libraryId, seriesId, prefsLoaded]);
 
-  const currentPrefs: ReaderPrefs = { readerMode, rtl, pageLayout, fitMode, background };
+  const currentPrefs: ReaderPrefs = {
+    readerMode,
+    rtl,
+    pageLayout,
+    fitMode,
+    background,
+    cropMargins,
+  };
 
   const saveForScope = async (type: 'series' | 'library') => {
     await savePreset({ type, id: type === 'series' ? seriesId : libraryId! }, currentPrefs);
@@ -257,7 +274,6 @@ export function ReaderScreen({ route, navigation }: Props) {
     setTapZonesState(next);
     saveTapZones(next);
   };
-  const backgroundColor = READER_BACKGROUND_COLORS[background];
 
   const bookQuery = useQuery({
     queryKey: ['book', bookId],
@@ -271,7 +287,10 @@ export function ReaderScreen({ route, navigation }: Props) {
     enabled: !!api,
   });
 
-  const pages: BookPage[] = pagesQuery.data ?? record?.pages ?? [];
+  const pages: BookPage[] = useMemo(
+    () => pagesQuery.data ?? record?.pages ?? [],
+    [pagesQuery.data, record?.pages],
+  );
   const reportBookCompleted = () => {
     if (!api || !credentials) {
       return;
@@ -303,6 +322,8 @@ export function ReaderScreen({ route, navigation }: Props) {
   }, [bookQuery.data, pages.length, pendingStart]);
 
   const currentIndex = activePageIndex ?? initialIndex;
+  const realCurrentIndex = clampRealPageIndex(currentIndex, pages.length);
+  const isEndScreen = isReaderEndIndex(currentIndex, pages.length);
   const credentialsBaseUrl = credentials?.baseUrl;
   useEffect(() => {
     if (record || !credentials || pages.length === 0) {
@@ -313,26 +334,155 @@ export function ReaderScreen({ route, navigation }: Props) {
       authHeader: getAuthHeader(credentials),
       bookId,
       pages,
-      fromIndex: currentIndex + 1,
+      fromIndex: realCurrentIndex + 1,
       count: 3,
       onReady: () => setPrefetchTick(tick => tick + 1),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentIndex, pages.length, record, credentialsBaseUrl, bookId]);
+  }, [realCurrentIndex, pages.length, record, credentialsBaseUrl, bookId]);
 
-  const isAtEnd = pages.length > 0 && (activePageIndex ?? initialIndex) === pages.length - 1;
-  const seriesBooksQuery = useQuery({
-    queryKey: ['series', seriesId, 'books', 'reader'],
-    queryFn: () => getSeriesBooks(api!, seriesId, 0, 500),
-    enabled: !!api && isAtEnd,
+  const doublePage = resolveDoublePage(pageLayout, screenWidth, screenHeight);
+  const readingGroups = useMemo(
+    () => buildReadingGroups(pages, doublePage, splitSpreads, rtl, true),
+    [pages, doublePage, splitSpreads, rtl],
+  );
+  const currentGroupIndex = findSlotGroupIndex(readingGroups, currentIndex);
+  const activeGroupIndex =
+    readerMode === 'paged' && pagedGroup && pagedGroup.count === readingGroups.length
+      ? pagedGroup.index
+      : currentGroupIndex;
+  const dynamicSources = useMemo<DynamicColorSource[]>(() => {
+    if (background !== 'dynamic') {
+      return [];
+    }
+    const indices = visiblePageIndices(
+      readerMode,
+      readingGroups,
+      activeGroupIndex,
+      realCurrentIndex,
+      pages.length,
+    );
+    const result: DynamicColorSource[] = [];
+    for (const index of indices) {
+      const page = pages[index];
+      if (!page) {
+        continue;
+      }
+      const source = resolvePageAnalysisSource({
+        bookId,
+        page,
+        downloaded: !!record,
+        baseUrl: credentials?.baseUrl,
+        authorization: credentials ? getAuthHeader(credentials) : undefined,
+      });
+      if (source) {
+        result.push(source);
+      }
+    }
+    return result;
+  }, [
+    background,
+    readerMode,
+    readingGroups,
+    activeGroupIndex,
+    realCurrentIndex,
+    pages,
+    record,
+    bookId,
+    credentials,
+  ]);
+  const dynamicColor = useDynamicBackground({
+    enabled: background === 'dynamic',
+    bookId,
+    sources: dynamicSources,
   });
-  const currentBookIndex = seriesBooksQuery.data?.content.findIndex(b => b.id === bookId) ?? -1;
-  const nextBook =
-    currentBookIndex >= 0 ? seriesBooksQuery.data?.content[currentBookIndex + 1] : undefined;
+  const marginSources = useMemo<PageMarginSource[]>(() => {
+    if (!cropMargins || pages.length === 0) {
+      return [];
+    }
+    const result: PageMarginSource[] = [];
+    for (const index of preloadMarginIndices(realCurrentIndex, pages.length)) {
+      const page = pages[index];
+      if (!page) {
+        continue;
+      }
+      const source = resolvePageAnalysisSource({
+        bookId,
+        page,
+        downloaded: !!record,
+        baseUrl: credentials?.baseUrl,
+        authorization: credentials ? getAuthHeader(credentials) : undefined,
+      });
+      if (source) {
+        result.push({
+          pageNumber: page.number,
+          uri: source.uri,
+          authorization: source.authorization,
+        });
+      }
+    }
+    return result;
+  }, [cropMargins, pages, realCurrentIndex, record, bookId, credentials]);
+  const pageCrops = usePageMargins({
+    enabled: cropMargins,
+    bookId,
+    sources: marginSources,
+  });
+  const backgroundColor =
+    background === 'dynamic'
+      ? dynamicColor ?? DYNAMIC_FALLBACK_COLOR
+      : READER_BACKGROUND_COLORS[background];
+  const pageBackgroundColor = background === 'dynamic' ? 'transparent' : backgroundColor;
+
+  const nextBookQuery = useQuery({
+    queryKey: [
+      'reader',
+      'next',
+      bookId,
+      guide ? `guide:${guide.readListId}` : `series:${seriesId}`,
+      offline ? 'offline' : 'online',
+    ],
+    queryFn: () => {
+      const cachedGuideBooks = guide
+        ? queryClient.getQueryData<Book[]>(['readlist', guide.readListId, 'books'])
+        : undefined;
+      return getNextBook({
+        api: api ?? null,
+        bookId,
+        seriesId,
+        guide,
+        offline,
+        guideBookIds: cachedGuideBooks?.map(book => book.id),
+      });
+    },
+    enabled: isEndScreen && (offline || !!api),
+    retry: false,
+    gcTime: 0,
+    staleTime: 0,
+  });
+  const nextBook = isEndScreen ? nextBookQuery.data : undefined;
+  const inProgressQuery = useQuery({
+    queryKey: ['reader', 'in-progress', bookId, offline ? 'offline' : 'online'],
+    queryFn: async () => {
+      if (offline) {
+        const [offlineBooks, pending] = await Promise.all([
+          getOfflineRecords(),
+          getAllPendingProgress(),
+        ]);
+        const cachedInProgress =
+          queryClient.getQueryData<Page<Book>>(['home', 'in-progress'])?.content ?? [];
+        return getOfflineBooksInProgress(offlineBooks, pending, bookId, cachedInProgress);
+      }
+      const page = await getBooksInProgress(api!, 10);
+      return page.content.filter(book => book.id !== bookId);
+    },
+    enabled: isEndScreen && (offline || !!api),
+    retry: false,
+    gcTime: 0,
+    staleTime: 0,
+  });
 
   const [autoNext, setAutoNext] = useState(false);
-  const [countdown, setCountdown] = useState<number | null>(null);
-  const [autoNextCancelled, setAutoNextCancelled] = useState(false);
   useEffect(() => {
     getAutoNextEnabled().then(setAutoNext);
   }, []);
@@ -360,28 +510,17 @@ export function ReaderScreen({ route, navigation }: Props) {
       setVolumeKeysEnabled(false);
     };
   }, [volumePageTurn, readerMode]);
-  const shouldCountdown = autoNext && isAtEnd && !!nextBook && !autoNextCancelled;
-  useEffect(() => {
-    if (!shouldCountdown) {
-      setCountdown(null);
-      return;
-    }
-    setCountdown(5);
-    const timer = setInterval(() => {
-      setCountdown(value => (value === null || value <= 0 ? value : value - 1));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [shouldCountdown, nextBook?.id]);
-  useEffect(() => {
-    if (countdown === 0 && nextBook) {
-      navigation.replace('Reader', {
-        bookId: nextBook.id,
-        title: nextBook.metadata.title || nextBook.name,
-        seriesId,
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [countdown]);
+  const { countdown, cancel: cancelCountdown } = useEndCountdown({
+    enabled: autoNext,
+    atEnd: isEndScreen && !!nextBook,
+    nextId: nextBook?.id,
+    focused: isFocused,
+    onDone: () => {
+      if (nextBook) {
+        navigation.replace('Reader', nextReaderParams(nextBook, guide));
+      }
+    },
+  });
 
   // Un capítulo descargado se abre aunque no haya conexión con el servidor.
   const waitingForServer = !record && (bookQuery.isLoading || pagesQuery.isLoading);
@@ -406,22 +545,87 @@ export function ReaderScreen({ route, navigation }: Props) {
   }
 
   const activeIndex = activePageIndex ?? initialIndex;
+  const realActiveIndex = clampRealPageIndex(activeIndex, pages.length);
   const authHeader = getAuthHeader(credentials);
-  const progressRatio = pages.length > 0 ? (activeIndex + 1) / pages.length : 0;
+  const pageLabel =
+    readerMode === 'paged'
+      ? getReadingGroupPageLabel(readingGroups, realActiveIndex, pages.length)
+      : pages.length > 0
+        ? `${realActiveIndex + 1} / ${pages.length}`
+        : '0 / 0';
+  const canPrevious = readerMode === 'paged' ? activeGroupIndex > 0 : activeIndex > 0;
+  const canNext =
+    readerMode === 'paged'
+      ? activeGroupIndex < readingGroups.length - 1
+      : activeIndex < pages.length;
   const bookTitle = bookQuery.data?.metadata.title || title;
+  const currentBook = bookQuery.data ?? (record ? offlineRecordToBook(record) : undefined);
+  const currentBookText = currentBook
+    ? getComicText(currentBook, {
+        series: currentBook.seriesId === seriesId ? seriesQuery.data : undefined,
+      })
+    : getComicText({ title, name: title });
+  const finishedLabel = getFinishedLabel(currentBookText);
+  const nextRecord = nextBook
+    ? offlineRecords.find(item => item.bookId === nextBook.id)
+    : undefined;
+  const nextBookInfo = nextBook
+    ? buildNextBookInfo({
+        book: nextBook,
+        series: nextBook.seriesId === seriesId ? seriesQuery.data : undefined,
+        downloaded: !!nextRecord,
+        record: nextRecord,
+        baseUrl: credentials.baseUrl,
+      })
+    : undefined;
+  const inProgressBooks = inProgressQuery.data ?? [];
+  const inProgressItems = inProgressBooks.map(book =>
+    makeInProgressCoverItem({
+      book,
+      record: offlineRecords.find(item => item.bookId === book.id),
+      baseUrl: credentials.baseUrl,
+      onPress: () =>
+        navigation.navigate('Comic', {
+          bookId: book.id,
+          title: book.metadata.title || book.name,
+        }),
+    }),
+  );
+  const nextStatus = nextBookQuery.isError
+    ? 'error'
+    : nextBookQuery.isPending
+      ? 'loading'
+      : nextBookInfo
+        ? 'ready'
+        : 'none';
+  const inProgressStatus = inProgressQuery.isError
+    ? 'error'
+    : inProgressQuery.isPending
+      ? 'loading'
+      : 'ready';
 
   incognitoRef.current = incognito;
 
   const handlePageIndexChange = (pageIndex: number) => {
-    if (!incognito && pageIndex !== activeIndex) {
+    const move = resolveReaderMove({
+      previousIndex: activeIndex,
+      nextIndex: pageIndex,
+      pageCount: pages.length,
+      lastReportedIndex: lastReportedRef.current,
+      incognito,
+    });
+    if (move.countTurn) {
       recordPageTurn();
       sessionTurnsRef.current += 1;
-      reportPage(pageIndex);
+    }
+    if (move.reportPageIndex !== undefined) {
+      reportPage(move.reportPageIndex);
+      lastReportedRef.current = move.reportPageIndex;
     }
     setActivePageIndex(pageIndex);
   };
 
-  const pagesLeft = pages.length - activeIndex - 1;
+  const pagesLeft = pages.length - realActiveIndex - 1;
   const minutesElapsed = (Date.now() - sessionStartRef.current) / 60000;
   const pagesPerMinute =
     minutesElapsed >= 2 && sessionTurnsRef.current >= 3 ? sessionTurnsRef.current / minutesElapsed : null;
@@ -432,21 +636,16 @@ export function ReaderScreen({ route, navigation }: Props) {
         ? `~${Math.ceil(pagesLeft / pagesPerMinute)} min restantes`
         : `${pagesLeft} páginas restantes`;
 
-  const isBookmarked = bookmarks.some(bookmark => bookmark.pageIndex === activeIndex);
+  const isBookmarked = bookmarks.some(bookmark => bookmark.pageIndex === realActiveIndex);
 
   const onToggleBookmark = async () => {
-    await toggleBookmark(bookId, activeIndex);
+    await toggleBookmark(bookId, realActiveIndex);
     setBookmarks(await getBookmarks(bookId));
   };
 
   const onRemoveBookmark = async (pageIndex: number) => {
     await removeBookmark(bookId, pageIndex);
     setBookmarks(await getBookmarks(bookId));
-  };
-
-  scrubLatest.current = {
-    count: pages.length,
-    goTo: (index: number) => goToPageRef.current(index),
   };
 
   const goToPage = (pageIndex: number) => {
@@ -456,7 +655,29 @@ export function ReaderScreen({ route, navigation }: Props) {
       webtoonRef.current?.goToPage(pageIndex);
     }
   };
-  goToPageRef.current = goToPage;
+
+  const goToAdjacentPage = (step: 1 | -1) => {
+    if (readerMode === 'paged') {
+      pagedRef.current?.turnPage(step);
+      return;
+    }
+    const target = Math.min(pages.length, Math.max(0, activeIndex + step));
+    if (target !== activeIndex) {
+      webtoonRef.current?.goToPage(target);
+    }
+  };
+
+  const toggleFitMode = () => {
+    const next: FitMode = fitMode === 'contain' ? 'cover' : 'contain';
+    setFitModeState(next);
+    setFitMode(next);
+  };
+
+  const toggleCropMargins = () => {
+    const next = !cropMargins;
+    setCropMarginsState(next);
+    setCropMargins(next);
+  };
 
   const getPageSource = (page: BookPage): PageSource => {
     if (record) {
@@ -472,8 +693,26 @@ export function ReaderScreen({ route, navigation }: Props) {
     };
   };
 
+  const getPageCrop = (page: BookPage): CropRect | null =>
+    cropMargins ? pageCrops[page.number] ?? null : null;
+
+  const getPageThumbnailSource = (page: BookPage): PageSource => {
+    if (record) {
+      return { uri: localPageUri(bookId, page) };
+    }
+    return {
+      uri: bookPageThumbnailUrl(credentials.baseUrl, bookId, page.number),
+      headers: { Authorization: authHeader },
+    };
+  };
+
+  const getThumbnailSourceAt = (pageIndex: number): PageSource | null => {
+    const page = pages[pageIndex];
+    return page ? getPageThumbnailSource(page) : null;
+  };
+
   const savePage = async () => {
-    const page = pages[activeIndex];
+    const page = pages[realActiveIndex];
     if (!page || saving) {
       return;
     }
@@ -505,6 +744,10 @@ export function ReaderScreen({ route, navigation }: Props) {
       seriesId,
       serverId: credentials.id,
       title: bookTitle,
+      seriesTitle: bookQuery.data?.seriesTitle || seriesQuery.data?.metadata.title,
+      number: bookQuery.data?.metadata.number,
+      oneshot: bookQuery.data?.oneshot === true,
+      tags: bookQuery.data?.metadata.tags ?? [],
       pages: pagesQuery.data,
     }).catch(error =>
       Alert.alert(
@@ -518,147 +761,133 @@ export function ReaderScreen({ route, navigation }: Props) {
     deleteOfflineBook(bookId);
   };
 
+  const renderEndPage = (onEdgeTap?: (xRatio: number) => void) => (
+    <EndScreen
+      finishedLabel={finishedLabel}
+      onEdgeTap={onEdgeTap}
+      topInset={insets.top}
+      bottomInset={insets.bottom}
+      leftInset={insets.left}
+      rightInset={insets.right}
+      onClose={() => navigation.goBack()}
+      nextStatus={nextStatus}
+      nextBook={nextBookInfo}
+      noNextMessage={
+        guide ? 'No hay más cómics en esta guía.' : 'No hay más cómics en esta serie.'
+      }
+      onRetryNext={() => {
+        nextBookQuery.refetch();
+      }}
+      onReadNext={() => {
+        if (nextBook) {
+          navigation.replace('Reader', nextReaderParams(nextBook, guide));
+        }
+      }}
+      onViewSeries={
+        nextBook && nextBook.seriesId
+          ? () =>
+              navigation.navigate('Series', {
+                seriesId: nextBook.seriesId,
+                title: nextBookInfo?.seriesTitle || nextBook.metadata.title || nextBook.name,
+              })
+          : undefined
+      }
+      countdown={countdown}
+      onCancelCountdown={cancelCountdown}
+      inProgressStatus={inProgressStatus}
+      inProgressItems={inProgressItems}
+      inProgressEmptyMessage={
+        offline
+          ? 'No tienes lecturas a medias entre las descargas.'
+          : 'No tienes otras lecturas a medias.'
+      }
+      onRetryInProgress={() => {
+        inProgressQuery.refetch();
+      }}
+      onOpenLibrary={() => returnToLibrary(navigation)}
+    />
+  );
+
   return (
-    <View style={[styles.container, { backgroundColor }]}>
+    <ReaderSurface background={background} color={backgroundColor}>
 
       {readerMode === 'paged' ? (
         <PagedReader
           ref={pagedRef}
           pages={pages}
           getPageSource={getPageSource}
+          getPageCrop={getPageCrop}
+          cropEnabled={cropMargins}
           rtl={rtl}
           pageLayout={pageLayout}
           splitSpreads={splitSpreads}
-          backgroundColor={backgroundColor}
+          backgroundColor={pageBackgroundColor}
           fitMode={fitMode}
           tapZones={tapZones}
           initialPageIndex={initialIndex}
           onPageIndexChange={handlePageIndexChange}
+          onGroupPositionChange={(index, count) =>
+            setPagedGroup(previous =>
+              previous && previous.index === index && previous.count === count
+                ? previous
+                : { index, count },
+            )
+          }
           onTapCenter={() => setShowOverlay(v => !v)}
+          renderEndPage={renderEndPage}
         />
       ) : (
         <WebtoonReader
           ref={webtoonRef}
           pages={pages}
           getPageSource={getPageSource}
-          backgroundColor={backgroundColor}
+          getPageCrop={getPageCrop}
+          cropEnabled={cropMargins}
+          backgroundColor={pageBackgroundColor}
           initialPageIndex={initialIndex}
           onPageIndexChange={handlePageIndexChange}
           onTapCenter={() => setShowOverlay(v => !v)}
+          renderEndPage={renderEndPage}
         />
       )}
 
-      {DIM_LEVELS[dimIndex] > 0 && (
+      {READER_DIM_LEVELS[dimIndex] > 0 && (
         <View
           pointerEvents="none"
-          style={[styles.dimOverlay, { opacity: DIM_LEVELS[dimIndex] }]}
+          style={[styles.dimOverlay, { opacity: READER_DIM_LEVELS[dimIndex] }]}
         />
       )}
 
-      {isAtEnd && nextBook && (
-        <View style={[styles.nextCard, { bottom: insets.bottom + 120 }]}>
-          <View style={styles.nextCover}>
-            <CoverImage uri={bookThumbnailUrl(credentials.baseUrl, nextBook.id)} style={styles.nextCoverImage} />
-          </View>
-          <View style={styles.nextInfo}>
-            <Text style={styles.nextLabel}>
-              {countdown !== null ? `SIGUIENTE EN ${countdown} s` : 'SIGUIENTE'}
-            </Text>
-            <Text style={styles.nextTitle} numberOfLines={2}>
-              {nextBook.metadata.title || nextBook.name}
-            </Text>
-            <TouchableOpacity accessibilityRole="button"
-              style={styles.nextButton}
-              onPress={() =>
-                navigation.replace('Reader', {
-                  bookId: nextBook.id,
-                  title: nextBook.metadata.title || nextBook.name,
-                  seriesId,
-                })
-              }>
-              <Text style={styles.nextButtonText}>Leer ▸</Text>
-            </TouchableOpacity>
-            {countdown !== null && (
-              <TouchableOpacity
-                onPress={() => setAutoNextCancelled(true)}
-                accessibilityRole="button"
-                accessibilityLabel="Cancelar apertura automática del siguiente número"
-                style={styles.nextCancel}>
-                <Text style={styles.nextCancelText}>Cancelar</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        </View>
-      )}
-
-      {showOverlay && (
+      {showOverlay && !isEndScreen && (
         <>
-          <View style={[styles.overlayTop, { paddingTop: insets.top + 8 }]}>
-            <TouchableOpacity accessibilityRole="button" onPress={() => navigation.goBack()}>
-              <Text style={styles.backButton}>‹ Volver</Text>
-            </TouchableOpacity>
-            <Text style={styles.overlayTitle} numberOfLines={1}>
-              {title}
-            </Text>
-            <TouchableOpacity
-              onPress={() => setShowInfo(true)}
-              accessibilityRole="button"
-              accessibilityLabel="Opciones del número"
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              style={styles.infoButton}>
-              <Text style={styles.infoButtonText}>⋯</Text>
-            </TouchableOpacity>
-            <TouchableOpacity accessibilityRole="button" onPress={() => setShowPageGrid(true)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Text style={styles.pageCounter}>
-                {activeIndex + 1} / {pages.length}
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={[styles.overlayBottom, { paddingBottom: insets.bottom + 8 }]}>
-            <View style={styles.bottomRow}>
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel={isBookmarked ? 'Quitar marcador' : 'Marcar página'}
-                onPress={onToggleBookmark}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                <Text style={[styles.barButton, { color: isBookmarked ? READER_HIGHLIGHT : '#FFFFFF' }]}>
-                  {isBookmarked ? '★' : '☆'}
-                </Text>
-              </TouchableOpacity>
-              <Text style={styles.timeLeft}>{timeLeftLabel}</Text>
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel="Ajustes de lectura"
-                onPress={() => setShowSettings(true)}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                style={styles.settingsButton}>
-                <Text style={styles.settingsButtonText}>Aa</Text>
-              </TouchableOpacity>
-            </View>
-            {scrubIndex !== null && (
-              <Text style={styles.scrubLabel}>Página {scrubIndex + 1} de {pages.length}</Text>
-            )}
-            <View
-              style={styles.scrubArea}
-              onLayout={event => {
-                trackWidthRef.current = event.nativeEvent.layout.width;
-              }}
-              accessibilityRole="adjustable"
-              accessibilityLabel={`Progreso del número, página ${activeIndex + 1} de ${pages.length}`}
-              {...scrubResponder.panHandlers}>
-              <View style={styles.progressTrack}>
-                <View
-                  style={[
-                    styles.progressFill,
-                    {
-                      width: `${(scrubIndex !== null ? (scrubIndex + 1) / Math.max(1, pages.length) : progressRatio) * 100}%`,
-                    },
-                  ]}
-                />
-              </View>
-            </View>
-          </View>
+          <ReaderTopBar
+            title={title}
+            topInset={insets.top}
+            leftInset={insets.left}
+            rightInset={insets.right}
+            showFitMode={readerMode === 'paged'}
+            fitMode={fitMode}
+            onBack={() => navigation.goBack()}
+            onToggleFitMode={toggleFitMode}
+            onMore={() => setShowInfo(true)}
+          />
+          <ReaderBottomBar
+            pageCount={pages.length}
+            activeIndex={realActiveIndex}
+            pageLabel={pageLabel}
+            timeLeftLabel={timeLeftLabel}
+            rtl={rtl}
+            canPrevious={canPrevious}
+            canNext={canNext}
+            bottomInset={insets.bottom}
+            leftInset={insets.left}
+            rightInset={insets.right}
+            getThumbnailSource={getThumbnailSourceAt}
+            onJumpToPage={goToPage}
+            onPrevious={() => goToAdjacentPage(-1)}
+            onNext={() => goToAdjacentPage(1)}
+            onOpenPageGrid={() => setShowPageGrid(true)}
+          />
         </>
       )}
 
@@ -681,385 +910,98 @@ export function ReaderScreen({ route, navigation }: Props) {
         </View>
       )}
 
-      <Modal visible={showInfo} transparent animationType="fade" onRequestClose={() => setShowInfo(false)}>
-        <TouchableOpacity accessibilityRole="button"
-          style={styles.infoBackdrop}
-          activeOpacity={1}
-          onPress={() => setShowInfo(false)}>
-          <TouchableOpacity accessibilityRole="button" activeOpacity={1} style={styles.infoSheet}>
-            <Text style={styles.infoTitle}>{bookTitle}</Text>
-            {!!bookQuery.data?.metadata.number && (
-              <Text style={styles.infoSubtitle}>Número {bookQuery.data.metadata.number}</Text>
-            )}
-            {!!bookQuery.data?.metadata.authors?.length && (
-              <Text style={styles.infoAuthors} numberOfLines={2}>
-                {bookQuery.data.metadata.authors.map(a => `${a.name} (${a.role})`).join(' · ')}
-              </Text>
-            )}
-            <ScrollView style={styles.infoScroll}>
-              <Text style={styles.infoSummary}>
-                {bookQuery.data?.metadata.summary || 'Sin resumen disponible para este número.'}
-              </Text>
-            </ScrollView>
-            <Text style={styles.infoPages}>{pages.length} páginas</Text>
+      <MoreSheet
+        visible={showInfo}
+        onClose={() => setShowInfo(false)}
+        bookTitle={bookTitle}
+        book={bookQuery.data}
+        pageCount={pages.length}
+        activeIndex={realActiveIndex}
+        isBookmarked={isBookmarked}
+        bookmarks={bookmarks}
+        downloadProgress={progress}
+        offlineBytes={record?.bytes}
+        canDownload={!!pagesQuery.data}
+        saving={saving}
+        bottomInset={insets.bottom}
+        leftInset={insets.left}
+        rightInset={insets.right}
+        onToggleBookmark={onToggleBookmark}
+        onOpenSettings={() => {
+          setShowInfo(false);
+          setShowSettings(true);
+        }}
+        onJumpToPage={pageIndex => {
+          setShowInfo(false);
+          goToPage(pageIndex);
+        }}
+        onRemoveBookmark={onRemoveBookmark}
+        onRemoveDownload={removeDownload}
+        onDownload={startDownload}
+        onSavePage={savePage}
+      />
 
-            {bookmarks.length > 0 && (
-              <ScrollView style={styles.bookmarkList}>
-                {bookmarks.map(bookmark => (
-                  <View key={bookmark.pageIndex} style={styles.bookmarkRow}>
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      style={styles.bookmarkJump}
-                      onPress={() => {
-                        setShowInfo(false);
-                        goToPage(bookmark.pageIndex);
-                      }}>
-                      <Text style={styles.bookmarkText}>★ Página {bookmark.pageIndex + 1}</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      accessibilityLabel={`Borrar marcador de la página ${bookmark.pageIndex + 1}`}
-                      onPress={() => onRemoveBookmark(bookmark.pageIndex)}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                      <Text style={styles.bookmarkRemove}>Borrar</Text>
-                    </TouchableOpacity>
-                  </View>
-                ))}
-              </ScrollView>
-            )}
+      <SettingsSheet
+        visible={showSettings}
+        onClose={() => setShowSettings(false)}
+        readerMode={readerMode}
+        onChangeReaderMode={setReaderMode}
+        rtl={rtl}
+        onChangeRtl={setRtl}
+        tapZones={tapZones}
+        onChangeTapZones={selectTapZones}
+        pageLayout={pageLayout}
+        onChangePageLayout={setPageLayout}
+        splitSpreads={splitSpreads}
+        onToggleSplitSpreads={() => {
+          setSplitSpreadsState(value => !value);
+          setSplitSpreads(!splitSpreads);
+        }}
+        fitMode={fitMode}
+        onChangeFitMode={next => {
+          setFitModeState(next);
+          setFitMode(next);
+        }}
+        cropMargins={cropMargins}
+        onToggleCropMargins={toggleCropMargins}
+        background={background}
+        onChangeBackground={selectBackground}
+        dimIndex={dimIndex}
+        onChangeDimIndex={setDimIndex}
+        incognito={incognito}
+        onToggleIncognito={() => setIncognito(value => !value)}
+        libraryId={libraryId}
+        presetStatus={presetStatus}
+        onSaveSeries={() => saveForScope('series')}
+        onSaveLibrary={() => saveForScope('library')}
+        onRemoveSeriesPreset={removeSeriesPreset}
+      />
 
-            {progress ? (
-              <Text style={styles.offlineText}>
-                Descargando {progress.done} / {progress.total}…
-              </Text>
-            ) : record ? (
-              <TouchableOpacity accessibilityRole="button" onPress={removeDownload} style={styles.offlineButton}>
-                <Text style={styles.offlineButtonText}>
-                  Eliminar descarga · {formatBytes(record.bytes)}
-                </Text>
-              </TouchableOpacity>
-            ) : pagesQuery.data ? (
-              <TouchableOpacity accessibilityRole="button" onPress={startDownload} style={styles.offlineButton}>
-                <Text style={styles.offlineButtonText}>Descargar para leer sin conexión</Text>
-              </TouchableOpacity>
-            ) : null}
-
-            <TouchableOpacity accessibilityRole="button" onPress={savePage} style={styles.offlineButton}>
-              <Text style={styles.offlineButtonText}>{saving ? 'Guardando…' : 'Guardar página en la galería'}</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity accessibilityRole="button" style={styles.infoCloseButton} onPress={() => setShowInfo(false)}>
-              <Text style={styles.infoCloseText}>Cerrar</Text>
-            </TouchableOpacity>
-          </TouchableOpacity>
-        </TouchableOpacity>
-      </Modal>
-
-            <Modal visible={showSettings} transparent animationType="slide" onRequestClose={() => setShowSettings(false)}>
-        <TouchableOpacity
-          style={styles.settingsBackdrop}
-          activeOpacity={1}
-          onPress={() => setShowSettings(false)}>
-          <TouchableOpacity activeOpacity={1} style={styles.settingsSheet}>
-            <View style={styles.settingsHeader}>
-              <Text style={styles.settingsTitle}>Ajustes de lectura</Text>
-              <TouchableOpacity accessibilityRole="button" onPress={() => setShowSettings(false)}>
-                <Text style={styles.settingsClose}>Cerrar</Text>
-              </TouchableOpacity>
-            </View>
-            <ScrollView showsVerticalScrollIndicator={false}>
-              <Text style={styles.settingsGroup}>MODO</Text>
-              <View style={styles.settingsChips}>
-                <ReaderChip label="Paginado" active={readerMode === 'paged'} onPress={() => setReaderMode('paged')} />
-                <ReaderChip label="Webtoon" active={readerMode === 'webtoon'} onPress={() => setReaderMode('webtoon')} />
-              </View>
-
-              {readerMode === 'paged' && (
-                <>
-                  <Text style={styles.settingsGroup}>DIRECCIÓN</Text>
-                  <View style={styles.settingsChips}>
-                    <ReaderChip label="Occidental" active={!rtl} onPress={() => setRtl(false)} />
-                    <ReaderChip label="Manga (RTL)" active={rtl} onPress={() => setRtl(true)} />
-                  </View>
-
-                  <Text style={styles.settingsGroup}>BORDES</Text>
-                  <View style={styles.settingsChips}>
-                    <ReaderChip
-                      label="Normal"
-                      active={tapZones === 'normal'}
-                      onPress={() => selectTapZones('normal')}
-                    />
-                    <ReaderChip
-                      label="Invertida"
-                      active={tapZones === 'inverted'}
-                      onPress={() => selectTapZones('inverted')}
-                    />
-                    <ReaderChip
-                      label="Ambos avanzan"
-                      active={tapZones === 'bothAdvance'}
-                      onPress={() => selectTapZones('bothAdvance')}
-                    />
-                  </View>
-
-                  <Text style={styles.settingsGroup}>PÁGINAS</Text>
-                  <View style={styles.settingsChips}>
-                    <ReaderChip
-                      label="1 página"
-                      active={pageLayout === 'single'}
-                      onPress={() => setPageLayout('single')}
-                    />
-                    <ReaderChip
-                      label="2 páginas"
-                      active={pageLayout === 'double'}
-                      onPress={() => setPageLayout('double')}
-                    />
-                    <ReaderChip
-                      label="Automático"
-                      active={pageLayout === 'auto'}
-                      onPress={() => setPageLayout('auto')}
-                    />
-                    <ReaderChip
-                      label="Dividir dobles"
-                      active={splitSpreads}
-                      onPress={() => {
-                        setSplitSpreadsState(value => !value);
-                        setSplitSpreads(!splitSpreads);
-                      }}
-                    />
-                  </View>
-
-                  <Text style={styles.settingsGroup}>AJUSTE</Text>
-                  <View style={styles.settingsChips}>
-                    <ReaderChip
-                      label="Completa"
-                      active={fitMode === 'contain'}
-                      onPress={() => {
-                        setFitModeState('contain');
-                        setFitMode('contain');
-                      }}
-                    />
-                    <ReaderChip
-                      label="Llenar"
-                      active={fitMode === 'cover'}
-                      onPress={() => {
-                        setFitModeState('cover');
-                        setFitMode('cover');
-                      }}
-                    />
-                  </View>
-                </>
-              )}
-
-              <Text style={styles.settingsGroup}>FONDO</Text>
-              <View style={styles.settingsChips}>
-                {(['black', 'sepia', 'white'] as ReaderBackground[]).map(mode => (
-                  <ReaderChip
-                    key={mode}
-                    label={BACKGROUND_LABELS[mode]}
-                    active={background === mode}
-                    onPress={() => selectBackground(mode)}
-                  />
-                ))}
-              </View>
-
-              <Text style={styles.settingsGroup}>BRILLO</Text>
-              <View style={styles.brightnessRow}>
-                {DIM_LEVELS.map((level, index) => (
-                  <TouchableOpacity
-                    key={level}
-                    onPress={() => setDimIndex(index)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Brillo nivel ${index + 1} de ${DIM_LEVELS.length}`}
-                    accessibilityState={{ selected: dimIndex === index }}
-                    hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-                    style={[
-                      styles.brightnessDot,
-                      {
-                        backgroundColor: `rgba(255,255,255,${1 - level * 0.8})`,
-                        borderWidth: dimIndex === index ? 2 : 0,
-                      },
-                    ]}
-                  />
-                ))}
-              </View>
-
-              <Text style={styles.settingsGroup}>PRIVACIDAD</Text>
-              <View style={styles.settingsChips}>
-                <ReaderChip
-                  label={incognito ? 'Incógnito activo' : 'Incógnito'}
-                  active={incognito}
-                  onPress={() => setIncognito(value => !value)}
-                />
-              </View>
-
-              <Text style={styles.settingsGroup}>GUARDAR AJUSTES</Text>
-              <TouchableOpacity accessibilityRole="button" onPress={() => saveForScope('series')} style={styles.settingsAction}>
-                <Text style={styles.settingsActionText}>Para esta serie</Text>
-              </TouchableOpacity>
-              {!!libraryId && (
-                <TouchableOpacity accessibilityRole="button" onPress={() => saveForScope('library')} style={styles.settingsAction}>
-                  <Text style={styles.settingsActionText}>Para toda la biblioteca</Text>
-                </TouchableOpacity>
-              )}
-              {presetStatus.series && (
-                <TouchableOpacity accessibilityRole="button" onPress={removeSeriesPreset} style={styles.settingsAction}>
-                  <Text style={[styles.settingsActionText, { color: '#FF453A' }]}>Quitar ajustes de esta serie</Text>
-                </TouchableOpacity>
-              )}
-            </ScrollView>
-          </TouchableOpacity>
-        </TouchableOpacity>
-      </Modal>
-
-<Modal
+      <PageGridSheet
         visible={showPageGrid}
-        animationType="slide"
-        onRequestClose={() => setShowPageGrid(false)}>
-        <View style={[styles.gridContainer, { paddingTop: insets.top }]}>
-          <View style={styles.gridHeader}>
-            <Text style={styles.gridTitle}>Páginas</Text>
-            <TouchableOpacity accessibilityRole="button" onPress={() => setShowPageGrid(false)}>
-              <Text style={styles.gridCloseText}>Cerrar</Text>
-            </TouchableOpacity>
-          </View>
-          <FlatList
-            data={pages}
-            numColumns={4}
-            keyExtractor={page => String(page.number)}
-            contentContainerStyle={styles.gridList}
-            renderItem={({ item: page, index }) => (
-              <TouchableOpacity accessibilityRole="button"
-                style={[styles.gridItem, index === activeIndex && styles.gridItemActive]}
-                onPress={() => {
-                  setShowPageGrid(false);
-                  goToPage(index);
-                }}>
-                <Image source={getPageSource(page)} style={styles.gridThumb} resizeMode="cover" />
-                <Text style={styles.gridPageNumber}>{index + 1}</Text>
-              </TouchableOpacity>
-            )}
-          />
-        </View>
-      </Modal>
-    </View>
+        onClose={() => setShowPageGrid(false)}
+        pages={pages}
+        activeIndex={realActiveIndex}
+        topInset={insets.top}
+        leftInset={insets.left}
+        rightInset={insets.right}
+        getThumbnailSource={getPageThumbnailSource}
+        onSelectPage={index => {
+          setShowPageGrid(false);
+          goToPage(index);
+        }}
+      />
+    </ReaderSurface>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
   loaderContainer: {
     flex: 1,
     backgroundColor: '#000',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  overlayTop: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingBottom: 10,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-  },
-  backButton: { color: '#fff', fontSize: 16, marginRight: 12 },
-  overlayTitle: { color: '#fff', fontSize: 14, flex: 1 },
-  pageCounter: { color: '#c7c7d1', fontSize: 13, marginLeft: 12 },
-  infoButton: { paddingHorizontal: 8 },
-  infoButtonText: { color: '#fff', fontSize: 18 },
-  infoBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    justifyContent: 'flex-end',
-  },
-  infoSheet: {
-    backgroundColor: '#1c1c1e',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    padding: 20,
-    maxHeight: '60%',
-  },
-  infoTitle: { color: '#fff', fontSize: 18, fontWeight: '700' },
-  infoSubtitle: { color: '#9b9ba1', fontSize: 13, marginTop: 4 },
-  infoAuthors: { color: '#9b9ba1', fontSize: 12, marginTop: 6 },
-  infoScroll: { marginTop: 12, marginBottom: 12 },
-  infoSummary: { color: '#d1d1d6', fontSize: 14, lineHeight: 20 },
-  infoPages: { color: '#9b9ba1', fontSize: 12, marginBottom: 12 },
-  offlineText: { color: '#9b9ba1', fontSize: 13, marginBottom: 12 },
-  bookmarkList: { maxHeight: 120, marginBottom: 12 },
-  bookmarkRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8 },
-  bookmarkJump: { flex: 1 },
-  bookmarkText: { color: READER_HIGHLIGHT, fontSize: 14, fontWeight: '600' },
-  bookmarkRemove: { color: '#FF453A', fontSize: 13 },
-  offlineButton: {
-    borderWidth: 1,
-    borderColor: READER_ACCENT,
-    borderRadius: 10,
-    paddingVertical: 10,
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  offlineButtonText: { color: READER_ACCENT, fontWeight: '600' },
-  infoCloseButton: {
-    backgroundColor: READER_ACCENT,
-    borderRadius: 10,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  infoCloseText: { color: '#fff', fontWeight: '600' },
-  overlayBottom: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-  },
-  bottomRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
-  barButton: { fontSize: 22 },
-  settingsButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.12)',
-  },
-  settingsButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
-  settingsBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
-  settingsSheet: {
-    backgroundColor: '#1c1c1e',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    padding: 20,
-    maxHeight: '78%',
-  },
-  settingsHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
-  settingsTitle: { color: '#fff', fontSize: 18, fontWeight: '700' },
-  settingsClose: { color: READER_ACCENT, fontSize: 15, fontWeight: '600' },
-  settingsGroup: { color: '#9b9ba1', fontSize: 11, fontWeight: '700', marginTop: 16, marginBottom: 6, letterSpacing: 0.5 },
-  settingsChips: { flexDirection: 'row', flexWrap: 'wrap' },
-  settingsAction: {
-    borderWidth: 1,
-    borderColor: READER_ACCENT,
-    borderRadius: 10,
-    paddingVertical: 10,
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  settingsActionText: { color: READER_ACCENT, fontWeight: '600' },
-  progressTrack: {
-    height: 3,
-    backgroundColor: 'rgba(255,255,255,0.25)',
-    borderRadius: 2,
-    overflow: 'hidden',
-  },
-  progressFill: { height: '100%', backgroundColor: READER_ACCENT },
-  scrubArea: { paddingVertical: 12, marginVertical: -12 },
-  scrubLabel: { color: '#FFFFFF', fontSize: 13, fontWeight: '700', textAlign: 'center', marginBottom: 6 },
   hintOverlay: {
     position: 'absolute',
     top: 0, left: 0, right: 0, bottom: 0,
@@ -1073,7 +1015,6 @@ const styles = StyleSheet.create({
   hintLine: { color: '#D1D1D6', fontSize: 15, lineHeight: 22, marginBottom: 10, textAlign: 'center' },
   hintButton: { marginTop: 20, backgroundColor: READER_ACCENT, borderRadius: 999, paddingHorizontal: 24, paddingVertical: 10 },
   hintButtonText: { color: '#FFFFFF', fontWeight: '700' },
-  timeLeft: { color: '#c7c7d1', fontSize: 11, marginTop: 4, marginBottom: 6 },
   dimOverlay: {
     position: 'absolute',
     top: 0,
@@ -1082,61 +1023,4 @@ const styles = StyleSheet.create({
     bottom: 0,
     backgroundColor: '#000',
   },
-  brightnessRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  brightnessDot: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    borderColor: READER_ACCENT,
-    marginRight: 8,
-  },
-  gridContainer: { flex: 1, backgroundColor: '#000' },
-  gridHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-  },
-  gridTitle: { color: '#fff', fontSize: 18, fontWeight: '700' },
-  gridCloseText: { color: READER_ACCENT, fontSize: 15, fontWeight: '600' },
-  gridList: { paddingHorizontal: 8, paddingBottom: 24 },
-  gridItem: { width: '25%', padding: 6 },
-  gridItemActive: { opacity: 0.6 },
-  gridThumb: {
-    width: '100%',
-    aspectRatio: 2 / 3,
-    borderRadius: 6,
-    backgroundColor: '#1c1c1e',
-  },
-  gridPageNumber: { color: '#9b9ba1', fontSize: 11, textAlign: 'center', marginTop: 4 },
-  nextCard: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    flexDirection: 'row',
-    backgroundColor: 'rgba(28,28,30,0.95)',
-    borderRadius: 14,
-    padding: 10,
-  },
-  nextCover: { width: 70, aspectRatio: 2 / 3, borderRadius: 6, overflow: 'hidden' },
-  nextCoverImage: { width: '100%', height: '100%' },
-  nextInfo: { flex: 1, marginLeft: 12, justifyContent: 'center' },
-  nextLabel: { color: READER_HIGHLIGHT, fontSize: 11, fontWeight: '700' },
-  nextTitle: { color: '#fff', fontSize: 15, fontWeight: '600', marginTop: 2 },
-  nextButton: {
-    alignSelf: 'flex-start',
-    marginTop: 8,
-    backgroundColor: READER_ACCENT,
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-  },
-  nextButtonText: { color: '#fff', fontWeight: '700', fontSize: 13 },
-  nextCancel: { alignSelf: 'flex-start', marginTop: 6, paddingVertical: 4 },
-  nextCancelText: { color: '#8e8e93', fontSize: 13 },
 });

@@ -13,10 +13,12 @@ import android.view.WindowManager
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
+import java.util.concurrent.Executors
 
 /**
  * Pequeño módulo nativo para lo que React Native no cubre: orientación de la
@@ -127,6 +129,75 @@ class AppNativeModule(private val reactContext: ReactApplicationContext) :
     }
   }
 
+  /**
+   * Devuelve el color medio (#RRGGBB) de los bordes de una página (URL con
+   * Authorization o fichero local), o cadena vacía si no se puede leer. El
+   * bitmap se reduce con inSampleSize y todo corre fuera del hilo de UI.
+   */
+  @ReactMethod
+  fun getPageEdgeColor(source: String, authorization: String, promise: Promise) {
+    imageExecutor.execute {
+      try {
+        val bitmap = PageBitmap.loadReduced(source, authorization, 48, reactContext)
+        if (bitmap == null) {
+          promise.resolve("")
+          return@execute
+        }
+        try {
+          promise.resolve(PageBitmap.edgeColor(bitmap) ?: "")
+        } finally {
+          bitmap.recycle()
+        }
+      } catch (error: Exception) {
+        promise.reject("edge_color_failed", "No se pudo analizar la imagen")
+      }
+    }
+  }
+
+  /**
+   * Devuelve el rectángulo de contenido de una página en fracciones (0 a 1)
+   * como { left, top, right, bottom }, o null si no se puede leer o no hay
+   * márgenes uniformes que recortar. El bitmap se reduce y todo corre fuera
+   * del hilo de UI; nunca registra la dirección ni la cabecera.
+   */
+  @ReactMethod
+  fun getPageMargins(source: String, authorization: String, promise: Promise) {
+    imageExecutor.execute {
+      try {
+        val bitmap =
+            PageBitmap.loadReduced(
+                source,
+                authorization,
+                PageBitmap.MARGIN_ANALYSIS_SIDE,
+                reactContext,
+            )
+        if (bitmap == null) {
+          promise.resolve(null)
+          return@execute
+        }
+        try {
+          val rect = PageBitmap.contentRect(bitmap)
+          if (rect == null) {
+            promise.resolve(null)
+          } else {
+            val map =
+                Arguments.createMap().apply {
+                  putDouble("left", rect.left)
+                  putDouble("top", rect.top)
+                  putDouble("right", rect.right)
+                  putDouble("bottom", rect.bottom)
+                }
+            promise.resolve(map)
+          }
+        } finally {
+          bitmap.recycle()
+        }
+      } catch (error: Exception) {
+        promise.reject("margins_failed", "No se pudo analizar la imagen")
+      }
+    }
+  }
+
   companion object {
     const val NAME = "AppNative"
     private const val CHANNEL_ID = "new-issues"
@@ -134,4 +205,6 @@ class AppNativeModule(private val reactContext: ReactApplicationContext) :
     @Volatile
     var volumeKeysEnabled = false
   }
+
+  private val imageExecutor = Executors.newFixedThreadPool(2)
 }

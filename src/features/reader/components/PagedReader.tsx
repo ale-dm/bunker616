@@ -1,5 +1,6 @@
 import React, {
   forwardRef,
+  useEffect,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
@@ -17,6 +18,7 @@ import {
 } from '../pageGroups';
 import { PageSource } from '../types';
 import { FitMode, PageLayout } from '../readerPrefs';
+import { CropRect } from '../pageMargins';
 import { resolveEdgeTap, TapZones } from '../tapZones';
 import { ZoomablePage } from './ZoomablePage';
 
@@ -30,6 +32,8 @@ export interface PagedReaderRef {
 interface Props {
   pages: BookPage[];
   getPageSource: (page: BookPage) => PageSource;
+  getPageCrop?: (page: BookPage) => CropRect | null;
+  cropEnabled?: boolean;
   rtl: boolean;
   pageLayout: PageLayout;
   splitSpreads: boolean;
@@ -38,13 +42,17 @@ interface Props {
   tapZones: TapZones;
   initialPageIndex: number;
   onPageIndexChange: (pageIndex: number) => void;
+  onGroupPositionChange?: (groupReadingIndex: number, groupCount: number) => void;
   onTapCenter: () => void;
+  renderEndPage?: (onEdgeTap?: (xRatio: number) => void) => React.ReactElement;
 }
 
 export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReaderImpl(
   {
     pages,
     getPageSource,
+    getPageCrop,
+    cropEnabled = false,
     rtl,
     pageLayout,
     splitSpreads,
@@ -53,18 +61,21 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
     tapZones,
     initialPageIndex,
     onPageIndexChange,
+    onGroupPositionChange,
     onTapCenter,
+    renderEndPage,
   },
   ref,
 ) {
   const { width: SCREEN_W, height: SCREEN_H } = useWindowDimensions();
   const doublePage = resolveDoublePage(pageLayout, SCREEN_W, SCREEN_H);
+  const hasEndPage = !!renderEndPage;
   const pagerRef = useRef<PagerView>(null);
   const anchorSlotRef = useRef<PageSlot>({ pageIndex: initialPageIndex });
   const layoutSyncPositionRef = useRef<number | null>(null);
   const isFirstRenderRef = useRef(true);
 
-  const groups = buildReadingGroups(pages, doublePage, splitSpreads, rtl);
+  const groups = buildReadingGroups(pages, doublePage, splitSpreads, rtl, hasEndPage);
 
   const [pagerPosition, setPagerPosition] = useState(() => {
     const initialGroupIndex = findAnchorGroupIndex(groups, anchorSlotRef.current);
@@ -82,7 +93,7 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
       isFirstRenderRef.current = false;
       return;
     }
-    const newGroups = buildReadingGroups(pages, doublePage, splitSpreads, rtl);
+    const newGroups = buildReadingGroups(pages, doublePage, splitSpreads, rtl, hasEndPage);
     const newGroupIndex = findAnchorGroupIndex(newGroups, anchorSlotRef.current);
     const newPosition = rtl ? newGroups.length - 1 - newGroupIndex : newGroupIndex;
     const previousPosition = pagerPositionRef.current;
@@ -100,7 +111,7 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
       }
     }, 250);
     return () => clearTimeout(timer);
-  }, [doublePage, rtl, splitSpreads, pages]);
+  }, [doublePage, rtl, splitSpreads, pages, hasEndPage]);
 
   useImperativeHandle(ref, () => ({
     goToPage: (pageIndex: number) => {
@@ -113,6 +124,11 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
 
   const activeGroupReadingIndex = rtl ? groups.length - 1 - pagerPosition : pagerPosition;
   const displayGroups = rtl ? [...groups].reverse() : groups;
+  const groupPositionCallbackRef = useRef(onGroupPositionChange);
+  groupPositionCallbackRef.current = onGroupPositionChange;
+  useEffect(() => {
+    groupPositionCallbackRef.current?.(activeGroupReadingIndex, groups.length);
+  }, [activeGroupReadingIndex, groups.length]);
 
   const handlePageSelected = (position: number) => {
     if (layoutSyncPositionRef.current !== null) {
@@ -160,6 +176,9 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
     }
   };
 
+  const pageAspect = (page: BookPage) =>
+    page.width && page.height ? page.width / page.height : undefined;
+
   const renderHalf = (slot: PageSlot, page: BookPage, key: string) => {
     // La página completa (dos veces la pantalla) se recorta a la mitad visible.
     const shift = slot.half === 'second' ? -SCREEN_W : 0;
@@ -174,6 +193,9 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
             width={SCREEN_W * 2}
             height={SCREEN_H}
             xOffset={shift}
+            cropEnabled={cropEnabled}
+            crop={getPageCrop?.(page) ?? null}
+            imageAspect={pageAspect(page)}
           />
         </View>
       </View>
@@ -190,6 +212,13 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
       }}>
       {displayGroups.map(group => {
         const key = group.map(slot => `${slot.pageIndex}${slot.half ?? ''}`).join('-');
+        if (group.length === 1 && group[0].end) {
+          return (
+            <View key={key} collapsable={false} style={{ width: SCREEN_W, height: SCREEN_H }}>
+              {renderEndPage?.(handleTap)}
+            </View>
+          );
+        }
         if (group.length === 1 && group[0].half) {
           return renderHalf(group[0], pages[group[0].pageIndex], key);
         }
@@ -202,6 +231,9 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
                 onTap={handleTap}
                 backgroundColor={backgroundColor}
                 fitMode={fitMode}
+                cropEnabled={cropEnabled}
+                crop={getPageCrop?.(page) ?? null}
+                imageAspect={pageAspect(page)}
               />
             </View>
           );
@@ -235,6 +267,9 @@ export const PagedReader = forwardRef<PagedReaderRef, Props>(function PagedReade
                   fitMode={fitMode}
                   width={half}
                   xOffset={index * half}
+                  cropEnabled={cropEnabled}
+                  crop={getPageCrop?.(page) ?? null}
+                  imageAspect={pageAspect(page)}
                 />
               );
             })}

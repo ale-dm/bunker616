@@ -46,7 +46,7 @@ export function ServersScreen({ navigation }: Props) {
                   })
                 }
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                <Text style={[typography.footnote, { color: colors.accent }]}>Editar</Text>
+                <Text style={[typography.footnote, { color: colors.textHighlight }]}>Editar</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 accessibilityRole="button"
@@ -61,7 +61,7 @@ export function ServersScreen({ navigation }: Props) {
                 accessibilityRole="button"
                 onPress={() => switchServer(server.id)}
                 style={{ marginTop: spacing.sm }}>
-                <Text style={[typography.footnote, { color: colors.accent, fontWeight: '600' }]}>
+                <Text style={[typography.metaStrong, { color: colors.textHighlight }]}>
                   Usar este servidor
                 </Text>
               </TouchableOpacity>

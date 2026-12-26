@@ -18,13 +18,13 @@ export function ErrorState({ message = 'No se pudo cargar. Revisa la conexión c
           onPress={onRetry}
           accessibilityRole="button"
           accessibilityLabel="Reintentar"
-          style={[styles.button, { backgroundColor: colors.accent, borderRadius: radii.pill, marginTop: spacing.md }]}>
-          <Text style={[typography.body, { color: '#FFFFFF', fontWeight: '600' }]}>Reintentar</Text>
+          style={[styles.button, { backgroundColor: colors.buttonPrimary, borderRadius: radii.pill, marginTop: spacing.md }]}>
+          <Text style={[typography.button, { color: colors.buttonPrimaryText }]}>Reintentar</Text>
         </TouchableOpacity>
       )}
       {onBack && (
         <TouchableOpacity onPress={onBack} accessibilityRole="button" accessibilityLabel="Volver" style={{ marginTop: spacing.sm, padding: spacing.sm }}>
-          <Text style={[typography.body, { color: colors.accent }]}>Volver</Text>
+          <Text style={[typography.body, { color: colors.textHighlight }]}>Volver</Text>
         </TouchableOpacity>
       )}
     </View>

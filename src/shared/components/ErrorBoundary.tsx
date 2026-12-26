@@ -1,17 +1,18 @@
 import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '@shared/theme';
+import { ScreenBackground } from './ScreenBackground';
 
 function ErrorFallback({ error, onRetry }: { error: Error; onRetry: () => void }) {
   const { colors, spacing, radii, typography } = useTheme();
   return (
-    <ScrollView
-      contentContainerStyle={{
-        flexGrow: 1,
-        justifyContent: 'center',
-        padding: spacing.xl,
-        backgroundColor: colors.background,
-      }}>
+    <ScreenBackground>
+      <ScrollView
+        contentContainerStyle={{
+          flexGrow: 1,
+          justifyContent: 'center',
+          padding: spacing.xl,
+        }}>
       <Text style={[typography.title, { color: colors.label }]}>Algo ha fallado</Text>
       <Text style={[typography.body, { color: colors.secondaryLabel, marginTop: spacing.sm }]}>
         La app ha encontrado un error inesperado. Puedes reintentar; si vuelve a pasar, ciérrala y ábrela de nuevo.
@@ -24,15 +25,16 @@ function ErrorFallback({ error, onRetry }: { error: Error; onRetry: () => void }
         onPress={onRetry}
         style={{
           marginTop: spacing.lg,
-          backgroundColor: colors.accent,
+          backgroundColor: colors.buttonPrimary,
           borderRadius: radii.md,
           paddingVertical: 14,
           alignItems: 'center',
         }}>
-        <Text style={[typography.headline, { color: '#FFFFFF' }]}>Reintentar</Text>
+        <Text style={[typography.button, { color: colors.buttonPrimaryText }]}>Reintentar</Text>
       </TouchableOpacity>
-      <View style={{ height: spacing.xl }} />
-    </ScrollView>
+        <View style={{ height: spacing.xl }} />
+      </ScrollView>
+    </ScreenBackground>
   );
 }
 
