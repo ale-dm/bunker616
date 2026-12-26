@@ -4,9 +4,9 @@ El plan: qué toca, en qué orden y qué necesita saber quien lo encarga. Actual
 
 ## 1. Dónde estamos
 
-- Última versión publicada: v0.5.0 (2026-12-24). `developer` lleva sin publicar la fase 1 entera (#113, #114, #115, #103, #117, #116 y #118) y la fase 2 completa (#78, #120, #121 y #122).
+- Última versión publicada: v0.6.0 (2026-12-26), con la fase 1 y la fase 2 del rediseño.
 - El rediseño (#125) está en marcha. La referencia es [diseno/REDISENO.md](diseno/REDISENO.md): colores, medidas, textos y pantallas.
-- Quedan casos sueltos de T-05 y T-06 en [TAREAS.md](planificacion/TAREAS.md). No frenan nada.
+- Lo principal de las pruebas está bien (2026-12-26). Quedan casos sueltos de T-05 a T-20 en [TAREAS.md](planificacion/TAREAS.md). No frenan nada.
 
 ## 2. Cómo se sigue este plan
 
@@ -21,8 +21,6 @@ El plan: qué toca, en qué orden y qué necesita saber quien lo encarga. Actual
 ### Fase 1 · Lo que más se ve
 
 Las pantallas están hechas y no quedan tareas.
-
-**Al terminar la fase 1:** APK de prueba, pruebas T-07 a T-11 de [TAREAS.md](planificacion/TAREAS.md) y proponer al usuario publicar versión. Lo que falle en esas pruebas se arregla antes de publicar.
 
 ### Fase 2 · Biblioteca y explorar
 
