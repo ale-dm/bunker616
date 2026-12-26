@@ -36,6 +36,7 @@ Las tres primeras añaden opciones a pantallas que #123 cambia de aspecto: por e
 | #92 Entrar con clave de API | Dos formas de entrar en un servidor | `src/features/auth/` | Toca contraseñas: revisar el diff entero. Los servidores guardados siguen entrando |
 | #93 Segunda dirección | | `src/features/auth/`, `ServersScreen` | Usa `checkServerReachable` de #91. Mismos datos guardados con las dos direcciones |
 | #123 Lo que queda, con el aspecto nuevo | La app entera con un solo aspecto | `src/features/settings/` | Borrar las piezas y los colores viejos |
+| #172 Imágenes de personaje de Fandom | La imagen de un personaje, que usará #124 | `src/features/people/peopleCoverStore.ts` | La imagen elegida a mano manda. A la wiki solo va el nombre del personaje |
 | #124 Seguir a un personaje | | Páginas de #121 e Inicio (#116) | Se guarda en el móvil: tiene que entrar en `BACKUP_KEYS` |
 
 **Al terminar la fase 3:** repasar la app entera en el móvil con los criterios de #125, cerrarla y proponer publicar versión.
