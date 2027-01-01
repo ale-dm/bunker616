@@ -14,8 +14,12 @@ interface AppNativeModule {
   setImmersive(enabled: boolean): void;
   showNotification(id: number, title: string, body: string): void;
   isUnmeteredNetwork(): Promise<boolean>;
-  getPageEdgeColor(source: string, authorization: string): Promise<string>;
-  getPageMargins(source: string, authorization: string): Promise<PageMargins | null>;
+  getPageEdgeColor(source: string, headerName: string, headerValue: string): Promise<string>;
+  getPageMargins(
+    source: string,
+    headerName: string,
+    headerValue: string,
+  ): Promise<PageMargins | null>;
   getImageCacheBytes(): Promise<number>;
   clearImageCache(): Promise<number>;
 }
@@ -69,20 +73,27 @@ export async function isUnmeteredNetwork(): Promise<boolean | null> {
   }
 }
 
+function firstHeader(headers: Record<string, string> | undefined): [string, string] {
+  const entry = headers ? Object.entries(headers)[0] : undefined;
+  return entry ? [entry[0], entry[1]] : ['', ''];
+}
+
 /**
- * Color (#RRGGBB) medio de los bordes de una página: URL con Authorization o
- * ruta local reducida en Kotlin. Devuelve null si no hay módulo, falla o la
- * imagen no se puede leer; nunca registra la cabecera ni la dirección.
+ * Color (#RRGGBB) medio de los bordes de una página: URL con la cabecera de
+ * autenticación o ruta local reducida en Kotlin. Devuelve null si no hay
+ * módulo, falla o la imagen no se puede leer; nunca registra la cabecera ni
+ * la dirección.
  */
 export async function getPageEdgeColor(
   source: string,
-  authorization = '',
+  headers: Record<string, string> = {},
 ): Promise<string | null> {
   if (!native?.getPageEdgeColor) {
     return null;
   }
   try {
-    const color = await native.getPageEdgeColor(source, authorization);
+    const [headerName, headerValue] = firstHeader(headers);
+    const color = await native.getPageEdgeColor(source, headerName, headerValue);
     return typeof color === 'string' && /^#[0-9A-Fa-f]{6}$/.test(color) ? color : null;
   } catch {
     return null;
@@ -91,19 +102,20 @@ export async function getPageEdgeColor(
 
 /**
  * Rectángulo de contenido de una página en fracciones (0 a 1, de izquierda
- * arriba a derecha abajo): URL con Authorization o ruta local reducida en
- * Kotlin. Devuelve null si no hay módulo nativo o el análisis no encuentra
- * márgenes uniformes; si falla, propaga el error para que no se confunda con
- * un «sin recorte». Nunca registra la cabecera ni la dirección.
+ * arriba a derecha abajo): URL con la cabecera de autenticación o ruta local
+ * reducida en Kotlin. Devuelve null si no hay módulo nativo o el análisis no
+ * encuentra márgenes uniformes; si falla, propaga el error para que no se
+ * confunda con un «sin recorte». Nunca registra la cabecera ni la dirección.
  */
 export async function getPageMargins(
   source: string,
-  authorization = '',
+  headers: Record<string, string> = {},
 ): Promise<PageMargins | null> {
   if (!native?.getPageMargins) {
     return null;
   }
-  const rect = await native.getPageMargins(source, authorization);
+  const [headerName, headerValue] = firstHeader(headers);
+  const rect = await native.getPageMargins(source, headerName, headerValue);
   if (rect == null) {
     return null;
   }

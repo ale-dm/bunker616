@@ -25,7 +25,7 @@ import {
   getSeriesById,
   updateReadProgress,
 } from '@shared/api/komga';
-import { getAuthHeader } from '@shared/api/client';
+import { getAuthHeaders } from '@shared/api/client';
 import {
   downloadBook,
   getOfflineRecords,
@@ -471,7 +471,7 @@ export function SeriesScreen({ route, navigation }: Props) {
     if (!api || !credentials || allBooks.length === 0) {
       return;
     }
-    const authHeader = getAuthHeader(credentials);
+    const headers = getAuthHeaders(credentials);
     const records = await getOfflineRecords();
     const downloaded = new Set(records.map(record => record.bookId));
     for (const record of records) {
@@ -495,7 +495,7 @@ export function SeriesScreen({ route, navigation }: Props) {
         const pages = await getBookPages(api, book.id);
         await downloadBook({
           baseUrl: credentials.baseUrl,
-          authHeader,
+          headers,
           bookId: book.id,
           seriesId,
           serverId: credentials.id,

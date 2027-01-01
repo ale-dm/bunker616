@@ -4,7 +4,7 @@ import { CropRect, requestPageMargins } from '../pageMargins';
 export interface PageMarginSource {
   pageNumber: number;
   uri: string;
-  authorization?: string;
+  headers?: Record<string, string>;
 }
 
 interface Options {
@@ -62,7 +62,7 @@ export function usePageMargins({
       if (resolvedRef.current[source.pageNumber]) {
         continue;
       }
-      requestPageMargins(source.uri, source.authorization)
+      requestPageMargins(source.uri, source.headers)
         .then(rect => {
           if (cancelled || requestId !== requestIdRef.current) {
             return;

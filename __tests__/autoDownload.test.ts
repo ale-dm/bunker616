@@ -466,7 +466,7 @@ describe('sincronización automática', () => {
 
     await downloadBook({
       baseUrl: SERVER_A.baseUrl,
-      authHeader: 'Basic x',
+      headers: { Authorization: 'Basic x' },
       bookId: 'book-2',
       seriesId: 'series-1',
       serverId: SERVER_A.id,
@@ -530,7 +530,7 @@ describe('sincronización automática', () => {
           manualStarted = true;
           await downloadBook({
             baseUrl: SERVER_A.baseUrl,
-            authHeader: 'Basic x',
+            headers: { Authorization: 'Basic x' },
             bookId: 'book-2',
             seriesId: 'series-1',
             serverId: SERVER_A.id,
@@ -555,7 +555,7 @@ describe('sincronización automática', () => {
   it('una descarga automática no pisa un registro manual ni aunque quede en cola detrás de la manual', async () => {
     const manualTask = downloadBook({
       baseUrl: SERVER_A.baseUrl,
-      authHeader: 'Basic x',
+      headers: { Authorization: 'Basic x' },
       bookId: 'book-1',
       seriesId: 'series-1',
       serverId: SERVER_A.id,
@@ -565,7 +565,7 @@ describe('sincronización automática', () => {
     });
     const autoTask = downloadBook({
       baseUrl: SERVER_A.baseUrl,
-      authHeader: 'Basic x',
+      headers: { Authorization: 'Basic x' },
       bookId: 'book-1',
       seriesId: 'series-1',
       serverId: SERVER_A.id,
@@ -581,7 +581,7 @@ describe('sincronización automática', () => {
     await seedRecords([makeRecord('book-2', { autoDownloaded: false })]);
     await downloadBook({
       baseUrl: SERVER_A.baseUrl,
-      authHeader: 'Basic x',
+      headers: { Authorization: 'Basic x' },
       bookId: 'book-2',
       seriesId: 'series-1',
       serverId: SERVER_A.id,
@@ -683,7 +683,7 @@ describe('metadatos de descargas sin conexión', () => {
 
     await downloadBook({
       baseUrl: SERVER_A.baseUrl,
-      authHeader: 'Basic x',
+      headers: { Authorization: 'Basic x' },
       bookId: 'book-new',
       seriesId: 'series-1',
       serverId: SERVER_A.id,

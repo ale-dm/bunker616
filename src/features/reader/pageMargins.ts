@@ -195,7 +195,7 @@ function rememberMargins(source: string, rect: CropRect | null): void {
  */
 export function requestPageMargins(
   source: string,
-  authorization = '',
+  headers: Record<string, string> = {},
 ): Promise<CropRect | null> {
   if (!source) {
     return Promise.resolve(null);
@@ -207,7 +207,7 @@ export function requestPageMargins(
   if (pending) {
     return pending;
   }
-  const task = getPageMargins(source, authorization)
+  const task = getPageMargins(source, headers)
     .then(raw => {
       if (raw === null) {
         rememberMargins(source, null);

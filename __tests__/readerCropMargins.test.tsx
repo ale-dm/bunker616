@@ -17,11 +17,11 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   },
 }));
 
-const mockGetPageMargins = jest.fn<Promise<unknown>, [string, string?]>();
+const mockGetPageMargins = jest.fn<Promise<unknown>, [string, Record<string, string>?]>();
 
 jest.mock('../src/shared/native/appNative', () => ({
-  getPageMargins: (source: string, authorization?: string) =>
-    mockGetPageMargins(source, authorization),
+  getPageMargins: (source: string, headers?: Record<string, string>) =>
+    mockGetPageMargins(source, headers),
   getPageEdgeColor: jest.fn(),
 }));
 
@@ -267,10 +267,10 @@ describe('análisis de márgenes con caché', () => {
   it('cachea el resultado y comparte peticiones en curso', async () => {
     const pending = deferred<unknown>();
     mockGetPageMargins.mockReturnValueOnce(pending.promise);
-    const first = requestPageMargins('/misma', 'Bearer secreto');
-    const second = requestPageMargins('/misma', 'Bearer secreto');
+    const first = requestPageMargins('/misma', { Authorization: 'Bearer secreto' });
+    const second = requestPageMargins('/misma', { Authorization: 'Bearer secreto' });
     expect(mockGetPageMargins).toHaveBeenCalledTimes(1);
-    expect(mockGetPageMargins).toHaveBeenCalledWith('/misma', 'Bearer secreto');
+    expect(mockGetPageMargins).toHaveBeenCalledWith('/misma', { Authorization: 'Bearer secreto' });
     pending.resolve(rect);
     expect(await first).toEqual(rect);
     expect(await second).toEqual(rect);

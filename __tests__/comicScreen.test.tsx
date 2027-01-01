@@ -75,7 +75,7 @@ jest.mock('@shared/api/komga', () => ({
 }));
 
 jest.mock('@shared/api/client', () => ({
-  getAuthHeader: () => 'Basic mock',
+  getAuthHeaders: () => ({ Authorization: 'Basic mock' }),
 }));
 
 jest.mock('@features/library/coverStore', () => ({

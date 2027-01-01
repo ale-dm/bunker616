@@ -6,17 +6,16 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import * as Keychain from 'react-native-keychain';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AxiosInstance } from 'axios';
 import { ServerCredentials, ServerProfile } from '@shared/types/komga';
 import { createApiClient } from '@shared/api/client';
 import { getCurrentUser } from '@shared/api/komga';
+import { readStoredServers, writeStoredServers } from './serverStorage';
 
-// Los perfiles (incluidas las contraseñas) se guardan todos juntos como un
-// único valor JSON en el Keychain; cuál es el activo es un dato no sensible
-// y vive en AsyncStorage.
-const KEYCHAIN_SERVICE = 'bunker616.servers';
+// Los perfiles (incluidas las contraseñas y las claves de API) se guardan
+// todos juntos como un único valor JSON en el Keychain; cuál es el activo es
+// un dato no sensible y vive en AsyncStorage.
 const ACTIVE_SERVER_KEY = 'bunker616.activeServerId';
 
 type AuthStatus = 'loading' | 'signedOut' | 'signedIn';
@@ -38,28 +37,6 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-async function readServers(): Promise<ServerProfile[]> {
-  const stored = await Keychain.getGenericPassword({ service: KEYCHAIN_SERVICE });
-  if (!stored) {
-    return [];
-  }
-  try {
-    return JSON.parse(stored.password) as ServerProfile[];
-  } catch {
-    return [];
-  }
-}
-
-async function writeServers(servers: ServerProfile[]): Promise<void> {
-  if (servers.length === 0) {
-    await Keychain.resetGenericPassword({ service: KEYCHAIN_SERVICE });
-    return;
-  }
-  await Keychain.setGenericPassword('bunker616', JSON.stringify(servers), {
-    service: KEYCHAIN_SERVICE,
-  });
-}
-
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [servers, setServers] = useState<ServerProfile[]>([]);
@@ -73,7 +50,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     (async () => {
       try {
-        const storedServers = await readServers();
+        const storedServers = await readStoredServers();
         const storedActiveId = await AsyncStorage.getItem(ACTIVE_SERVER_KEY);
         setServers(storedServers);
         if (storedServers.length > 0) {
@@ -93,11 +70,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setError(null);
     const api = createApiClient(creds);
     // Validar contra el servidor antes de guardar nada.
-    await getCurrentUser(api);
-    const profile: ServerProfile = { ...creds, id: `${Date.now()}` };
+    const user = await getCurrentUser(api);
+    const profile: ServerProfile = {
+      ...creds,
+      accountEmail: user?.email?.trim() || undefined,
+      id: `${Date.now()}`,
+    };
     setServers(prev => {
       const next = [...prev, profile];
-      writeServers(next);
+      writeStoredServers(next);
       return next;
     });
     setActiveServerId(profile.id);
@@ -109,10 +90,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const updateServer = useCallback(async (id: string, creds: ServerCredentials) => {
     setError(null);
     // Validar la nueva configuración antes de tocar lo guardado.
-    await getCurrentUser(createApiClient(creds));
+    const user = await getCurrentUser(createApiClient(creds));
     setServers(prev => {
-      const next = prev.map(s => (s.id === id ? { ...creds, id } : s));
-      writeServers(next);
+      const next = prev.map(s =>
+        s.id === id
+          ? ({ ...creds, accountEmail: user?.email?.trim() || undefined, id } as ServerProfile)
+          : s,
+      );
+      writeStoredServers(next);
       return next;
     });
     setSessionExpired(false);
@@ -128,7 +113,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async (id: string) => {
       const next = servers.filter(s => s.id !== id);
       setServers(next);
-      await writeServers(next);
+      await writeStoredServers(next);
 
       if (id === activeServerId) {
         const fallback = next[0] ?? null;

@@ -55,12 +55,22 @@ export function RootNavigator() {
   }
 
   // Credenciales caducadas o usuario eliminado en Komga: pedimos la
-  // contraseña otra vez conservando URL y email del servidor.
+  // contraseña o la clave otra vez conservando URL y forma de entrar.
   if (status === 'signedIn' && sessionExpired && activeServer) {
+    const isApiKey = activeServer.authType === 'apiKey';
     return (
       <LoginScreen
-        reason="Tu sesión ha caducado. Introduce la contraseña de nuevo."
-        editingServer={{ id: activeServer.id, baseUrl: activeServer.baseUrl, email: activeServer.email }}
+        reason={
+          isApiKey
+            ? 'Tu clave de API ya no es válida. Introdúcela de nuevo.'
+            : 'Tu sesión ha caducado. Introduce la contraseña de nuevo.'
+        }
+        editingServer={{
+          id: activeServer.id,
+          baseUrl: activeServer.baseUrl,
+          email: isApiKey ? activeServer.accountEmail ?? '' : activeServer.email,
+          authType: activeServer.authType,
+        }}
         onSuccess={acknowledgeSessionExpired}
       />
     );
@@ -91,7 +101,12 @@ export function RootNavigator() {
                 onSuccess={() => navigation.goBack()}
                 editingServer={
                   route.params?.serverId
-                    ? { id: route.params.serverId, baseUrl: route.params.baseUrl ?? '', email: route.params.email ?? '' }
+                    ? {
+                        id: route.params.serverId,
+                        baseUrl: route.params.baseUrl ?? '',
+                        email: route.params.email ?? '',
+                        authType: route.params.authType,
+                      }
                     : undefined
                 }
               />

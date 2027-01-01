@@ -18,7 +18,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@navigation/types';
 import { useAuth } from '@features/auth/AuthContext';
-import { getAuthHeader } from '@shared/api/client';
+import { getAuthHeaders } from '@shared/api/client';
 import {
   bookThumbnailUrl,
   getBook,
@@ -324,7 +324,7 @@ export function ComicScreen({ route, navigation }: Props) {
       const pages = await getBookPages(api, bookId);
       await downloadBook({
         baseUrl: credentials.baseUrl,
-        authHeader: getAuthHeader(credentials),
+        headers: getAuthHeaders(credentials),
         bookId,
         seriesId: effectiveBook.seriesId || record?.seriesId || '',
         serverId: credentials.id,

@@ -17,11 +17,11 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   },
 }));
 
-const mockGetPageEdgeColor = jest.fn<Promise<string | null>, [string, string?]>();
+const mockGetPageEdgeColor = jest.fn<Promise<string | null>, [string, Record<string, string>?]>();
 
 jest.mock('../src/shared/native/appNative', () => ({
-  getPageEdgeColor: (source: string, authorization?: string) =>
-    mockGetPageEdgeColor(source, authorization),
+  getPageEdgeColor: (source: string, headers?: Record<string, string>) =>
+    mockGetPageEdgeColor(source, headers),
 }));
 
 jest.mock('react-native-blob-util', () => ({
@@ -178,8 +178,8 @@ describe('color dinámico de la página', () => {
 
     const tree = renderProbe({
       sources: [
-        { uri: 'https://example.test/page-1', authorization: 'Bearer secreto' },
-        { uri: 'https://example.test/page-2', authorization: 'Bearer secreto' },
+        { uri: 'https://example.test/page-1', headers: { Authorization: 'Bearer secreto' } },
+        { uri: 'https://example.test/page-2', headers: { Authorization: 'Bearer secreto' } },
       ],
     });
     await settle();
@@ -187,7 +187,7 @@ describe('color dinámico de la página', () => {
     expect(mockGetPageEdgeColor).toHaveBeenCalledTimes(2);
     expect(mockGetPageEdgeColor).toHaveBeenCalledWith(
       'https://example.test/page-1',
-      'Bearer secreto',
+      { Authorization: 'Bearer secreto' },
     );
 
     act(() => {
@@ -281,8 +281,8 @@ describe('color dinámico de la página', () => {
   it('comparte peticiones en curso y no repite la caché', async () => {
     const pending = deferred<string | null>();
     mockGetPageEdgeColor.mockReturnValue(pending.promise);
-    const first = requestPageColor('/misma', 'Bearer x');
-    const second = requestPageColor('/misma', 'Bearer x');
+    const first = requestPageColor('/misma', { Authorization: 'Bearer x' });
+    const second = requestPageColor('/misma', { Authorization: 'Bearer x' });
     expect(mockGetPageEdgeColor).toHaveBeenCalledTimes(1);
     pending.resolve('#ABCDEF');
     expect(await first).toBe('#ABCDEF');

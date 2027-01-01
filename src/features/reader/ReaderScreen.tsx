@@ -15,7 +15,7 @@ import { useIsFocused } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@navigation/types';
 import { useAuth } from '@features/auth/AuthContext';
-import { getAuthHeader } from '@shared/api/client';
+import { getAuthHeaders } from '@shared/api/client';
 import {
   bookPageThumbnailUrl,
   bookPageUrl,
@@ -331,7 +331,7 @@ export function ReaderScreen({ route, navigation }: Props) {
     }
     prefetchPages({
       baseUrl: credentials.baseUrl,
-      authHeader: getAuthHeader(credentials),
+      headers: getAuthHeaders(credentials),
       bookId,
       pages,
       fromIndex: realCurrentIndex + 1,
@@ -373,7 +373,7 @@ export function ReaderScreen({ route, navigation }: Props) {
         page,
         downloaded: !!record,
         baseUrl: credentials?.baseUrl,
-        authorization: credentials ? getAuthHeader(credentials) : undefined,
+        headers: credentials ? getAuthHeaders(credentials) : undefined,
       });
       if (source) {
         result.push(source);
@@ -411,13 +411,13 @@ export function ReaderScreen({ route, navigation }: Props) {
         page,
         downloaded: !!record,
         baseUrl: credentials?.baseUrl,
-        authorization: credentials ? getAuthHeader(credentials) : undefined,
+        headers: credentials ? getAuthHeaders(credentials) : undefined,
       });
       if (source) {
         result.push({
           pageNumber: page.number,
           uri: source.uri,
-          authorization: source.authorization,
+          headers: source.headers,
         });
       }
     }
@@ -546,7 +546,7 @@ export function ReaderScreen({ route, navigation }: Props) {
 
   const activeIndex = activePageIndex ?? initialIndex;
   const realActiveIndex = clampRealPageIndex(activeIndex, pages.length);
-  const authHeader = getAuthHeader(credentials);
+  const headers = getAuthHeaders(credentials);
   const pageLabel =
     readerMode === 'paged'
       ? getReadingGroupPageLabel(readingGroups, realActiveIndex, pages.length)
@@ -689,7 +689,7 @@ export function ReaderScreen({ route, navigation }: Props) {
     }
     return {
       uri: bookPageUrl(credentials.baseUrl, bookId, page.number),
-      headers: { Authorization: authHeader },
+      headers,
     };
   };
 
@@ -702,7 +702,7 @@ export function ReaderScreen({ route, navigation }: Props) {
     }
     return {
       uri: bookPageThumbnailUrl(credentials.baseUrl, bookId, page.number),
-      headers: { Authorization: authHeader },
+      headers,
     };
   };
 
@@ -723,7 +723,7 @@ export function ReaderScreen({ route, navigation }: Props) {
         mediaType: page.mediaType,
         localPath: record ? localPagePath(bookId, page) : undefined,
         remoteUrl: record ? undefined : bookPageUrl(credentials.baseUrl, bookId, page.number),
-        authHeader,
+        headers,
       });
       Alert.alert('Página guardada', 'Se ha guardado en la galería, en la carpeta Bunker616.');
     } catch (error) {
@@ -739,7 +739,7 @@ export function ReaderScreen({ route, navigation }: Props) {
     }
     downloadBook({
       baseUrl: credentials.baseUrl,
-      authHeader,
+      headers,
       bookId,
       seriesId,
       serverId: credentials.id,

@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@navigation/types';
 import { useAuth } from '@features/auth/AuthContext';
-import { getAuthHeader } from '@shared/api/client';
+import { getAuthHeaders } from '@shared/api/client';
 import {
   bookThumbnailUrl,
   getAllReadListBooks,
@@ -221,7 +221,7 @@ export function GuideScreen({ route, navigation }: Props) {
       const pages = await getBookPages(api, book.id);
       await downloadBook({
         baseUrl: credentials.baseUrl,
-        authHeader: getAuthHeader(credentials),
+        headers: getAuthHeaders(credentials),
         bookId: book.id,
         seriesId: book.seriesId,
         serverId: credentials.id,
@@ -250,7 +250,7 @@ export function GuideScreen({ route, navigation }: Props) {
     const ids = pending.map(book => book.id);
     downloadGuideBusyRef.current = true;
     markActiveDownloads(ids, true);
-    const authHeader = getAuthHeader(credentials);
+    const headers = getAuthHeaders(credentials);
     setDownloadState({ done: 0, total: pending.length });
     try {
       const existing = await getOfflineRecords();
@@ -268,7 +268,7 @@ export function GuideScreen({ route, navigation }: Props) {
         const pages = await getBookPages(api, book.id);
         await downloadBook({
           baseUrl: credentials.baseUrl,
-          authHeader,
+          headers,
           bookId: book.id,
           seriesId: book.seriesId,
           serverId: credentials.id,

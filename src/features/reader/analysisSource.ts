@@ -5,7 +5,7 @@ import { cachedPagePath } from './pagePrefetch';
 
 export interface PageAnalysisSource {
   uri: string;
-  authorization?: string;
+  headers?: Record<string, string>;
 }
 
 interface Params {
@@ -13,21 +13,21 @@ interface Params {
   page: BookPage;
   downloaded: boolean;
   baseUrl?: string;
-  authorization?: string;
+  headers?: Record<string, string>;
 }
 
 /**
  * Fuente para analizar una página sin volver a bajar la imagen completa:
  * fichero local si está descargada, prefetch en caché si existe y, si no, la
- * miniatura de Komga (misma proporción que la página) con Authorization. Sin
- * fichero ni servidor no hay fuente.
+ * miniatura de Komga (misma proporción que la página) con las cabeceras de
+ * autenticación. Sin fichero ni servidor no hay fuente.
  */
 export function resolvePageAnalysisSource({
   bookId,
   page,
   downloaded,
   baseUrl,
-  authorization,
+  headers,
 }: Params): PageAnalysisSource | undefined {
   if (downloaded) {
     return { uri: localPagePath(bookId, page) };
@@ -41,6 +41,6 @@ export function resolvePageAnalysisSource({
   }
   return {
     uri: bookPageThumbnailUrl(baseUrl, bookId, page.number),
-    authorization,
+    headers,
   };
 }

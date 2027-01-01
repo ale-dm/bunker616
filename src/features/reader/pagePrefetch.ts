@@ -30,7 +30,7 @@ function evictOldest() {
 
 interface PrefetchParams {
   baseUrl: string;
-  authHeader: string;
+  headers: Record<string, string>;
   bookId: string;
   pages: BookPage[];
   fromIndex: number;
@@ -40,7 +40,7 @@ interface PrefetchParams {
 
 export async function prefetchPages({
   baseUrl,
-  authHeader,
+  headers,
   bookId,
   pages,
   fromIndex,
@@ -60,7 +60,7 @@ export async function prefetchPages({
       const response = await RNBlobUtil.config({ path, timeout: PAGE_TIMEOUT_MS }).fetch(
         'GET',
         bookPageUrl(baseUrl, bookId, page.number),
-        { Authorization: authHeader },
+        headers,
       );
       if (response.info().status === 200) {
         cached.set(key, path);

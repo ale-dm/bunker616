@@ -37,7 +37,8 @@ internal object PageBitmap {
    */
   fun loadReduced(
       source: String,
-      authorization: String,
+      headerName: String,
+      headerValue: String,
       maxSide: Int,
       context: Context?,
   ): Bitmap? {
@@ -49,7 +50,8 @@ internal object PageBitmap {
     val bytes =
         when {
           trimmed.startsWith("http://", ignoreCase = true) ||
-              trimmed.startsWith("https://", ignoreCase = true) -> download(trimmed, authorization)
+              trimmed.startsWith("https://", ignoreCase = true) ->
+              download(trimmed, headerName, headerValue)
           trimmed.startsWith("content://") -> {
             val resolver = context?.contentResolver ?: return null
             resolver.openInputStream(Uri.parse(trimmed))?.use { input -> readLimited(input) }
@@ -313,14 +315,14 @@ internal object PageBitmap {
     return sample
   }
 
-  private fun download(source: String, authorization: String): ByteArray {
+  private fun download(source: String, headerName: String, headerValue: String): ByteArray {
     val connection = URL(source).openConnection() as HttpURLConnection
     try {
       connection.connectTimeout = TIMEOUT_MS
       connection.readTimeout = TIMEOUT_MS
       connection.requestMethod = "GET"
-      if (authorization.isNotEmpty()) {
-        connection.setRequestProperty("Authorization", authorization)
+      if (headerName.isNotEmpty() && headerValue.isNotEmpty()) {
+        connection.setRequestProperty(headerName, headerValue)
       }
       val code = connection.responseCode
       if (code !in 200..299) {

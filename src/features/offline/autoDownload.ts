@@ -1,5 +1,5 @@
 import { AxiosInstance } from 'axios';
-import { getAuthHeader } from '@shared/api/client';
+import { getAuthHeaders } from '@shared/api/client';
 import { getBookPages, getSeriesBooks } from '@shared/api/komga';
 import { isUnmeteredNetwork } from '@shared/native/appNative';
 import { Book, ServerProfile } from '@shared/types/komga';
@@ -214,7 +214,7 @@ async function runSeriesSync({
     return;
   }
 
-  const authHeader = getAuthHeader(credentials);
+  const headers = getAuthHeaders(credentials);
   for (const book of plan.toDownload) {
     if (!(await isSeriesAutoDownloadEnabled(credentials.id, seriesId))) {
       break;
@@ -242,7 +242,7 @@ async function runSeriesSync({
       }
       await downloadBook({
         baseUrl: credentials.baseUrl,
-        authHeader,
+        headers,
         bookId: book.id,
         seriesId,
         serverId: credentials.id,

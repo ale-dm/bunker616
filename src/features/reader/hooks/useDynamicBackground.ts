@@ -3,7 +3,7 @@ import { blendPageColors, requestPageColor } from '../dynamicBackground';
 
 export interface DynamicColorSource {
   uri: string;
-  authorization?: string;
+  headers?: Record<string, string>;
 }
 
 interface Options {
@@ -39,7 +39,7 @@ export function useDynamicBackground({ enabled, bookId, sources }: Options): str
     }
     const requestId = ++requestIdRef.current;
     Promise.all(
-      currentSources.map(source => requestPageColor(source.uri, source.authorization)),
+      currentSources.map(source => requestPageColor(source.uri, source.headers)),
     )
       .then(colors => {
         if (requestId !== requestIdRef.current) {
