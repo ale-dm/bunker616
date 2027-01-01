@@ -19,7 +19,7 @@ src/
     TabIcon.tsx         # iconos de la barra inferior, sin librerías externas
     types.ts            # tipos de params de cada navigator
   features/
-    auth/               # login (usuario/contraseña o clave de API), sesión multi-servidor, Keychain, bloqueo biométrico
+    auth/               # login (usuario/contraseña o clave de API), sesión multi-servidor con dirección alternativa, Keychain, bloqueo biométrico
     home/               # Inicio: tarjeta, seguir leyendo, novedades, guías, autor y recientes
     library/            # biblioteca, grid/lista, filtros, favoritos, listas, descargas
     guides/             # guías de lectura de Komga (listas de lectura)
@@ -33,7 +33,7 @@ src/
     sync/               # cola de progreso pendiente de sincronizar
     history/            # estadísticas y registro de lectura
     notifications/      # avisos de números nuevos
-    network/            # estado del servidor activo, sondeo y comprobación de dirección
+    network/            # estado del servidor activo, sondeo y elección entre direcciones del mismo servidor
     settings/           # ajustes, copia de seguridad y gestión de servidores
   shared/
     api/                 # cliente axios + llamadas REST a Komga

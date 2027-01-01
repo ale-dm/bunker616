@@ -28,8 +28,14 @@ function toPage<T>(data: Page<T> | null | undefined): Page<T> {
   };
 }
 
-export async function getCurrentUser(api: AxiosInstance): Promise<UserInfo> {
-  const { data } = await api.get<UserInfo>('/api/v2/users/me');
+export async function getCurrentUser(
+  api: AxiosInstance,
+  timeoutMs?: number,
+): Promise<UserInfo> {
+  const { data } = await api.get<UserInfo>(
+    '/api/v2/users/me',
+    timeoutMs !== undefined ? { timeout: timeoutMs } : undefined,
+  );
   return data;
 }
 

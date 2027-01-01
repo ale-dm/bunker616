@@ -2,10 +2,17 @@ export type ServerAuthType = 'basic' | 'apiKey';
 
 interface ServerCredentialsBase {
   baseUrl: string;
+  // Segunda dirección del mismo servidor (por ejemplo, la de casa y la de
+  // fuera). Opcional: los perfiles antiguos no la tienen.
+  altBaseUrl?: string;
   // Correo que devuelve Komga al validar el perfil; sirve para mostrar y
   // distinguir servidores con clave sin guardar datos sensibles fuera del
   // Keychain. Los perfiles antiguos no lo tienen.
   accountEmail?: string;
+  // Id del usuario de Komga con el que se validó el perfil; sirve para
+  // confirmar en cada dirección que es el mismo servidor. Opcional en los
+  // perfiles antiguos.
+  accountUserId?: string;
 }
 
 // Los perfiles guardados antes de #92 no traen `authType`: son de usuario y

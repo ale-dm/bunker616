@@ -8,7 +8,7 @@ const mockAppState = {
   listeners: [] as ((state: string) => void)[],
 };
 
-const mockAuth: { api: any } = { api: null };
+const mockAuth: { api: any; activeServer?: any; probeServer?: any } = { api: null };
 jest.mock('@features/auth/AuthContext', () => ({
   useAuth: () => mockAuth,
 }));
@@ -84,6 +84,8 @@ beforeEach(() => {
       } as never;
     });
   mockAuth.api = null;
+  delete mockAuth.activeServer;
+  delete mockAuth.probeServer;
   down = false;
   mockFlush.mockClear();
   mockQueryClient.invalidateQueries.mockClear();
@@ -163,6 +165,52 @@ describe('ServerStatusWatcher', () => {
     await flush();
     expect(api.get.mock.calls.length).toBeGreaterThan(callsAfterDown);
     expect(down).toBe(false);
+    act(() => tree.unmount());
+  });
+
+  it('con dirección alternativa vuelve a sondear al pasar a primer plano aunque el servidor no esté caído', async () => {
+    const api = { get: jest.fn(() => Promise.resolve({ status: 200 })) };
+    const probeServer = jest.fn(() => Promise.resolve(true));
+    mockAuth.activeServer = { id: 'srv-1', altBaseUrl: 'http://192.168.1.20:25600' };
+    mockAuth.probeServer = probeServer;
+    const tree = await renderWatcher(api);
+    await flush();
+    expect(probeServer).toHaveBeenCalledTimes(1);
+
+    mockAppState.currentState = 'background';
+    act(() => {
+      [...mockAppState.listeners].forEach(listener => listener('background'));
+    });
+    mockAppState.currentState = 'active';
+    await act(async () => {
+      [...mockAppState.listeners].forEach(listener => listener('active'));
+    });
+    await flush();
+    expect(probeServer.mock.calls.length).toBeGreaterThan(1);
+    act(() => tree.unmount());
+  });
+
+  it('al cambiar de dirección del mismo servidor envía el progreso y refresca con la nueva', async () => {
+    const apiA = { get: jest.fn(() => Promise.resolve({ status: 200 })) };
+    mockAuth.activeServer = { id: 'srv-1', baseUrl: 'https://a.example.test' };
+    const tree = await renderWatcher(apiA);
+    mockFlush.mockClear();
+    mockQueryClient.invalidateQueries.mockClear();
+
+    const apiB = { get: jest.fn(() => Promise.resolve({ status: 200 })) };
+    mockAuth.api = apiB;
+    mockAuth.activeServer = { id: 'srv-1', baseUrl: 'http://192.168.1.20:25600' };
+    await act(async () => {
+      tree.update(
+        <>
+          <ServerStatusWatcher />
+          <DownProbe />
+        </>,
+      );
+    });
+    await flush();
+    expect(mockFlush).toHaveBeenCalledWith(apiB);
+    expect(mockQueryClient.invalidateQueries).toHaveBeenCalled();
     act(() => tree.unmount());
   });
 

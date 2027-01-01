@@ -239,6 +239,64 @@ describe('estado del servidor', () => {
     expect(state.offline).toBe(false);
     act(() => tree.unmount());
   });
+
+  it('con dos direcciones solo da el servidor por caído si el sondeo no encuentra ninguna', async () => {
+    const api = makeApi(false);
+    const probe = jest.fn(() => Promise.resolve(true));
+    const tree = await renderOffline();
+    await act(async () => {
+      setActiveServer(api as never, probe);
+    });
+    await flush();
+    expect(probe).toHaveBeenCalledTimes(1);
+    // La dirección activa falla, pero la alternativa responde: no hay modo
+    // sin conexión ni parpadeo.
+    expect(state.offline).toBe(false);
+
+    await act(async () => {
+      reportQueryResult(networkError);
+    });
+    await flush();
+    expect(probe).toHaveBeenCalledTimes(2);
+    expect(state.offline).toBe(false);
+
+    probe.mockImplementation(() => Promise.resolve(false));
+    await act(async () => {
+      reportQueryResult(networkError);
+    });
+    await flush();
+    expect(state.offline).toBe(true);
+    act(() => tree.unmount());
+  });
+
+  it('una respuesta tardía de un sondeo no pisa el servidor activo', async () => {
+    const pending = deferred<boolean>();
+    const apiA = makeApi(false);
+    const probeA = jest.fn(() => pending.promise);
+    let down = false;
+    function ProbeDown() {
+      down = useServerDown();
+      return null;
+    }
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(<ProbeDown />);
+    });
+    await act(async () => {
+      setActiveServer(apiA as never, probeA);
+    });
+    const apiB = makeApi(true);
+    const probeB = jest.fn(() => Promise.resolve(true));
+    await act(async () => {
+      setActiveServer(apiB as never, probeB);
+    });
+    await act(async () => {
+      pending.reject(networkError);
+    });
+    await flush();
+    expect(down).toBe(false);
+    act(() => tree.unmount());
+  });
 });
 
 describe('modo sin conexión', () => {

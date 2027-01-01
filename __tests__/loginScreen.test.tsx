@@ -223,6 +223,93 @@ describe('LoginScreen con clave de API', () => {
     act(() => tree.unmount());
   });
 
+  it('permite guardar una dirección alternativa al añadir y al editar', async () => {
+    mockAddServer.mockResolvedValueOnce(undefined);
+    const tree = render(<LoginScreen />);
+    expect(inputByLabel(tree, 'Dirección alternativa')).toBeTruthy();
+    act(() => {
+      inputByLabel(tree, 'URL del servidor')!.props.onChangeText(
+        ' https://komga.example.test ',
+      );
+      inputByLabel(tree, 'Dirección alternativa')!.props.onChangeText(
+        ' http://192.168.1.20:25600 ',
+      );
+      buttonByLabel(tree, 'Clave de API')!.props.onPress();
+    });
+    act(() => {
+      inputByLabel(tree, 'Clave de API')!.props.onChangeText('clave-1');
+    });
+    await act(async () => {
+      await buttonByLabel(tree, 'Conectar')!.props.onPress();
+    });
+    expect(mockAddServer).toHaveBeenCalledWith({
+      baseUrl: 'https://komga.example.test',
+      altBaseUrl: 'http://192.168.1.20:25600',
+      authType: 'apiKey',
+      apiKey: 'clave-1',
+    });
+    act(() => tree.unmount());
+
+    mockUpdateServer.mockResolvedValueOnce(undefined);
+    const editing = render(
+      <LoginScreen
+        editingServer={{
+          id: 'srv-1',
+          baseUrl: 'https://komga.example.test',
+          altBaseUrl: 'http://192.168.1.20:25600',
+          email: 'lector@example.test',
+          authType: 'basic',
+        }}
+      />,
+    );
+    expect(inputByLabel(editing, 'Dirección alternativa')!.props.value).toBe(
+      'http://192.168.1.20:25600',
+    );
+    act(() => {
+      // Quitar la dirección alternativa al editar.
+      inputByLabel(editing, 'Dirección alternativa')!.props.onChangeText('   ');
+      inputByLabel(editing, 'Contraseña')!.props.onChangeText('secreta');
+    });
+    await act(async () => {
+      await buttonByLabel(editing, 'Conectar')!.props.onPress();
+    });
+    expect(mockUpdateServer).toHaveBeenCalledWith('srv-1', {
+      baseUrl: 'https://komga.example.test',
+      authType: 'basic',
+      email: 'lector@example.test',
+      password: 'secreta',
+    });
+    expect(mockUpdateServer.mock.calls[0][1]).not.toHaveProperty('altBaseUrl');
+    act(() => editing.unmount());
+  });
+
+  it('muestra el error de direcciones iguales o distintas sin filtrar credenciales', async () => {
+    const { ServerAddressError } = require('../src/features/auth/credentials');
+    mockAddServer.mockRejectedValueOnce(
+      new ServerAddressError(
+        'La dirección alternativa no es del mismo servidor o usuario que la principal.',
+      ),
+    );
+    const tree = render(<LoginScreen />);
+    act(() => {
+      inputByLabel(tree, 'URL del servidor')!.props.onChangeText('https://komga.example.test');
+      inputByLabel(tree, 'Dirección alternativa')!.props.onChangeText(
+        'http://192.168.1.20:25600',
+      );
+      inputByLabel(tree, 'Email')!.props.onChangeText('lector@example.test');
+      inputByLabel(tree, 'Contraseña')!.props.onChangeText('secreta');
+    });
+    await act(async () => {
+      await buttonByLabel(tree, 'Conectar')!.props.onPress();
+    });
+    const texts = textValues(tree).join(' ');
+    expect(texts).toContain(
+      'La dirección alternativa no es del mismo servidor o usuario que la principal.',
+    );
+    expect(texts).not.toContain('secreta');
+    act(() => tree.unmount());
+  });
+
   it('se ve igual en claro y en oscuro', () => {
     mockThemeState.dark = false;
     const light = render(<LoginScreen />);

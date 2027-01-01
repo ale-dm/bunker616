@@ -20,9 +20,21 @@ export function getServerAccountLabel(server: AccountLabelSource): string {
   return server.email ?? '';
 }
 
+// Error de validación de las direcciones del servidor con un mensaje ya
+// preparado para la persona; nunca lleva credenciales ni detalles del cliente.
+export class ServerAddressError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ServerAddressError';
+  }
+}
+
 // Mensajes fijos: nunca se incluye la clave, las cabeceras ni el error crudo
 // del cliente HTTP.
 export function getLoginErrorMessage(error: unknown, authType: ServerAuthType): string {
+  if (error instanceof ServerAddressError) {
+    return error.message;
+  }
   const candidate = error as {
     response?: { status?: unknown };
     message?: unknown;

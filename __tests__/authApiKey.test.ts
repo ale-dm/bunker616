@@ -83,6 +83,31 @@ describe('perfiles guardados', () => {
       { service: 'bunker616.servers' },
     );
   });
+
+  it('lee y guarda la dirección alternativa sin cambiar los perfiles ya guardados', async () => {
+    const WITH_ALT: ServerProfile = {
+      ...API_KEY_PROFILE,
+      id: 'alt-1',
+      altBaseUrl: 'http://192.168.1.20:25600',
+      accountEmail: 'cuenta@example.test',
+      accountUserId: 'usuario-1',
+    };
+    mockKeychain.getGenericPassword.mockResolvedValueOnce({
+      username: 'bunker616',
+      password: JSON.stringify([OLD_PROFILE, WITH_ALT]),
+    });
+    const stored = await readStoredServers();
+    expect(stored).toEqual([OLD_PROFILE, WITH_ALT]);
+    expect(stored[0].altBaseUrl).toBeUndefined();
+    expect(stored[0].accountUserId).toBeUndefined();
+
+    await writeStoredServers(stored);
+    expect(mockKeychain.setGenericPassword).toHaveBeenCalledWith(
+      'bunker616',
+      JSON.stringify([OLD_PROFILE, WITH_ALT]),
+      { service: 'bunker616.servers' },
+    );
+  });
 });
 
 describe('cabeceras de autenticación', () => {

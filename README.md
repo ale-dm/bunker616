@@ -7,6 +7,7 @@ Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con Re
 ### Servidores y sesión
 
 - Varios servidores Komga: añadir, editar, cambiar el activo y quitar.
+- Dirección alternativa opcional por servidor (casa y fuera): se valida que las dos son del mismo usuario de Komga y, si la principal no responde, la app usa la otra sola sin duplicar el servidor; con las dos disponibles gana la principal y sin alternativa todo funciona como antes.
 - Login con URL + email + contraseña (HTTP Basic) o solo URL + clave de API de Komga (`X-API-Key`, desde Komga 1.20); al editar se puede cambiar de una forma a otra sin conservar el secreto anterior.
 - Credenciales y claves guardadas solo con `react-native-keychain` (nunca en copias, cachés ni errores) y bloqueo opcional con biometría.
 - Detección de servidor caído y paso automático al modo sin conexión para leer solo lo descargado, con ajuste en Ajustes → Sin conexión; el modo activado a mano manda y no se desactiva solo.
@@ -138,7 +139,7 @@ La firma usa la keystore de debug incluida en el repo (`android/app/debug.keysto
 
 ## Notas sobre la API de Komga
 
-La app manda la autenticación en cada petición (no usa sesión/cookie): con usuario y contraseña envía `Authorization: Basic`, y con clave de API envía `X-API-Key` (soportado por Komga desde la 1.20; la app no crea la clave a partir de la contraseña, se pega la que genera Komga). Si tu servidor usa HTTP (no HTTPS) en tu red local, está habilitado el tráfico "cleartext" en Android para que funcione sin configuración adicional.
+La app manda la autenticación en cada petición (no usa sesión/cookie): con usuario y contraseña envía `Authorization: Basic`, y con clave de API envía `X-API-Key` (soportado por Komga desde la 1.20; la app no crea la clave a partir de la contraseña, se pega la que genera Komga). Si tu servidor usa HTTP (no HTTPS) en tu red local, está habilitado el tráfico "cleartext" en Android para que funcione sin configuración adicional. Con dos direcciones, antes de mandar credenciales a una se comprueba sin autenticación `GET /actuator/health` de Komga (debe responder `{"status":"UP"}`) y luego que el usuario coincide.
 
 Si tu versión de Komga cambia algún endpoint (p. ej. `/api/v2/users/me`), ajusta `src/shared/api/komga.ts`.
 

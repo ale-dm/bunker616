@@ -6,6 +6,7 @@ import { flushPendingProgress } from '@features/sync/progressQueue';
 import {
   SERVER_RECHECK_INTERVAL_MS,
   checkServerReachable,
+  recheckServer,
   reportServerReachable,
   setActiveServer,
   useServerDown,
@@ -14,17 +15,28 @@ import {
 /**
  * Mantiene el estado del servidor activo: mientras está caído lo comprueba
  * cada poco en primer plano y al volver a primer plano, y al recuperarse envía
- * el progreso pendiente y refresca las consultas con error.
+ * el progreso pendiente y refresca las consultas con error. Con dos
+ * direcciones, también vuelve a mirar cuál responde al pasar a primer plano
+ * para volver a la principal si ya se ve.
  */
 export function ServerStatusWatcher() {
-  const { api } = useAuth();
+  const { api, activeServer, probeServer } = useAuth();
+  const probe = typeof probeServer === 'function' ? probeServer : null;
   const serverDown = useServerDown();
   const queryClient = useQueryClient();
-  const previous = useRef({ api, down: serverDown });
+  const previous = useRef({
+    api,
+    serverId: activeServer?.id ?? null,
+    down: serverDown,
+  });
+  const address = useRef({
+    serverId: activeServer?.id ?? null,
+    baseUrl: activeServer?.baseUrl ?? null,
+  });
 
   useEffect(() => {
-    setActiveServer(api);
-  }, [api]);
+    setActiveServer(api, probe);
+  }, [api, probe]);
 
   useEffect(
     () => () => {
@@ -35,9 +47,15 @@ export function ServerStatusWatcher() {
 
   useEffect(() => {
     const prev = previous.current;
-    const sameServer = prev.api === api;
+    const serverId = activeServer?.id ?? null;
+    // Si no hay id (por ejemplo, en pruebas que solo pasan la API), se
+    // distingue el servidor por la instancia de la API.
+    const sameServer =
+      serverId !== null && prev.serverId !== null
+        ? prev.serverId === serverId
+        : prev.api === api;
     // Al cambiar de servidor el estado se reinicia: no es una recuperación.
-    previous.current = { api, down: sameServer ? serverDown : false };
+    previous.current = { api, serverId, down: sameServer ? serverDown : false };
     if (!api || !sameServer || !prev.down || serverDown) {
       return;
     }
@@ -46,7 +64,24 @@ export function ServerStatusWatcher() {
       .finally(() => {
         queryClient.invalidateQueries();
       });
-  }, [api, serverDown, queryClient]);
+  }, [api, activeServer?.id, serverDown, queryClient]);
+
+  useEffect(() => {
+    const serverId = activeServer?.id ?? null;
+    const baseUrl = activeServer?.baseUrl ?? null;
+    const prev = address.current;
+    address.current = { serverId, baseUrl };
+    if (!api || serverId === null || prev.serverId !== serverId || prev.baseUrl === baseUrl) {
+      return;
+    }
+    // Cambió la dirección del mismo servidor: las consultas y el progreso
+    // pendiente van por la nueva sin tocar los datos guardados.
+    flushPendingProgress(api)
+      .catch(() => undefined)
+      .finally(() => {
+        queryClient.invalidateQueries();
+      });
+  }, [api, activeServer?.id, activeServer?.baseUrl, queryClient]);
 
   useEffect(() => {
     if (!serverDown || !api) {
@@ -61,7 +96,7 @@ export function ServerStatusWatcher() {
         return;
       }
       checking = true;
-      const reachable = await checkServerReachable(api);
+      const reachable = probe ? await probe() : await checkServerReachable(api);
       checking = false;
       if (!cancelled && reachable) {
         reportServerReachable();
@@ -98,7 +133,19 @@ export function ServerStatusWatcher() {
       stop();
       subscription.remove();
     };
-  }, [serverDown, api]);
+  }, [serverDown, api, probe]);
+
+  useEffect(() => {
+    if (!api || !probe || !activeServer?.altBaseUrl || serverDown) {
+      return;
+    }
+    const subscription = AppState.addEventListener('change', nextState => {
+      if (nextState === 'active') {
+        recheckServer();
+      }
+    });
+    return () => subscription.remove();
+  }, [api, probe, serverDown, activeServer?.altBaseUrl]);
 
   return null;
 }

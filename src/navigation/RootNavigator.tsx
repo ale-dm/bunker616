@@ -31,7 +31,8 @@ const styles = StyleSheet.create({
 });
 
 export function RootNavigator() {
-  const { status, sessionExpired, activeServer, acknowledgeSessionExpired } = useAuth();
+  const { status, sessionExpired, servers, activeServer, acknowledgeSessionExpired } =
+    useAuth();
   const { colors, isDark } = useTheme();
 
   const navTheme = {
@@ -57,7 +58,8 @@ export function RootNavigator() {
   // Credenciales caducadas o usuario eliminado en Komga: pedimos la
   // contraseña o la clave otra vez conservando URL y forma de entrar.
   if (status === 'signedIn' && sessionExpired && activeServer) {
-    const isApiKey = activeServer.authType === 'apiKey';
+    const storedServer = servers.find(s => s.id === activeServer.id) ?? activeServer;
+    const isApiKey = storedServer.authType === 'apiKey';
     return (
       <LoginScreen
         reason={
@@ -66,10 +68,11 @@ export function RootNavigator() {
             : 'Tu sesión ha caducado. Introduce la contraseña de nuevo.'
         }
         editingServer={{
-          id: activeServer.id,
-          baseUrl: activeServer.baseUrl,
-          email: isApiKey ? activeServer.accountEmail ?? '' : activeServer.email,
-          authType: activeServer.authType,
+          id: storedServer.id,
+          baseUrl: storedServer.baseUrl,
+          altBaseUrl: storedServer.altBaseUrl ?? '',
+          email: isApiKey ? storedServer.accountEmail ?? '' : storedServer.email,
+          authType: storedServer.authType,
         }}
         onSuccess={acknowledgeSessionExpired}
       />
@@ -104,6 +107,7 @@ export function RootNavigator() {
                     ? {
                         id: route.params.serverId,
                         baseUrl: route.params.baseUrl ?? '',
+                        altBaseUrl: route.params.altBaseUrl ?? '',
                         email: route.params.email ?? '',
                         authType: route.params.authType,
                       }
