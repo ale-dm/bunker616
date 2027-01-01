@@ -13,6 +13,7 @@ import android.view.WindowManager
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.facebook.imagepipeline.core.ImagePipelineFactory
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -198,6 +199,52 @@ class AppNativeModule(private val reactContext: ReactApplicationContext) :
     }
   }
 
+  /**
+   * Tamaño en bytes de la caché de disco de imágenes de Fresco, la que usa el
+   * componente Image. Es la misma cifra que borra clearImageCache. Si Fresco
+   * aún no está inicializado la caché está vacía; nunca devuelve una cifra
+   * inventada.
+   */
+  @ReactMethod
+  fun getImageCacheBytes(promise: Promise) {
+    cacheExecutor.execute {
+      try {
+        val factory = ImagePipelineFactory.getInstanceOrNull()
+        val bytes = factory?.getMainFileCache()?.getSize() ?: 0L
+        promise.resolve(bytes.toDouble())
+      } catch (error: Exception) {
+        promise.reject("image_cache_size_failed", "No se pudo calcular la caché de imágenes")
+      }
+    }
+  }
+
+  /**
+   * Borra la caché de disco y memoria de imágenes de Fresco y resuelve con los
+   * bytes que quedan en disco. Las descargas, las portadas elegidas y el resto
+   * de ficheros de la app no se tocan.
+   */
+  @ReactMethod
+  fun clearImageCache(promise: Promise) {
+    cacheExecutor.execute {
+      try {
+        val factory = ImagePipelineFactory.getInstanceOrNull()
+        if (factory == null) {
+          promise.resolve(0.0)
+          return@execute
+        }
+        val cache = factory.getMainFileCache()
+        // clearAll() borra de disco en este mismo hilo; clearCaches() de
+        // ImagePipeline programa el borrado en otro hilo y getSize() aún
+        // devolvería la cifra anterior.
+        cache.clearAll()
+        factory.getImagePipeline().clearMemoryCaches()
+        promise.resolve(cache.getSize().toDouble())
+      } catch (error: Exception) {
+        promise.reject("image_cache_clear_failed", "No se pudo borrar la caché de imágenes")
+      }
+    }
+  }
+
   companion object {
     const val NAME = "AppNative"
     private const val CHANNEL_ID = "new-issues"
@@ -207,4 +254,7 @@ class AppNativeModule(private val reactContext: ReactApplicationContext) :
   }
 
   private val imageExecutor = Executors.newFixedThreadPool(2)
+  // Las operaciones de la caché de imágenes van en un solo hilo para que
+  // medir y borrar no se pisen.
+  private val cacheExecutor = Executors.newSingleThreadExecutor()
 }
