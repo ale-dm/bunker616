@@ -1,7 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ScreenBackground } from '@shared/components';
+import { PillButton, ScreenBackground } from '@shared/components';
 import { useTheme } from '@shared/theme';
 
 interface PageProps {
@@ -11,25 +11,39 @@ interface PageProps {
 }
 
 export function SettingsPage({ title, onBack, children }: PageProps) {
-  const { colors, spacing, typography } = useTheme();
+  const { colors, layout, radii, spacing, typography } = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <ScreenBackground style={{ paddingTop: insets.top }}>
-      <View style={{ paddingHorizontal: spacing.lg }}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{
+          paddingHorizontal: layout.screenPadding,
+          paddingTop: spacing.sm,
+          paddingBottom: insets.bottom + layout.sectionGap,
+        }}>
         <TouchableOpacity
           accessibilityRole="button"
+          accessibilityLabel="Volver"
           onPress={onBack}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-          <Text style={[typography.body, { color: colors.textHighlight }]}>‹ Volver</Text>
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          style={[
+            styles.backButton,
+            {
+              width: layout.roundButtonSize,
+              height: layout.roundButtonSize,
+              borderRadius: radii.pill,
+              backgroundColor: colors.buttonSecondary,
+            },
+          ]}>
+          <Text style={[typography.sectionTitle, { color: colors.text }]}>‹</Text>
         </TouchableOpacity>
-        <Text style={[typography.largeTitle, { color: colors.label, marginTop: spacing.sm }]}>{title}</Text>
-      </View>
-      <ScrollView
-        contentContainerStyle={{
-          paddingHorizontal: spacing.lg,
-          paddingTop: spacing.lg,
-          paddingBottom: insets.bottom + spacing.xl,
-        }}>
+        <Text
+          accessibilityRole="header"
+          numberOfLines={2}
+          style={[typography.screenTitle, { color: colors.text, marginTop: spacing.md }]}>
+          {title}
+        </Text>
         {children}
       </ScrollView>
     </ScreenBackground>
@@ -37,14 +51,37 @@ export function SettingsPage({ title, onBack, children }: PageProps) {
 }
 
 export function SectionLabel({ children }: { children: React.ReactNode }) {
-  const { colors, typography } = useTheme();
-  return <Text style={[styles.sectionLabel, typography.metaStrong, { color: colors.secondaryLabel }]}>{children}</Text>;
+  const { colors, layout, typography } = useTheme();
+  return (
+    <Text
+      accessibilityRole="header"
+      style={[
+        styles.sectionLabel,
+        typography.metaStrong,
+        {
+          color: colors.textSecondary,
+          marginTop: layout.sectionGap,
+          marginBottom: layout.sectionTitleGap,
+        },
+      ]}>
+      {children}
+    </Text>
+  );
 }
 
 export function SettingsCard({ children }: { children: React.ReactNode }) {
-  const { colors, radii } = useTheme();
+  const { colors, radii, spacing } = useTheme();
   return (
-    <View style={[styles.card, { backgroundColor: colors.floatingSurface, borderRadius: radii.md }]}>
+    <View
+      style={[
+        styles.card,
+        {
+          backgroundColor: colors.floatingSurface,
+          borderRadius: radii.lg,
+          paddingHorizontal: spacing.lg,
+          paddingVertical: spacing.sm,
+        },
+      ]}>
       {children}
     </View>
   );
@@ -66,8 +103,17 @@ export function SwitchRow({ label, value, onValueChange, accessibilityLabel }: S
   return (
     <SettingsCard>
       <SettingsRow>
-        <Text style={[typography.body, { color: colors.label, flex: 1, marginRight: spacing.sm }]}>{label}</Text>
-        <Switch value={value} onValueChange={onValueChange} accessibilityLabel={accessibilityLabel ?? label} />
+        <Text style={[typography.body, { color: colors.text, flex: 1, marginRight: spacing.sm }]}>
+          {label}
+        </Text>
+        <Switch
+          value={value}
+          onValueChange={onValueChange}
+          accessibilityLabel={accessibilityLabel ?? label}
+          trackColor={{ false: colors.surfaceMuted, true: colors.buttonPrimary }}
+          thumbColor={value ? colors.buttonPrimaryText : colors.textSecondary}
+          ios_backgroundColor={colors.surfaceMuted}
+        />
       </SettingsRow>
     </SettingsCard>
   );
@@ -77,38 +123,41 @@ interface ActionRowProps {
   label: string;
   onPress: () => void;
   danger?: boolean;
+  primary?: boolean;
   first?: boolean;
 }
 
-export function ActionRow({ label, onPress, danger, first }: ActionRowProps) {
-  const { colors, spacing, typography } = useTheme();
+export function ActionRow({ label, onPress, danger, primary, first }: ActionRowProps) {
+  const { colors, spacing } = useTheme();
   return (
-    <TouchableOpacity
-      accessibilityRole="button"
+    <PillButton
+      label={label}
       onPress={onPress}
-      style={[
-        styles.card,
-        {
-          backgroundColor: colors.floatingSurface,
-          borderRadius: 12,
-          marginTop: first ? 0 : spacing.xs,
-        },
-      ]}>
-      <Text style={[typography.bodyStrong, { color: danger ? colors.danger : colors.textHighlight }]}>
-        {label}
-      </Text>
-    </TouchableOpacity>
+      variant={primary && !danger ? 'primary' : 'secondary'}
+      accessibilityLabel={label}
+      textStyle={danger ? { color: colors.danger } : undefined}
+      style={{
+        marginTop: first ? 0 : spacing.sm,
+        marginBottom: spacing.sm,
+      }}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1 },
+  backButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   sectionLabel: {
     textTransform: 'uppercase',
     letterSpacing: 0.5,
-    marginTop: 20,
-    marginBottom: 6,
   },
-  card: { padding: 14, marginBottom: 6 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  card: { marginBottom: 8 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+  },
 });

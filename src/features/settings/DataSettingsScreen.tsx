@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Text, TouchableOpacity } from 'react-native';
+import { Text, TouchableOpacity } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@navigation/types';
 import { clearPrefetchCache, prefetchCacheBytes } from '@features/reader/pagePrefetch';
 import { formatBytes } from '@features/offline/offlineStore';
+import { showAlert } from '@shared/components';
 import { useTheme } from '@shared/theme';
 import { exportBackup } from './backup';
 import { restoreBackupFromFile } from './restoreBackup';
@@ -28,14 +29,14 @@ export function DataSettingsScreen({ navigation }: Props) {
   const onExport = async () => {
     try {
       const fileName = await exportBackup();
-      Alert.alert('Copia guardada', `Se ha guardado ${fileName} en la carpeta Descargas.`);
+      showAlert('Copia guardada', `Se ha guardado ${fileName} en la carpeta Descargas.`);
     } catch (error) {
-      Alert.alert('No se pudo exportar', error instanceof Error ? error.message : 'Error desconocido');
+      showAlert('No se pudo exportar', error instanceof Error ? error.message : 'Error desconocido');
     }
   };
 
   const onImport = () => {
-    Alert.alert(
+    showAlert(
       'Importar copia',
       'Los datos de la copia reemplazarán los ajustes, marcadores, favoritos, listas y notas actuales. ¿Continuar?',
       [
@@ -47,13 +48,13 @@ export function DataSettingsScreen({ navigation }: Props) {
             try {
               const result = await restoreBackupFromFile();
               if (result) {
-                Alert.alert(
+                showAlert(
                   'Copia importada',
                   `Se han restaurado ${result.restored} apartados. Cierra y vuelve a abrir la app para aplicar los cambios.`,
                 );
               }
             } catch (error) {
-              Alert.alert('No se pudo importar', error instanceof Error ? error.message : 'Error desconocido');
+              showAlert('No se pudo importar', error instanceof Error ? error.message : 'Error desconocido');
             }
           },
         },
@@ -70,7 +71,7 @@ export function DataSettingsScreen({ navigation }: Props) {
       <SectionLabel>CACHÉ</SectionLabel>
       <SettingsCard>
         <SettingsRow>
-          <Text style={[typography.body, { color: colors.label, flex: 1, marginRight: spacing.sm }]}>
+          <Text style={[typography.body, { color: colors.text, flex: 1, marginRight: spacing.sm }]}>
             Páginas precargadas · {formatBytes(prefetchBytes)}
           </Text>
           <TouchableOpacity
@@ -80,7 +81,7 @@ export function DataSettingsScreen({ navigation }: Props) {
               await clearPrefetchCache();
               refreshPrefetchBytes();
             }}>
-            <Text style={[typography.body, { color: colors.danger }]}>Borrar</Text>
+            <Text style={[typography.bodyStrong, { color: colors.danger }]}>Borrar</Text>
           </TouchableOpacity>
         </SettingsRow>
       </SettingsCard>

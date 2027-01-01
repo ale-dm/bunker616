@@ -1,7 +1,12 @@
 import React from 'react';
-import { Alert, Text, TextInput } from 'react-native';
+import { Text, TextInput } from 'react-native';
 import * as ReactNative from 'react-native';
 import renderer, { act } from 'react-test-renderer';
+
+jest.mock('../src/shared/components/AlertDialog', () => {
+  const actual = jest.requireActual('../src/shared/components/AlertDialog');
+  return { ...actual, showAlert: jest.fn() };
+});
 
 const mockThemeState = { dark: true };
 const mockQueries: Record<string, any> = {};
@@ -304,7 +309,7 @@ function cardLabels(tree: renderer.ReactTestRenderer): string[] {
 
 describe('SeriesScreen', () => {
   let scrollSpy: jest.SpyInstance;
-  const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  const alertSpy = require('../src/shared/components/AlertDialog').showAlert as jest.Mock;
 
   beforeEach(() => {
     mockThemeState.dark = true;
@@ -350,7 +355,7 @@ describe('SeriesScreen', () => {
   });
 
   afterAll(() => {
-    alertSpy.mockRestore();
+    alertSpy.mockReset();
   });
 
   it('llama a la pestaña Tomos, Números o Cómics según lo que haya y no añade Personajes', async () => {

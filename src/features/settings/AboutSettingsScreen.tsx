@@ -15,8 +15,8 @@ export function AboutSettingsScreen({ navigation }: Props) {
       <SectionLabel>VERSIÓN</SectionLabel>
       <SettingsCard>
         <SettingsRow>
-          <Text style={[typography.body, { color: colors.label }]}>Bunker616</Text>
-          <Text style={[typography.body, { color: colors.secondaryLabel }]}>v{pkg.version}</Text>
+          <Text style={[typography.body, { color: colors.text }]}>Bunker616</Text>
+          <Text style={[typography.body, { color: colors.textSecondary }]}>v{pkg.version}</Text>
         </SettingsRow>
       </SettingsCard>
 

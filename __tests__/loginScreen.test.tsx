@@ -26,10 +26,12 @@ jest.mock('@shared/components', () => {
   const mockReact = require('react');
   const { View } = require('react-native');
   const { SegmentedControl } = require('../src/shared/components/SegmentedControl');
+  const { PillButton } = require('../src/shared/components/PillButton');
   return {
     ScreenBackground: ({ children }: { children: unknown }) =>
       mockReact.createElement(View, null, children),
     SegmentedControl,
+    PillButton,
   };
 });
 

@@ -1,6 +1,6 @@
 # Sistema de diseño
 
-La app estrena la base del rediseño definido en [diseno/REDISENO.md](diseno/REDISENO.md). Este documento cuenta lo que hay hoy en el tema y cómo se usa; las piezas del rediseño ya están en `src/shared/components/` (ver «Piezas comunes»).
+La app usa el rediseño definido en [diseno/REDISENO.md](diseno/REDISENO.md). Este documento cuenta lo que hay hoy en el tema y cómo se usa; las piezas del rediseño están en `src/shared/components/` (ver «Piezas comunes»).
 
 ## Fondo
 
@@ -30,7 +30,7 @@ Todo sale de `src/shared/theme/colors.ts` con `useTheme()`. No hay colores suelt
 | `tabBar` / `tabBarGradient` | `#141D68` / degradado a `#283DBA` | `#FFFFFF` / `undefined` |
 | `tabBarActive` / `tabBarInactive` | `#F6F6F7` / `#C2C5D4` | `#2F45E0` / `#4D5268` |
 
-Las hojas y menús modales, las tarjetas de Ajustes y las filas de listas usan `floatingSurface`, que es opaca en claro y en oscuro para que no se lea el texto que queda detrás; el blanco al 10 % de `buttonSecondary` queda para botones, chips, campos y controles, no para superficies que flotan. También hay tokens de superficie y semánticos (`surface`, `surfaceMuted`, `danger`, `success`, `progress`, `overlay`, `coverProgressTrack`) y alias con los nombres anteriores (`label`, `secondaryLabel`, `accent`, `secondaryBackground`…) mientras #123 termina de unificar las pantallas.
+Las hojas y menús modales, las tarjetas de Ajustes y las filas de listas usan `floatingSurface`, que es opaca en claro y en oscuro para que no se lea el texto que queda detrás; el blanco al 10 % de `buttonSecondary` queda para botones, chips, campos y controles, no para superficies que flotan. También hay tokens de superficie y semánticos (`surfaceMuted`, `danger`, `success`, `progress`, `overlay`, `coverProgressTrack`). Ya no quedan alias antiguos: todas las pantallas usan los nombres de esta tabla (los colores fijos del lector son la excepción, en `readerTheme.ts`).
 
 ## Tipografía y fuentes
 
@@ -43,14 +43,14 @@ Escala de la referencia en `src/shared/theme/typography.ts`:
 
 | Estilo | Tamaño y peso |
 |---|---|
-| `screenTitle` (alias `largeTitle`) | 28, 600 |
-| `seriesTitle` / `title` | 24, 600 |
-| `sectionTitle` (alias `headline`) | 19, 600 |
+| `screenTitle` | 28, 600 |
+| `seriesTitle` | 24, 600 |
+| `sectionTitle` | 19, 600 |
 | `button` / `bodyStrong` | 16 / 15, 600 |
 | `body` | 15, 400 |
 | `bodyMedium` | 15, 500 |
 | `cardTitle` / `metaMedium` | 13, 500 (nombre con mayúsculas) |
-| `meta` / `footnote` | 13, 400 |
+| `meta` | 13, 400 |
 | `metaStrong` | 13, 600 |
 | `caption` / `captionStrong` | 11, 500 / 600 |
 | `logo` | Anton |
@@ -103,8 +103,18 @@ const { colors, spacing, typography, layout } = useTheme();
 </ScreenBackground>
 ```
 
+## Ajustes, login, menús y avisos
+
+- **Ajustes** (`src/features/settings/`): portada con `screenTitle` y secciones con `SectionLabel` (márgenes 30/13 de `layout`); tarjetas `floatingSurface` con radio 16 y filas con separadores `line`; `SwitchRow` con `Switch` coloreado por el tema. Las subpantallas usan `SettingsPage` (botón redondo de volver de 44, título `screenTitle` y `ScrollView`), `ActionRow` (pastilla de 48) y `SegmentedControl` en pastilla. `ServersScreen` deja las URLs en dos líneas con el final recortado en medio, marca el activo y conserva «Editar», «Quitar» con confirmación nativa y «Usar este servidor» como botón secundario; todos los botones llevan `accessibilityLabel`. Las opciones, textos y claves `bunker616.*` no cambian.
+- **Login y bloqueo** (`src/features/auth/`): `LoginScreen` usa `ScreenBackground`, logotipo Anton, campos con `buttonSecondary` y borde `line`, `SegmentedControl` para la forma de entrar y `PillButton` «Conectar» (con estado de carga y `accessibilityLabel` «Conectando»). Los marcadores de posición usan `textSecondary` para leerse en claro y en oscuro. `AppLockGate` usa `PillButton` «Desbloquear».
+- **Menús, hojas y avisos**: `MenuSheet` (`src/shared/components/MenuSheet.tsx`) es el menú inferior común de serie, cómic y personaje: fondo `floatingSurface` opaco, respeta los insets y lleva `ScrollView` para caber en horizontal o con letra grande; las acciones llevan `accessibilityLabel` y cierran antes de ejecutarse. `CustomListsModal` comparte el mismo aspecto con fondo opaco, `ScrollView`, `PillButton` para «Crear» y «Cerrar» y campos con `buttonSecondary`. Las confirmaciones y avisos usan `AlertDialogHost` y `showAlert` (`src/shared/components/AlertDialog.tsx`): panel inferior con superficie `floatingSurface`, esquinas de 24 arriba, título, texto desplazable y botones pastilla a lo ancho (destructivo en `danger`, cancelar secundario —blanco en claro— y la acción principal en azul). Mantiene el comportamiento de `Alert.alert`: atrás y tocar fuera descartan solo los avisos descartables, la pulsación doble no repite la acción, caben tres o más botones y el foco del lector de pantalla entra en el panel; `showAlert` encola lo que llega antes de montar el host o con otro aviso abierto, y el host está en `Providers`, por encima de las pantallas y los modales. Los diálogos propios del sistema (permisos, biometría, compartir, selector de ficheros) se quedan como están.
+- **Estados**: `EmptyState` y `ErrorState` usan `textSecondary`, `PillButton` «Reintentar» y enlace «Volver»; `ErrorBoundary` usa `ScreenBackground`, `screenTitle` y `PillButton`. Las cargas usan `ActivityIndicator` con `textHighlight` y `OfflineBanner` usa `buttonPrimary` con `buttonPrimaryText`.
+
 ## Piezas comunes
 
+- `PillButton` (`src/shared/components/PillButton.tsx`): botón pastilla de 48 alto con variantes `primary` (azul `buttonPrimary`), `contrast` (blanco/oscuro `buttonContrast`) y `secondary` (`buttonSecondary`); admite `disabled`, `loading` y `accessibilityLabel`, y es la base de los botones nuevos de Ajustes, login, avisos y estados.
+- `MenuSheet` (`src/shared/components/MenuSheet.tsx`): menú inferior común con título, acciones, cierre al tocar el fondo y `ScrollView` con insets; lo usan serie, cómic y personaje.
+- `AlertDialogHost` y `showAlert` (`src/shared/components/AlertDialog.tsx`): avisos y confirmaciones con la misma firma que `Alert.alert` (`title, message?, buttons?, options?`), pintados como panel inferior del rediseño; el host va en la raíz de `Providers` y `showAlert` se puede llamar desde cualquier módulo o componente.
 - `CoverCard` (`src/shared/components/CoverCard.tsx`): portada con nombre, años o tomo/número, cuántos o progreso, barra blanca, visto, una sola etiqueta para novedades y bandas lisas (`stacked`) detrás en series. Debajo de «cuántos tiene» añade la línea destacada de sin leer (`colors.textHighlight`) cuando queda alguno; `progressLabel` mete el avance de la barra en la etiqueta accesible de la serie («4 de 9 leídos»). Usa `layout.coverWidth` y toda portada pasa por `CoverImage`.
 - `CoverRow` y `SectionTitle`: fila horizontal de portadas con su título y los márgenes de `layout` (20, 30 y 13). En móvil las portadas miden siempre 112 (también en pantallas de 411); solo crecen en tableta, cuando `useGridColumns` da más de 3 columnas. `SectionTitle` sirve también para las rejillas y solo pone chevrón si hay un destino real.
 - **Ficha de un cómic** (#117): `ComicScreen` (`src/features/comic/ComicScreen.tsx`) abre al tocar una portada o fila de cómic fuera de «Seguir leyendo» y de la tarjeta grande. Lleva portada central con barra de progreso y las de la anterior/siguiente de la serie (se desliza o se toca), cabecera con serie y tomo/número, fecha, páginas y números dentro si es un tomo, sinopsis desplegable (con la historia antes que la línea técnica de edición), botón principal de leer/seguir, marcar leído/no leído y descargar/borrar descarga; pestañas con `FichaTabs` (`Dentro` con personajes y números de `notableEntities`, `Detalles` con autores, edición y serie completa, `Guías` con el puesto y `Más así` del mismo autor), ocultando las que no tienen datos. Sin conexión usa la descarga guardada y la cola de progreso.
@@ -117,7 +127,7 @@ const { colors, spacing, typography, layout } = useTheme();
 
 ## Limitaciones conocidas
 
-- El descubrimiento de Explorar (#122) agrupa como mucho 500 guías y, si la muestra de cómics se corta antes de cubrir toda la biblioteca (más de 2.000 cómics), no enseña los recuentos de personajes y autores para no dar cifras falsas. Biblioteca nueva está hecha (#120), Inicio nuevo (#116) con las secciones de `HOME_SECTIONS`, la ficha de un cómic (#117), la serie nueva (#118) y las páginas de personaje y autor (#121).
+- El descubrimiento de Explorar (#122) agrupa como mucho 500 guías y, si la muestra de cómics se corta antes de cubrir toda la biblioteca (más de 2.000 cómics), no enseña los recuentos de personajes y autores para no dar cifras falsas. Biblioteca nueva está hecha (#120), Inicio nuevo (#116) con las secciones de `HOME_SECTIONS`, la ficha de un cómic (#117), la serie nueva (#118), las páginas de personaje y autor (#121) y el aspecto nuevo de Ajustes, login, servidores, menús, modales y avisos (#123).
 - **Panel-by-panel** (una viñeta a la vez con zoom automático) no está implementado.
 - **Animación de página** tipo page curl: fuera de alcance.
 - No hay vista de Mac/escritorio: la app es solo móvil.

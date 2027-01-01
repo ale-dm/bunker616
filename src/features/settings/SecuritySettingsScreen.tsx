@@ -33,7 +33,7 @@ export function SecuritySettingsScreen({ navigation }: Props) {
       {supported ? (
         <SwitchRow label="Pedir biometría al abrir la app" value={enabled} onValueChange={onToggle} />
       ) : (
-        <Text style={[typography.footnote, { color: colors.secondaryLabel }]}>
+        <Text style={[typography.meta, { color: colors.textSecondary }]}>
           Este dispositivo no tiene biometría configurada.
         </Text>
       )}

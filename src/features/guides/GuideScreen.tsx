@@ -3,8 +3,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ActivityIndicator,
-  Alert,
-  FlatList,
+    FlatList,
   RefreshControl,
   StyleSheet,
   Text,
@@ -22,7 +21,7 @@ import {
   getAllReadListBooks,
   getBookPages,
 } from '@shared/api/komga';
-import { CoverImage, EmptyState, ErrorState, ScreenBackground } from '@shared/components';
+import { CoverImage, EmptyState, ErrorState, ScreenBackground, showAlert } from '@shared/components';
 import { useTheme } from '@shared/theme';
 import { Book } from '@shared/types/komga';
 import {
@@ -87,7 +86,7 @@ function GuideBookRowItem({
         <View
           style={[
             styles.bookCover,
-            { borderRadius: layout.coverRadius, backgroundColor: colors.tertiaryBackground },
+            { borderRadius: layout.coverRadius, backgroundColor: colors.surfaceMuted },
           ]}>
           <CoverImage
             uri={bookThumbnailUrl(baseUrl, row.book.id)}
@@ -233,7 +232,7 @@ export function GuideScreen({ route, navigation }: Props) {
         pages,
       });
     } catch (error) {
-      Alert.alert(
+      showAlert(
         'No se pudo descargar',
         error instanceof Error ? error.message : 'Revisa la conexión e inténtalo de nuevo.',
       );
@@ -283,7 +282,7 @@ export function GuideScreen({ route, navigation }: Props) {
         setDownloadState({ done: index + 1, total: pending.length });
       }
     } catch (error) {
-      Alert.alert(
+      showAlert(
         'Descarga interrumpida',
         error instanceof Error ? error.message : 'Revisa la conexión e inténtalo de nuevo.',
       );
@@ -305,7 +304,7 @@ export function GuideScreen({ route, navigation }: Props) {
     );
     if (pending.length === 0) {
       downloadGuideBusyRef.current = false;
-      Alert.alert(
+      showAlert(
         'Guía descargada',
         'Todos los cómics de esta guía ya están descargados o en cola.',
       );
@@ -316,7 +315,7 @@ export function GuideScreen({ route, navigation }: Props) {
       missing > 0
         ? `La guía tiene ${totalCount} cómics: ${missing} ya están descargados o en cola y se descargarán ${pending.length}.`
         : `Se van a descargar ${totalCount} ${totalCount === 1 ? 'cómic' : 'cómics'} de esta guía.`;
-    Alert.alert(
+    showAlert(
       'Descargar guía',
       `${detail} Se guardarán en el móvil para leer sin conexión.`,
       [
@@ -353,7 +352,7 @@ export function GuideScreen({ route, navigation }: Props) {
           backgroundColor: colors.buttonSecondary,
         },
       ]}>
-      <Text style={[typography.headline, { color: colors.text }]}>‹</Text>
+      <Text style={[typography.sectionTitle, { color: colors.text }]}>‹</Text>
     </TouchableOpacity>
   );
 
@@ -421,7 +420,7 @@ export function GuideScreen({ route, navigation }: Props) {
                       windowWidth / 2 - heroCoverWidth / 2 + slot.position * heroCoverWidth,
                     transform: [{ rotate: slot.tilt }],
                     borderRadius: layout.guideRadius,
-                    backgroundColor: colors.tertiaryBackground,
+                    backgroundColor: colors.surfaceMuted,
                   },
                 ]}>
                 <CoverImage
@@ -453,7 +452,7 @@ export function GuideScreen({ route, navigation }: Props) {
         accessibilityRole="header"
         numberOfLines={3}
         style={[
-          typography.title,
+          typography.seriesTitle,
           styles.title,
           {
             color: colors.text,
@@ -520,7 +519,7 @@ export function GuideScreen({ route, navigation }: Props) {
       {!!downloadState && (
         <Text
           style={[
-            typography.footnote,
+            typography.meta,
             { color: colors.textSecondary, paddingHorizontal: layout.screenPadding, marginTop: spacing.sm },
           ]}>
           Descargando {downloadState.done}/{downloadState.total}…
@@ -594,7 +593,7 @@ export function GuideScreen({ route, navigation }: Props) {
                 <Text style={[typography.body, styles.flex, { color: colors.text }]}>
                   {`${count} ${count === 1 ? 'leído' : 'leídos'}`}
                 </Text>
-                <Text style={[typography.headline, { color: colors.textSecondary }]}>
+                <Text style={[typography.sectionTitle, { color: colors.textSecondary }]}>
                   {item.expanded ? '⌄' : '›'}
                 </Text>
               </TouchableOpacity>

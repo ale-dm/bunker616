@@ -1,5 +1,4 @@
 export * from './CoverImage';
-export * from './Badge';
 export * from './EmptyState';
 export * from './SectionTitle';
 export * from './Chip';
@@ -16,3 +15,6 @@ export * from './ErrorState';
 export * from './ErrorBoundary';
 export * from './OfflineBanner';
 export * from './ScreenBackground';
+export * from './PillButton';
+export * from './MenuSheet';
+export * from './AlertDialog';

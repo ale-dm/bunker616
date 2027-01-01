@@ -56,7 +56,7 @@ export function GuideCard({
             width: cardWidth,
             height: layout.guideHeight,
             borderRadius: layout.guideRadius,
-            backgroundColor: colors.tertiaryBackground,
+            backgroundColor: colors.surfaceMuted,
           },
         ]}>
         {coverUri ? (

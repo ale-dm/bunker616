@@ -49,7 +49,7 @@ jest.mock('../src/features/auth/AuthContext', () => ({
 }));
 
 jest.mock('../src/shared/theme', () => ({
-  useTheme: () => ({ colors: { tertiaryBackground: '#E5E5EA' } }),
+  useTheme: () => ({ colors: { surfaceMuted: '#E5E5EA' } }),
 }));
 
 const STYLE = { width: 100, height: 150 };

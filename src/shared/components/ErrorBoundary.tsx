@@ -1,38 +1,38 @@
 import React from 'react';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, Text } from 'react-native';
 import { useTheme } from '@shared/theme';
+import { PillButton } from './PillButton';
 import { ScreenBackground } from './ScreenBackground';
 
 function ErrorFallback({ error, onRetry }: { error: Error; onRetry: () => void }) {
-  const { colors, spacing, radii, typography } = useTheme();
+  const { colors, layout, spacing, typography } = useTheme();
   return (
     <ScreenBackground>
       <ScrollView
         contentContainerStyle={{
           flexGrow: 1,
           justifyContent: 'center',
-          padding: spacing.xl,
+          paddingHorizontal: layout.screenPadding,
+          paddingVertical: spacing.xl,
         }}>
-      <Text style={[typography.title, { color: colors.label }]}>Algo ha fallado</Text>
-      <Text style={[typography.body, { color: colors.secondaryLabel, marginTop: spacing.sm }]}>
-        La app ha encontrado un error inesperado. Puedes reintentar; si vuelve a pasar, ciérrala y ábrela de nuevo.
-      </Text>
-      <Text style={[typography.caption, { color: colors.tertiaryLabel, marginTop: spacing.md }]}>
-        {error.message}
-      </Text>
-      <TouchableOpacity
-        accessibilityRole="button"
-        onPress={onRetry}
-        style={{
-          marginTop: spacing.lg,
-          backgroundColor: colors.buttonPrimary,
-          borderRadius: radii.md,
-          paddingVertical: 14,
-          alignItems: 'center',
-        }}>
-        <Text style={[typography.button, { color: colors.buttonPrimaryText }]}>Reintentar</Text>
-      </TouchableOpacity>
-        <View style={{ height: spacing.xl }} />
+        <Text
+          accessibilityRole="header"
+          style={[typography.screenTitle, { color: colors.text }]}>
+          Algo ha fallado
+        </Text>
+        <Text style={[typography.body, { color: colors.textSecondary, marginTop: spacing.sm }]}>
+          La app ha encontrado un error inesperado. Puedes reintentar; si vuelve a pasar, ciérrala y
+          ábrela de nuevo.
+        </Text>
+        <Text style={[typography.caption, { color: colors.textTertiary, marginTop: spacing.md }]}>
+          {error.message}
+        </Text>
+        <PillButton
+          label="Reintentar"
+          onPress={onRetry}
+          accessibilityLabel="Reintentar"
+          style={{ marginTop: spacing.lg }}
+        />
       </ScrollView>
     </ScreenBackground>
   );

@@ -1,18 +1,16 @@
 import React, { useState } from 'react';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { useAuth } from './AuthContext';
 import { getLoginErrorMessage, normalizeApiKey } from './credentials';
-import { ScreenBackground, SegmentedControl } from '@shared/components';
+import { PillButton, ScreenBackground, SegmentedControl } from '@shared/components';
 import { useTheme } from '@shared/theme';
 import type { ServerAuthType, ServerCredentials } from '@shared/types/komga';
 
@@ -35,7 +33,7 @@ const AUTH_OPTIONS: { value: ServerAuthType; label: string }[] = [
 
 export function LoginScreen({ onSuccess, editingServer, reason }: Props) {
   const { addServer, updateServer } = useAuth();
-  const { colors, spacing, radii, typography } = useTheme();
+  const { colors, layout, radii, spacing, typography } = useTheme();
   const [baseUrl, setBaseUrl] = useState(editingServer?.baseUrl ?? '');
   const [altBaseUrl, setAltBaseUrl] = useState(editingServer?.altBaseUrl ?? '');
   const [authType, setAuthType] = useState<ServerAuthType>(editingServer?.authType ?? 'basic');
@@ -91,6 +89,22 @@ export function LoginScreen({ onSuccess, editingServer, reason }: Props) {
     }
   };
 
+  const inputStyle = [
+    typography.body,
+    styles.input,
+    {
+      backgroundColor: colors.buttonSecondary,
+      borderColor: colors.line,
+      borderRadius: radii.md,
+      color: colors.text,
+    },
+  ];
+  const labelStyle = [
+    styles.label,
+    typography.metaStrong,
+    { color: colors.textSecondary, marginBottom: spacing.xs },
+  ];
+
   return (
     <ScreenBackground>
       <KeyboardAvoidingView
@@ -98,188 +112,134 @@ export function LoginScreen({ onSuccess, editingServer, reason }: Props) {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[styles.container, { padding: spacing.xl }]}>
-        <Text style={[typography.logo, { color: colors.label, textAlign: 'center' }]}>
-          Bunker616
-        </Text>
-        <Text
-          style={[
-            typography.subhead,
+          contentContainerStyle={[
+            styles.container,
             {
-              color: reason ? colors.danger : colors.secondaryLabel,
-              textAlign: 'center',
-              marginTop: spacing.xs,
-              marginBottom: spacing.xxl,
+              paddingHorizontal: layout.screenPadding,
+              paddingVertical: spacing.xl,
             },
           ]}>
-          {reason ?? 'Conéctate a tu servidor Komga'}
-        </Text>
-
-        <View style={{ marginBottom: spacing.lg }}>
-          <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.xs }]}>
-            URL DEL SERVIDOR
-          </Text>
-          <TextInput
+          <Text style={[typography.logo, styles.centered, { color: colors.text }]}>Bunker616</Text>
+          <Text
             style={[
               typography.body,
-              styles.input,
+              styles.centered,
               {
-                backgroundColor: colors.secondaryBackground,
-                borderRadius: radii.md,
-                color: colors.label,
+                color: reason ? colors.danger : colors.textSecondary,
+                marginTop: spacing.xs,
+                marginBottom: spacing.xxl,
               },
-            ]}
-            placeholder="https://komga.midominio.com"
-            placeholderTextColor={colors.tertiaryLabel}
-            accessibilityLabel="URL del servidor"
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            value={baseUrl}
-            onChangeText={setBaseUrl}
-          />
-        </View>
-
-        <View style={{ marginBottom: spacing.lg }}>
-          <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.xs }]}>
-            DIRECCIÓN ALTERNATIVA (OPCIONAL)
+            ]}>
+            {reason ?? 'Conéctate a tu servidor Komga'}
           </Text>
-          <TextInput
-            style={[
-              typography.body,
-              styles.input,
-              {
-                backgroundColor: colors.secondaryBackground,
-                borderRadius: radii.md,
-                color: colors.label,
-              },
-            ]}
-            placeholder="https://192.168.1.20:25600"
-            placeholderTextColor={colors.tertiaryLabel}
-            accessibilityLabel="Dirección alternativa"
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            value={altBaseUrl}
-            onChangeText={setAltBaseUrl}
-          />
-          <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: spacing.xs }]}>
-            Se usa si la principal no responde. Tiene que ser el mismo servidor.
-          </Text>
-        </View>
 
-        <View style={{ marginBottom: spacing.lg }}>
-          <Text style={[typography.footnote, { color: colors.secondaryLabel }]}>
-            FORMA DE ENTRAR
-          </Text>
-          <SegmentedControl
-            options={AUTH_OPTIONS}
-            value={authType}
-            onChange={onChangeAuthType}
-          />
-        </View>
-
-        {authType === 'basic' ? (
-          <>
-            <View style={{ marginBottom: spacing.lg }}>
-              <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.xs }]}>
-                EMAIL
-              </Text>
-              <TextInput
-                style={[
-                  typography.body,
-                  styles.input,
-                  {
-                    backgroundColor: colors.secondaryBackground,
-                    borderRadius: radii.md,
-                    color: colors.label,
-                  },
-                ]}
-                placeholder="usuario@ejemplo.com"
-                placeholderTextColor={colors.tertiaryLabel}
-                accessibilityLabel="Email"
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="email-address"
-                value={email}
-                onChangeText={setEmail}
-              />
-            </View>
-
-            <View style={{ marginBottom: spacing.lg }}>
-              <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.xs }]}>
-                CONTRASEÑA
-              </Text>
-              <TextInput
-                style={[
-                  typography.body,
-                  styles.input,
-                  {
-                    backgroundColor: colors.secondaryBackground,
-                    borderRadius: radii.md,
-                    color: colors.label,
-                  },
-                ]}
-                placeholder="••••••••"
-                placeholderTextColor={colors.tertiaryLabel}
-                accessibilityLabel="Contraseña"
-                secureTextEntry
-                value={password}
-                onChangeText={setPassword}
-              />
-            </View>
-          </>
-        ) : (
           <View style={{ marginBottom: spacing.lg }}>
-            <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.xs }]}>
-              CLAVE DE API
-            </Text>
+            <Text style={labelStyle}>URL DEL SERVIDOR</Text>
             <TextInput
-              style={[
-                typography.body,
-                styles.input,
-                {
-                  backgroundColor: colors.secondaryBackground,
-                  borderRadius: radii.md,
-                  color: colors.label,
-                },
-              ]}
-              placeholder="Pega aquí tu clave de API"
-              placeholderTextColor={colors.tertiaryLabel}
-              accessibilityLabel="Clave de API"
+              style={inputStyle}
+              placeholder="https://komga.midominio.com"
+              placeholderTextColor={colors.textSecondary}
+              accessibilityLabel="URL del servidor"
               autoCapitalize="none"
               autoCorrect={false}
-              secureTextEntry
-              value={apiKey}
-              onChangeText={setApiKey}
+              keyboardType="url"
+              value={baseUrl}
+              onChangeText={setBaseUrl}
             />
-            <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: spacing.xs }]}>
-              Se guarda solo en el Keychain del móvil. Necesita Komga 1.20 o posterior.
+          </View>
+
+          <View style={{ marginBottom: spacing.lg }}>
+            <Text style={labelStyle}>DIRECCIÓN ALTERNATIVA (OPCIONAL)</Text>
+            <TextInput
+              style={inputStyle}
+              placeholder="https://192.168.1.20:25600"
+              placeholderTextColor={colors.textSecondary}
+              accessibilityLabel="Dirección alternativa"
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              value={altBaseUrl}
+              onChangeText={setAltBaseUrl}
+            />
+            <Text style={[typography.meta, { color: colors.textSecondary, marginTop: spacing.xs }]}>
+              Se usa si la principal no responde. Tiene que ser el mismo servidor.
             </Text>
           </View>
-        )}
 
-        {error && (
-          <Text style={[typography.footnote, { color: colors.danger, textAlign: 'center', marginBottom: spacing.md }]}>
-            {error}
-          </Text>
-        )}
+          <View style={{ marginBottom: spacing.lg }}>
+            <Text style={labelStyle}>FORMA DE ENTRAR</Text>
+            <SegmentedControl options={AUTH_OPTIONS} value={authType} onChange={onChangeAuthType} />
+          </View>
 
-        <TouchableOpacity accessibilityRole="button"
-          accessibilityLabel={loading ? 'Conectando' : 'Conectar'}
-          style={[
-            styles.button,
-            { backgroundColor: colors.buttonPrimary, borderRadius: radii.md },
-            !canSubmit && styles.buttonDisabled,
-          ]}
-          disabled={!canSubmit}
-          onPress={onSubmit}>
-          {loading ? (
-            <ActivityIndicator color={colors.buttonPrimaryText} />
+          {authType === 'basic' ? (
+            <>
+              <View style={{ marginBottom: spacing.lg }}>
+                <Text style={labelStyle}>EMAIL</Text>
+                <TextInput
+                  style={inputStyle}
+                  placeholder="usuario@ejemplo.com"
+                  placeholderTextColor={colors.textSecondary}
+                  accessibilityLabel="Email"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="email-address"
+                  value={email}
+                  onChangeText={setEmail}
+                />
+              </View>
+
+              <View style={{ marginBottom: spacing.lg }}>
+                <Text style={labelStyle}>CONTRASEÑA</Text>
+                <TextInput
+                  style={inputStyle}
+                  placeholder="••••••••"
+                  placeholderTextColor={colors.textSecondary}
+                  accessibilityLabel="Contraseña"
+                  secureTextEntry
+                  value={password}
+                  onChangeText={setPassword}
+                />
+              </View>
+            </>
           ) : (
-            <Text style={[typography.button, { color: colors.buttonPrimaryText }]}>Conectar</Text>
+            <View style={{ marginBottom: spacing.lg }}>
+              <Text style={labelStyle}>CLAVE DE API</Text>
+              <TextInput
+                style={inputStyle}
+                placeholder="Pega aquí tu clave de API"
+                placeholderTextColor={colors.textSecondary}
+                accessibilityLabel="Clave de API"
+                autoCapitalize="none"
+                autoCorrect={false}
+                secureTextEntry
+                value={apiKey}
+                onChangeText={setApiKey}
+              />
+              <Text style={[typography.meta, { color: colors.textSecondary, marginTop: spacing.xs }]}>
+                Se guarda solo en el Keychain del móvil. Necesita Komga 1.20 o posterior.
+              </Text>
+            </View>
           )}
-          </TouchableOpacity>
+
+          {error && (
+            <Text
+              style={[
+                typography.meta,
+                styles.centered,
+                { color: colors.danger, marginBottom: spacing.md },
+              ]}>
+              {error}
+            </Text>
+          )}
+
+          <PillButton
+            label="Conectar"
+            loading={loading}
+            accessibilityLabel={loading ? 'Conectando' : 'Conectar'}
+            disabled={!canSubmit}
+            onPress={onSubmit}
+            style={{ marginTop: spacing.sm }}
+          />
         </ScrollView>
       </KeyboardAvoidingView>
     </ScreenBackground>
@@ -289,7 +249,12 @@ export function LoginScreen({ onSuccess, editingServer, reason }: Props) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   container: { flexGrow: 1, justifyContent: 'center' },
-  input: { paddingHorizontal: 14, paddingVertical: 12 },
-  button: { paddingVertical: 14, alignItems: 'center', marginTop: 8 },
-  buttonDisabled: { opacity: 0.5 },
+  centered: { textAlign: 'center' },
+  label: { textTransform: 'uppercase', letterSpacing: 0.5 },
+  input: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    minHeight: 48,
+  },
 });

@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '@shared/theme';
+import { PillButton } from './PillButton';
 
 interface Props {
   message?: string;
@@ -8,23 +9,35 @@ interface Props {
   onBack?: () => void;
 }
 
-export function ErrorState({ message = 'No se pudo cargar. Revisa la conexión con el servidor.', onRetry, onBack }: Props) {
-  const { colors, spacing, radii, typography } = useTheme();
+export function ErrorState({
+  message = 'No se pudo cargar. Revisa la conexión con el servidor.',
+  onRetry,
+  onBack,
+}: Props) {
+  const { colors, layout, spacing, typography } = useTheme();
   return (
-    <View style={[styles.container, { padding: spacing.xl }]} accessibilityRole="alert">
-      <Text style={[typography.body, { color: colors.secondaryLabel, textAlign: 'center' }]}>{message}</Text>
+    <View
+      style={[styles.container, { paddingHorizontal: layout.screenPadding, paddingVertical: spacing.xl }]}
+      accessibilityRole="alert">
+      <Text style={[typography.body, styles.message, { color: colors.textSecondary }]}>
+        {message}
+      </Text>
       {onRetry && (
-        <TouchableOpacity
+        <PillButton
+          label="Reintentar"
           onPress={onRetry}
-          accessibilityRole="button"
           accessibilityLabel="Reintentar"
-          style={[styles.button, { backgroundColor: colors.buttonPrimary, borderRadius: radii.pill, marginTop: spacing.md }]}>
-          <Text style={[typography.button, { color: colors.buttonPrimaryText }]}>Reintentar</Text>
-        </TouchableOpacity>
+          style={[styles.button, { marginTop: spacing.lg }]}
+        />
       )}
       {onBack && (
-        <TouchableOpacity onPress={onBack} accessibilityRole="button" accessibilityLabel="Volver" style={{ marginTop: spacing.sm, padding: spacing.sm }}>
-          <Text style={[typography.body, { color: colors.textHighlight }]}>Volver</Text>
+        <TouchableOpacity
+          onPress={onBack}
+          accessibilityRole="button"
+          accessibilityLabel="Volver"
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          style={{ marginTop: spacing.sm, padding: spacing.sm }}>
+          <Text style={[typography.bodyStrong, { color: colors.textHighlight }]}>Volver</Text>
         </TouchableOpacity>
       )}
     </View>
@@ -33,5 +46,6 @@ export function ErrorState({ message = 'No se pudo cargar. Revisa la conexión c
 
 const styles = StyleSheet.create({
   container: { alignItems: 'center', justifyContent: 'center', flex: 1 },
-  button: { paddingHorizontal: 20, paddingVertical: 10 },
+  message: { textAlign: 'center' },
+  button: { minWidth: 180 },
 });

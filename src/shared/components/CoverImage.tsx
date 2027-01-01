@@ -59,7 +59,7 @@ export function CoverImage({ uri, style }: Props) {
   const { colors } = useTheme();
 
   return (
-    <View style={[style, { backgroundColor: colors.tertiaryBackground, overflow: 'hidden' }]}>
+    <View style={[style, { backgroundColor: colors.surfaceMuted, overflow: 'hidden' }]}>
       {credentials && !!uri && (
         <CoverImageView
           key={uri}

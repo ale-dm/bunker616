@@ -48,7 +48,7 @@ export function BookListItem({ book, onPress, onToggleRead, isCurrent }: Props) 
         <View
           style={[
             styles.coverWrapper,
-            { borderRadius: layout.coverRadius, backgroundColor: colors.tertiaryBackground },
+            { borderRadius: layout.coverRadius, backgroundColor: colors.surfaceMuted },
           ]}>
           <CoverImage
             uri={bookThumbnailUrl(credentials.baseUrl, book.id)}
@@ -98,7 +98,7 @@ export function BookListItem({ book, onPress, onToggleRead, isCurrent }: Props) 
             <View
               style={[
                 styles.progressTrack,
-                { backgroundColor: colors.tertiaryBackground, marginTop: spacing.xs },
+                { backgroundColor: colors.surfaceMuted, marginTop: spacing.xs },
               ]}>
               <View
                 style={[
@@ -122,14 +122,14 @@ export function BookListItem({ book, onPress, onToggleRead, isCurrent }: Props) 
           styles.readToggle,
           {
             borderRadius: radii.pill,
-            borderColor: read ? colors.success : colors.separator,
+            borderColor: read ? colors.success : colors.line,
           },
           read ? { backgroundColor: colors.success } : styles.transparent,
         ]}>
         <Text
           style={[
             typography.metaStrong,
-            { color: read ? colors.buttonPrimaryText : colors.tertiaryLabel },
+            { color: read ? colors.buttonPrimaryText : colors.textTertiary },
           ]}>
           ✓
         </Text>
@@ -160,7 +160,7 @@ export function SeriesOfflineBookListItem({ record, onPress }: OfflineProps) {
       <View
         style={[
           styles.coverWrapper,
-          { borderRadius: layout.coverRadius, backgroundColor: colors.tertiaryBackground },
+          { borderRadius: layout.coverRadius, backgroundColor: colors.surfaceMuted },
         ]}>
         <CoverImage
           uri={firstPage ? localPageUri(record.bookId, firstPage) : ''}

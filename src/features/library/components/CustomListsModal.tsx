@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@features/auth/AuthContext';
 import { getSeriesById } from '@shared/api/komga';
+import { PillButton } from '@shared/components';
 import { useTheme } from '@shared/theme';
 import {
   createCustomList,
@@ -24,7 +26,8 @@ interface Props {
 
 export function CustomListsModal({ visible, onClose, seriesId, browseListId, onOpenSeries }: Props) {
   const { api } = useAuth();
-  const { colors, spacing, radii, typography } = useTheme();
+  const { colors, layout, radii, spacing, typography } = useTheme();
+  const insets = useSafeAreaInsets();
   const [lists, setLists] = useState<CustomList[]>([]);
   const [newName, setNewName] = useState('');
 
@@ -68,54 +71,87 @@ export function CustomListsModal({ visible, onClose, seriesId, browseListId, onO
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <TouchableOpacity
         accessibilityRole="button"
-        style={[styles.backdrop, { backgroundColor: colors.overlay }]}
+        accessibilityLabel="Cerrar lista"
+        style={[
+          styles.backdrop,
+          {
+            backgroundColor: colors.overlay,
+            paddingHorizontal: layout.screenPadding,
+            paddingTop: insets.top + spacing.lg,
+            paddingBottom: insets.bottom + spacing.lg,
+          },
+        ]}
         activeOpacity={1}
         onPress={onClose}>
-        <TouchableOpacity accessibilityRole="button"
+        <TouchableOpacity
+          accessibilityRole="none"
           activeOpacity={1}
-          style={[styles.sheet, { backgroundColor: colors.floatingSurface, borderRadius: radii.lg }]}>
-          <Text style={[typography.headline, { color: colors.label, marginBottom: spacing.md }]}>{title}</Text>
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: colors.floatingSurface,
+              borderRadius: radii.lg,
+              padding: layout.screenPadding,
+            },
+          ]}>
+          <Text
+            accessibilityRole="header"
+            style={[typography.sectionTitle, { color: colors.text, marginBottom: spacing.md }]}>
+            {title}
+          </Text>
 
           {browseList ? (
             <ScrollView style={styles.scroll}>
               {browseList.seriesIds.length === 0 && (
-                <Text style={[typography.footnote, { color: colors.secondaryLabel }]}>
+                <Text style={[typography.meta, { color: colors.textSecondary }]}>
                   Esta lista está vacía. Añade series desde su pantalla.
                 </Text>
               )}
               {(browseQuery.data ?? []).map(series => (
-                <TouchableOpacity accessibilityRole="button"
+                <TouchableOpacity
+                  accessibilityRole="button"
                   key={series.id}
-                  style={styles.row}
+                  style={[styles.row, { borderTopColor: colors.line }]}
                   onPress={() => {
                     onClose();
                     onOpenSeries?.(series.id, series.metadata.title || series.name);
                   }}>
-                  <Text style={[typography.body, { color: colors.label }]} numberOfLines={1}>
+                  <Text style={[typography.bodyMedium, { color: colors.text }]} numberOfLines={1}>
                     {series.metadata.title || series.name}
                   </Text>
                 </TouchableOpacity>
               ))}
-              <TouchableOpacity accessibilityRole="button" onPress={() => onDelete(browseList.id)} style={styles.row}>
-                <Text style={[typography.body, { color: colors.danger }]}>Borrar lista</Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                onPress={() => onDelete(browseList.id)}
+                style={[styles.row, { borderTopColor: colors.line }]}>
+                <Text style={[typography.bodyMedium, { color: colors.danger }]}>Borrar lista</Text>
               </TouchableOpacity>
             </ScrollView>
           ) : (
             <ScrollView style={styles.scroll}>
               {lists.length === 0 && (
-                <Text style={[typography.footnote, { color: colors.secondaryLabel }]}>
+                <Text style={[typography.meta, { color: colors.textSecondary }]}>
                   Todavía no tienes listas. Crea una abajo.
                 </Text>
               )}
               {lists.map(list => {
                 const checked = !!seriesId && list.seriesIds.includes(seriesId);
                 return (
-                  <TouchableOpacity accessibilityRole="button" key={list.id} style={styles.row} onPress={() => onToggle(list.id)}>
-                    <Text style={[typography.body, { color: colors.label, flex: 1 }]} numberOfLines={1}>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    key={list.id}
+                    style={[styles.row, { borderTopColor: colors.line }]}
+                    onPress={() => onToggle(list.id)}>
+                    <Text style={[typography.bodyMedium, styles.flex, { color: colors.text }]} numberOfLines={1}>
                       {list.name}
                     </Text>
                     {!!seriesId && (
-                      <Text style={[typography.sectionTitle, { color: checked ? colors.textHighlight : colors.tertiaryLabel }]}>
+                      <Text
+                        style={[
+                          typography.sectionTitle,
+                          { color: checked ? colors.textHighlight : colors.textTertiary },
+                        ]}>
                         {checked ? '✓' : '+'}
                       </Text>
                     )}
@@ -130,23 +166,36 @@ export function CustomListsModal({ visible, onClose, seriesId, browseListId, onO
               <TextInput
                 value={newName}
                 onChangeText={setNewName}
+                accessibilityLabel="Nombre de la nueva lista"
                 placeholder="Nombre de la nueva lista"
-                placeholderTextColor={colors.tertiaryLabel}
+                placeholderTextColor={colors.textSecondary}
                 style={[
                   typography.body,
                   styles.input,
-                  { backgroundColor: colors.background, borderRadius: radii.md, color: colors.label },
+                  {
+                    backgroundColor: colors.buttonSecondary,
+                    borderColor: colors.line,
+                    borderRadius: radii.md,
+                    color: colors.text,
+                  },
                 ]}
               />
-              <TouchableOpacity accessibilityRole="button" onPress={onCreate} style={styles.createButton}>
-                <Text style={[typography.bodyStrong, { color: colors.textHighlight }]}>Crear</Text>
-              </TouchableOpacity>
+              <PillButton
+                label="Crear"
+                accessibilityLabel="Crear lista"
+                onPress={onCreate}
+                style={[styles.createButton, { marginLeft: spacing.sm }]}
+              />
             </View>
           )}
 
-          <TouchableOpacity accessibilityRole="button" onPress={onClose} style={[styles.closeButton, { marginTop: spacing.md }]}>
-            <Text style={[typography.bodyStrong, { color: colors.textHighlight }]}>Cerrar</Text>
-          </TouchableOpacity>
+          <PillButton
+            label="Cerrar"
+            accessibilityLabel="Cerrar"
+            variant="secondary"
+            onPress={onClose}
+            style={{ marginTop: spacing.md }}
+          />
         </TouchableOpacity>
       </TouchableOpacity>
     </Modal>
@@ -154,12 +203,12 @@ export function CustomListsModal({ visible, onClose, seriesId, browseListId, onO
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'center', padding: 24 },
-  sheet: { padding: 20, maxHeight: '75%' },
-  scroll: { flexGrow: 0 },
-  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10 },
+  backdrop: { flex: 1, justifyContent: 'center' },
+  sheet: { maxHeight: '80%' },
+  scroll: { flexGrow: 0, flexShrink: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth },
   createRow: { flexDirection: 'row', alignItems: 'center' },
-  input: { flex: 1, paddingHorizontal: 12, paddingVertical: 8 },
-  createButton: { paddingHorizontal: 12, paddingVertical: 8 },
-  closeButton: { alignItems: 'center', paddingVertical: 8 },
+  input: { flex: 1, paddingHorizontal: 12, paddingVertical: 8, borderWidth: StyleSheet.hairlineWidth, minHeight: 48 },
+  flex: { flex: 1 },
+  createButton: { paddingHorizontal: 16 },
 });

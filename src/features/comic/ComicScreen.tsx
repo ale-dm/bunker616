@@ -1,9 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
-  Modal,
-  PanResponder,
+    PanResponder,
   ScrollView,
   Share,
   StyleSheet,
@@ -35,7 +33,9 @@ import {
   ErrorState,
   FichaTabOption,
   FichaTabs,
+  MenuSheet,
   ScreenBackground,
+  showAlert,
 } from '@shared/components';
 import { useTheme } from '@shared/theme';
 import { Book, ReadList } from '@shared/types/komga';
@@ -337,7 +337,7 @@ export function ComicScreen({ route, navigation }: Props) {
         pages,
       });
     } catch (error) {
-      Alert.alert(
+      showAlert(
         'No se pudo descargar',
         error instanceof Error ? error.message : 'Revisa la conexión e inténtalo de nuevo.',
       );
@@ -347,14 +347,14 @@ export function ComicScreen({ route, navigation }: Props) {
   };
 
   const removeDownload = () => {
-    Alert.alert('Borrar descarga', `¿Quitar "${title}" del móvil?`, [
+    showAlert('Borrar descarga', `¿Quitar "${title}" del móvil?`, [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Borrar',
         style: 'destructive',
         onPress: async () => {
           await deleteOfflineBook(bookId).catch(error => {
-            Alert.alert(
+            showAlert(
               'No se pudo borrar',
               error instanceof Error ? error.message : 'Inténtalo de nuevo.',
             );
@@ -410,7 +410,7 @@ export function ComicScreen({ route, navigation }: Props) {
             backgroundColor: colors.buttonSecondary,
           },
         ]}>
-        <Text style={[typography.headline, { color: colors.text }]}>‹</Text>
+        <Text style={[typography.sectionTitle, { color: colors.text }]}>‹</Text>
       </TouchableOpacity>
       {!!effectiveBook && (
         <TouchableOpacity
@@ -427,7 +427,7 @@ export function ComicScreen({ route, navigation }: Props) {
               backgroundColor: colors.buttonSecondary,
             },
           ]}>
-          <Text style={[typography.headline, { color: colors.text }]}>⋯</Text>
+          <Text style={[typography.sectionTitle, { color: colors.text }]}>⋯</Text>
         </TouchableOpacity>
       )}
     </View>
@@ -552,7 +552,7 @@ export function ComicScreen({ route, navigation }: Props) {
                 width: coverWidth,
                 height: coverHeight,
                 borderRadius: layout.coverRadius,
-                backgroundColor: colors.tertiaryBackground,
+                backgroundColor: colors.surfaceMuted,
               },
             ]}>
             <CoverImage uri={coverUri} style={styles.fill} />
@@ -656,7 +656,7 @@ export function ComicScreen({ route, navigation }: Props) {
             onPress={toggleRead}
             activeOpacity={0.8}
             style={styles.actionItem}>
-            <Text style={[typography.headline, { color: colors.text }]}>
+            <Text style={[typography.sectionTitle, { color: colors.text }]}>
               {completed ? '↺' : '✓'}
             </Text>
             <Text style={[typography.meta, styles.actionLabel, { color: colors.textSecondary }]}>
@@ -671,7 +671,7 @@ export function ComicScreen({ route, navigation }: Props) {
               onPress={record ? removeDownload : download}
               activeOpacity={0.8}
               style={styles.actionItem}>
-              <Text style={[typography.headline, { color: colors.text }]}>
+              <Text style={[typography.sectionTitle, { color: colors.text }]}>
                 {record ? '✓' : '↓'}
               </Text>
               <Text style={[typography.meta, styles.actionLabel, { color: colors.textSecondary }]}>
@@ -720,7 +720,7 @@ export function ComicScreen({ route, navigation }: Props) {
                     <View
                       style={[
                         styles.seriesCover,
-                        { borderRadius: layout.coverRadius, backgroundColor: colors.tertiaryBackground },
+                        { borderRadius: layout.coverRadius, backgroundColor: colors.surfaceMuted },
                       ]}>
                       <CoverImage
                         uri={baseUrl ? seriesCoverUri(baseUrl, series.id) : ''}
@@ -748,7 +748,7 @@ export function ComicScreen({ route, navigation }: Props) {
                         </Text>
                       )}
                     </View>
-                    <Text style={[typography.headline, { color: colors.textSecondary }]}>›</Text>
+                    <Text style={[typography.sectionTitle, { color: colors.textSecondary }]}>›</Text>
                   </TouchableOpacity>
                 </View>
               )}
@@ -839,7 +839,7 @@ export function ComicScreen({ route, navigation }: Props) {
                     <View
                       style={[
                         styles.rowCover,
-                        { borderRadius: layout.coverRadius, backgroundColor: colors.tertiaryBackground },
+                        { borderRadius: layout.coverRadius, backgroundColor: colors.surfaceMuted },
                       ]}>
                       <CoverImage uri={cover} style={styles.fill} />
                     </View>
@@ -861,7 +861,7 @@ export function ComicScreen({ route, navigation }: Props) {
                         </Text>
                       )}
                     </View>
-                    <Text style={[typography.headline, { color: colors.textSecondary }]}>›</Text>
+                    <Text style={[typography.sectionTitle, { color: colors.textSecondary }]}>›</Text>
                   </TouchableOpacity>
                 );
               })}
@@ -896,7 +896,7 @@ export function ComicScreen({ route, navigation }: Props) {
                     <View
                       style={[
                         styles.rowCover,
-                        { borderRadius: layout.coverRadius, backgroundColor: colors.tertiaryBackground },
+                        { borderRadius: layout.coverRadius, backgroundColor: colors.surfaceMuted },
                       ]}>
                       <CoverImage
                         uri={baseUrl ? bookThumbnailUrl(baseUrl, item.id) : ''}
@@ -977,46 +977,15 @@ export function ComicScreen({ route, navigation }: Props) {
         </View>
       </ScrollView>
 
-      <Modal visible={showMenu} transparent animationType="fade" onRequestClose={() => setShowMenu(false)}>
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Cerrar menú"
-          style={[styles.menuBackdrop, { backgroundColor: colors.overlay }]}
-          activeOpacity={1}
-          onPress={() => setShowMenu(false)}>
-          <TouchableOpacity
-            accessibilityRole="button"
-            activeOpacity={1}
-            style={[
-              styles.menuSheet,
-              { backgroundColor: colors.floatingSurface, borderRadius: radii.lg, padding: spacing.lg },
-            ]}>
-            <Text style={[typography.headline, { color: colors.text, marginBottom: spacing.sm }]}>
-              Opciones del cómic
-            </Text>
-            <TouchableOpacity
-              accessibilityRole="button"
-              onPress={() => {
-                setShowMenu(false);
-                shareComic();
-              }}
-              style={[styles.menuRow, { borderTopColor: colors.line }]}>
-              <Text style={[typography.body, { color: colors.text }]}>Compartir</Text>
-            </TouchableOpacity>
-            {!!series && (
-              <TouchableOpacity
-                accessibilityRole="button"
-                onPress={() => {
-                  setShowMenu(false);
-                  openSeries();
-                }}
-                style={[styles.menuRow, { borderTopColor: colors.line }]}>
-                <Text style={[typography.body, { color: colors.text }]}>Ver serie</Text>
-              </TouchableOpacity>
-            )}
-          </TouchableOpacity>
-        </TouchableOpacity>
-      </Modal>
+      <MenuSheet
+        visible={showMenu}
+        title="Opciones del cómic"
+        actions={[
+          { label: 'Compartir', onPress: shareComic },
+          ...(series ? [{ label: 'Ver serie', onPress: openSeries }] : []),
+        ]}
+        onClose={() => setShowMenu(false)}
+      />
     </ScreenBackground>
   );
 }
@@ -1056,7 +1025,4 @@ const styles = StyleSheet.create({
   rowCover: { width: 52, aspectRatio: 2 / 3, overflow: 'hidden' },
   uppercase: { textTransform: 'uppercase' },
   issueRow: { borderBottomWidth: StyleSheet.hairlineWidth },
-  menuBackdrop: { flex: 1, justifyContent: 'flex-end', padding: 16 },
-  menuSheet: {},
-  menuRow: { paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth },
 });

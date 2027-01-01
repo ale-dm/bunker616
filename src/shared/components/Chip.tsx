@@ -21,7 +21,11 @@ export function Chip({ label, active = false, onPress }: Props) {
         styles.chip,
         { borderRadius: radii.pill, backgroundColor: active ? colors.buttonContrast : colors.buttonSecondary },
       ]}>
-      <Text style={[active ? typography.metaStrong : typography.footnote, { color: active ? colors.buttonContrastText : colors.label }]}>
+      <Text
+        style={[
+          active ? typography.metaStrong : typography.meta,
+          { color: active ? colors.buttonContrastText : colors.text },
+        ]}>
         {label}
       </Text>
     </TouchableOpacity>

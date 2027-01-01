@@ -124,7 +124,7 @@ export function SeriesHeader({
                 width: coverWidth,
                 height: coverHeight,
                 borderRadius: layout.coverRadius,
-                backgroundColor: colors.tertiaryBackground,
+                backgroundColor: colors.surfaceMuted,
               },
             ]}>
             <CoverImage uri={coverUri} style={styles.fill} />

@@ -3,8 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ActivityIndicator,
-  Alert,
-  StyleSheet,
+    StyleSheet,
   Text,
   TouchableOpacity,
   useWindowDimensions,
@@ -65,7 +64,7 @@ import {
   getAllPendingProgress,
   getPendingProgress,
 } from '@features/sync/progressQueue';
-import { ErrorState } from '@shared/components';
+import { ErrorState, showAlert } from '@shared/components';
 import {
   READER_BACKGROUND_COLORS,
   ReaderBackground,
@@ -725,9 +724,9 @@ export function ReaderScreen({ route, navigation }: Props) {
         remoteUrl: record ? undefined : bookPageUrl(credentials.baseUrl, bookId, page.number),
         headers,
       });
-      Alert.alert('Página guardada', 'Se ha guardado en la galería, en la carpeta Bunker616.');
+      showAlert('Página guardada', 'Se ha guardado en la galería, en la carpeta Bunker616.');
     } catch (error) {
-      Alert.alert('No se pudo guardar', error instanceof Error ? error.message : 'Error desconocido');
+      showAlert('No se pudo guardar', error instanceof Error ? error.message : 'Error desconocido');
     } finally {
       setSaving(false);
     }
@@ -750,7 +749,7 @@ export function ReaderScreen({ route, navigation }: Props) {
       tags: bookQuery.data?.metadata.tags ?? [],
       pages: pagesQuery.data,
     }).catch(error =>
-      Alert.alert(
+      showAlert(
         'Descarga fallida',
         error instanceof Error ? error.message : 'Revisa la conexión e inténtalo de nuevo.',
       ),

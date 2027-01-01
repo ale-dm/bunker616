@@ -7,13 +7,17 @@ interface Props {
 }
 
 export function EmptyState({ message }: Props) {
-  const { colors, typography, spacing } = useTheme();
+  const { colors, layout, spacing, typography } = useTheme();
   return (
     <Text
       style={[
         styles.text,
         typography.body,
-        { color: colors.secondaryLabel, marginTop: spacing.xxl },
+        {
+          color: colors.textSecondary,
+          paddingHorizontal: layout.screenPadding,
+          marginTop: spacing.xxl,
+        },
       ]}>
       {message}
     </Text>

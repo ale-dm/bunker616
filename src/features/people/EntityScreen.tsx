@@ -1,9 +1,7 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
-  FlatList,
-  Modal,
+    FlatList,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -35,8 +33,10 @@ import {
   CoverRowItem,
   EmptyState,
   ErrorState,
+  MenuSheet,
   ScreenBackground,
   SectionTitle,
+  showAlert,
 } from '@shared/components';
 import { useTheme } from '@shared/theme';
 import { Book, Page, ReadList, Series } from '@shared/types/komga';
@@ -152,7 +152,7 @@ function GuideGap() {
 
 export function EntityScreen({ kind, name, entityKind, navigation }: EntityScreenProps) {
   const { api, credentials } = useAuth();
-  const { colors, layout, radii, spacing, typography } = useTheme();
+  const { colors, layout, spacing, typography } = useTheme();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const { offline } = useOfflineState();
@@ -356,7 +356,7 @@ export function EntityScreen({ kind, name, entityKind, navigation }: EntityScree
         setCoverVersion(v => v + 1);
       }
     } catch (error) {
-      Alert.alert(
+      showAlert(
         'No se pudo cambiar la imagen',
         error instanceof Error ? error.message : 'Error desconocido',
       );
@@ -611,44 +611,12 @@ export function EntityScreen({ kind, name, entityKind, navigation }: EntityScree
         onEndReached={onEndReached}
       />
 
-      <Modal
+      <MenuSheet
         visible={showMenu}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowMenu(false)}>
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Cerrar menú"
-          style={[styles.menuBackdrop, { backgroundColor: colors.overlay }]}
-          activeOpacity={1}
-          onPress={() => setShowMenu(false)}>
-          <TouchableOpacity
-            accessibilityRole="button"
-            activeOpacity={1}
-            style={[
-              styles.menuSheet,
-              { backgroundColor: colors.floatingSurface, borderRadius: radii.lg },
-            ]}>
-            <Text
-              style={[typography.headline, { color: colors.label, marginBottom: spacing.sm }]}>
-              {kind === 'character' ? 'Opciones del personaje' : 'Opciones del autor'}
-            </Text>
-            {menuRows.map(row => (
-              <TouchableOpacity
-                key={row.label}
-                accessibilityRole="button"
-                accessibilityLabel={row.label}
-                style={[styles.menuRow, { borderTopColor: colors.separator }]}
-                onPress={() => {
-                  setShowMenu(false);
-                  row.onPress();
-                }}>
-                <Text style={[typography.body, { color: colors.label }]}>{row.label}</Text>
-              </TouchableOpacity>
-            ))}
-          </TouchableOpacity>
-        </TouchableOpacity>
-      </Modal>
+        title={kind === 'character' ? 'Opciones del personaje' : 'Opciones del autor'}
+        actions={menuRows}
+        onClose={() => setShowMenu(false)}
+      />
     </ScreenBackground>
   );
 }
@@ -661,7 +629,4 @@ const styles = StyleSheet.create({
   centered: { textAlign: 'center' },
   card: { marginBottom: 18 },
   loader: { marginTop: 40 },
-  menuBackdrop: { flex: 1, justifyContent: 'flex-end', padding: 16 },
-  menuSheet: { padding: 16 },
-  menuRow: { paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth },
 });

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@navigation/types';
 import {
@@ -18,7 +18,7 @@ import {
 import { getNewIssueAlertsEnabled, setNewIssueAlertsEnabled } from '@features/notifications/newIssueAlerts';
 import { getReadStats, getSessionStats, ReadStats, SessionStats } from '@features/history/readingLog';
 import { requestNotificationPermission } from '@shared/native/appNative';
-import { SegmentedControl } from '@shared/components';
+import { SegmentedControl, showAlert } from '@shared/components';
 import { useTheme } from '@shared/theme';
 import { SettingsCard, SettingsPage, SettingsRow, SectionLabel, SwitchRow } from './components/SettingsUI';
 
@@ -87,7 +87,7 @@ export function ReadingSettingsScreen({ navigation }: Props) {
         value={newIssueAlerts}
         onValueChange={async value => {
           if (value && !(await requestNotificationPermission())) {
-            Alert.alert(
+            showAlert(
               'Sin permiso',
               'Activa las notificaciones de Bunker616 en los ajustes de Android para recibir avisos.',
             );
@@ -103,20 +103,20 @@ export function ReadingSettingsScreen({ navigation }: Props) {
           <SectionLabel>ESTADÍSTICAS</SectionLabel>
           <SettingsCard>
             <SettingsRow>
-              <Text style={[typography.body, { color: colors.label }]}>Páginas hoy</Text>
-              <Text style={[typography.bodyStrong, { color: colors.label }]}>{readStats.today}</Text>
+              <Text style={[typography.body, { color: colors.text }]}>Páginas hoy</Text>
+              <Text style={[typography.bodyStrong, { color: colors.text }]}>{readStats.today}</Text>
             </SettingsRow>
             <SettingsRow>
-              <Text style={[typography.body, { color: colors.label, marginTop: spacing.xs }]}>Racha</Text>
-              <Text style={[typography.bodyStrong, { color: colors.label, marginTop: spacing.xs }]}>
+              <Text style={[typography.body, { color: colors.text }]}>Racha</Text>
+              <Text style={[typography.bodyStrong, { color: colors.text }]}>
                 {readStats.streak} {readStats.streak === 1 ? 'día' : 'días'}
               </Text>
             </SettingsRow>
-            <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: spacing.xs }]}>
+            <Text style={[typography.meta, { color: colors.textSecondary, marginTop: spacing.xs }]}>
               Últimos 7 días: {readStats.last7Days.join(' · ')} páginas
             </Text>
             {sessionStats && (
-              <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: spacing.xs }]}>
+              <Text style={[typography.meta, { color: colors.textSecondary, marginTop: spacing.xs }]}>
                 {sessionStats.sessions} {sessionStats.sessions === 1 ? 'sesión' : 'sesiones'} ·{' '}
                 {sessionStats.totalMinutes} min · {sessionStats.rereadBooks}{' '}
                 {sessionStats.rereadBooks === 1 ? 'número releído' : 'números releídos'}
