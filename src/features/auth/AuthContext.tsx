@@ -276,21 +276,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setServers(next);
       await writeStoredServers(next);
 
-      if (id === activeServerIdRef.current) {
-        epochRef.current += 1;
-        probeTokenRef.current += 1;
-        const fallback = next[0] ?? null;
-        setActiveServerId(fallback?.id ?? null);
-        activeServerIdRef.current = fallback?.id ?? null;
-        setActiveUrl(fallback?.baseUrl ?? null);
-        activeUrlRef.current = fallback?.baseUrl ?? null;
-        if (fallback) {
-          await AsyncStorage.setItem(ACTIVE_SERVER_KEY, fallback.id);
-        } else {
+      if (id !== activeServerIdRef.current) {
+        if (activeServerIdRef.current === null && next.length === 0) {
+          setStatus('signedOut');
+        }
+        return;
+      }
+
+      const epoch = ++epochRef.current;
+      probeTokenRef.current += 1;
+      const fallback = next[0] ?? null;
+      setActiveServerId(null);
+      activeServerIdRef.current = null;
+      setActiveUrl(null);
+      activeUrlRef.current = null;
+      if (!fallback) {
+        await AsyncStorage.removeItem(ACTIVE_SERVER_KEY);
+        setStatus('signedOut');
+        return;
+      }
+
+      const selected = await initialUrlFor(fallback);
+      if (epoch !== epochRef.current || activeServerIdRef.current !== null) {
+        // Otra operación ha elegido servidor mientras se comprobaba la
+        // dirección de reserva: su respuesta llega tarde y no se aplica.
+        return;
+      }
+      if (!serversRef.current.some(s => s.id === fallback.id)) {
+        if (!serversRef.current[0]) {
           await AsyncStorage.removeItem(ACTIVE_SERVER_KEY);
           setStatus('signedOut');
         }
+        return;
       }
+      setActiveServerId(fallback.id);
+      activeServerIdRef.current = fallback.id;
+      setActiveUrl(selected);
+      activeUrlRef.current = selected;
+      setSessionExpired(false);
+      await AsyncStorage.setItem(ACTIVE_SERVER_KEY, fallback.id);
     },
     [],
   );

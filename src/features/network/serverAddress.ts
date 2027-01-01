@@ -50,11 +50,18 @@ export async function checkKomgaHealth(
       validateStatus: () => true,
       headers: { Accept: 'application/json' },
     });
-    if (response.status !== 200) {
+    // Spring devuelve 503 con un JSON de salud cuando algo va mal (por
+    // ejemplo, poco disco) aunque Komga siga siendo Komga.
+    if (response.status !== 200 && response.status !== 503) {
       return false;
     }
     const data = response.data as { status?: unknown } | null;
-    return !!data && typeof data === 'object' && data.status === 'UP';
+    return (
+      !!data &&
+      typeof data === 'object' &&
+      typeof data.status === 'string' &&
+      data.status.length > 0
+    );
   } catch {
     return false;
   }
@@ -92,10 +99,12 @@ export async function checkServerIdentity(
 
 /**
  * Decide qué dirección del perfil usar. Primero comprueba sin credenciales la
- * salud de las dos; solo manda credenciales a las que tienen un Komga. Si
- * ambas sirven, gana la principal. Si la dirección actual responde 401 detrás
- * de un Komga se conserva (para que la sesión caducada la trate la API), pero
- * nunca se cambia a otra dirección por un 401.
+ * salud; solo manda credenciales a las que tienen un Komga. Si la principal
+ * está sana y la identidad es correcta, devuelve sin esperar a la alternativa
+ * (aunque su salud se haya lanzado en paralelo). Si ambas sirven, gana la
+ * principal. Si la dirección actual responde 401 detrás de un Komga se
+ * conserva (para que la sesión caducada la trate la API), pero nunca se cambia
+ * a otra dirección por un 401.
  */
 export async function chooseServerAddress(
   profile: ServerProfile,
@@ -124,15 +133,37 @@ export async function chooseServerAddress(
     return { reachable: result.status === 'unauthorized', selectedUrl: null };
   }
 
-  const healthy = await Promise.all(
-    addresses.map(url => health(url).catch(() => false)),
+  const [primary, ...alternatives] = addresses;
+  // La alternativa se pide en paralelo, pero no se espera si la principal ya
+  // responde y es del mismo usuario (en casa la remota suele tardar o no
+  // verse).
+  const alternativeHealth = alternatives.map(url =>
+    health(url).catch(() => false),
   );
+  const primaryHealthy = await health(primary).catch(() => false);
   let currentUnauthorized = false;
-  for (let index = 0; index < addresses.length; index++) {
-    if (!healthy[index]) {
+
+  if (primaryHealthy) {
+    const primaryIdentity = await identity(primary).catch(
+      (): ServerIdentityResult => ({ status: 'unreachable' }),
+    );
+    if (primaryIdentity.status === 'ok') {
+      return { reachable: true, selectedUrl: primary };
+    }
+    if (
+      primaryIdentity.status === 'unauthorized' &&
+      sameBaseUrl(primary, currentUrl)
+    ) {
+      currentUnauthorized = true;
+    }
+  }
+
+  for (let index = 0; index < alternatives.length; index++) {
+    const healthy = await alternativeHealth[index];
+    if (!healthy) {
       continue;
     }
-    const address = addresses[index];
+    const address = alternatives[index];
     const result = await identity(address).catch(
       (): ServerIdentityResult => ({ status: 'unreachable' }),
     );

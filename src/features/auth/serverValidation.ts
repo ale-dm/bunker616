@@ -1,5 +1,6 @@
 import { createApiClient, normalizeBaseUrl } from '@shared/api/client';
 import { getCurrentUser } from '@shared/api/komga';
+import { checkKomgaHealth } from '@features/network/serverAddress';
 import { ServerCredentials, UserInfo } from '@shared/types/komga';
 import { getLoginErrorMessage, ServerAddressError } from './credentials';
 
@@ -53,12 +54,14 @@ function hasUserId(user: UserInfo | null | undefined): user is UserInfo {
 /**
  * Valida las credenciales contra Komga antes de guardar. Sin dirección
  * alternativa se comporta como siempre (un solo `getCurrentUser`). Con ella,
- * inicia sesión en las dos y exige el mismo usuario; si una falla, el error
- * dice cuál y por qué, sin incluir credenciales.
+ * comprueba primero la salud de las dos sin credenciales (la misma ruta que
+ * se exige en marcha), inicia sesión en las dos y exige el mismo usuario; si
+ * una falla, el error dice cuál y por qué, sin incluir credenciales.
  */
 export async function validateServerForSave(
   credentials: ServerCredentials,
   fetchUser: UserFetcher = defaultFetchUser,
+  healthCheck: (baseUrl: string) => Promise<boolean> = checkKomgaHealth,
 ): Promise<ValidatedServer> {
   const baseUrl = credentials.baseUrl.trim();
   const alt = prepareAlternativeUrl(baseUrl, credentials.altBaseUrl);
@@ -72,6 +75,21 @@ export async function validateServerForSave(
       accountEmail: user?.email?.trim() || undefined,
       accountUserId: hasUserId(user) ? user.id : undefined,
     };
+  }
+
+  // Las dos comprobaciones de salud se lanzan a la vez, pero si la principal
+  // falla no se espera a la alternativa.
+  const primaryHealth = healthCheck(baseUrl).catch(() => false);
+  const altHealth = healthCheck(alt).catch(() => false);
+  if (!(await primaryHealth)) {
+    throw new ServerAddressError(
+      'La dirección principal no responde o no parece un servidor Komga (no se pudo comprobar su salud). Revisa la URL.',
+    );
+  }
+  if (!(await altHealth)) {
+    throw new ServerAddressError(
+      'La dirección alternativa no responde o no parece un servidor Komga (no se pudo comprobar su salud). Revisa la URL.',
+    );
   }
 
   let primaryUser: UserInfo;

@@ -89,6 +89,11 @@ const PROFILE_B: ServerProfile = {
   accountUserId: 'usuario-2',
 };
 
+const PROFILE_B_ALT: ServerProfile = {
+  ...PROFILE_B,
+  altBaseUrl: 'http://192.168.1.21:25600',
+};
+
 const USER: UserInfo = { id: 'usuario-1', email: 'lector@example.test', roles: ['USER'] };
 
 let auth: ReturnType<typeof useAuth>;
@@ -186,6 +191,64 @@ describe('AuthProvider con dirección alternativa', () => {
     act(() => tree.unmount());
   });
 
+  it('al quitar el activo elige la dirección del servidor de reserva con initialUrlFor', async () => {
+    storedProfiles = [PROFILE_A, PROFILE_B_ALT];
+    mockStore.set('bunker616.activeServerId', PROFILE_A.id);
+    const tree = await renderAuth();
+    mockChooseServerAddress.mockResolvedValueOnce({
+      reachable: true,
+      selectedUrl: PROFILE_B_ALT.altBaseUrl,
+    });
+
+    await act(async () => {
+      await auth.removeServer(PROFILE_A.id);
+    });
+
+    expect(mockChooseServerAddress).toHaveBeenLastCalledWith(
+      PROFILE_B_ALT,
+      PROFILE_B_ALT.baseUrl,
+    );
+    expect(storedProfiles).toEqual([PROFILE_B_ALT]);
+    expect(auth.activeServer?.id).toBe(PROFILE_B_ALT.id);
+    expect(auth.activeServer?.baseUrl).toBe(PROFILE_B_ALT.altBaseUrl);
+    expect(auth.activeServer?.altBaseUrl).toBe(PROFILE_B_ALT.altBaseUrl);
+    expect(mockStore.get('bunker616.activeServerId')).toBe(PROFILE_B_ALT.id);
+    act(() => tree.unmount());
+  });
+
+  it('una respuesta tardía al elegir la dirección de reserva no pisa el servidor activo', async () => {
+    storedProfiles = [PROFILE_A, PROFILE_B_ALT];
+    mockStore.set('bunker616.activeServerId', PROFILE_A.id);
+    const tree = await renderAuth();
+
+    const pending = deferred<{ reachable: boolean; selectedUrl: string | null }>();
+    mockChooseServerAddress.mockReturnValueOnce(pending.promise);
+    let removal!: Promise<void>;
+    await act(async () => {
+      removal = auth.removeServer(PROFILE_A.id);
+    });
+    await flush();
+    expect(mockChooseServerAddress).toHaveBeenCalledWith(PROFILE_B_ALT, PROFILE_B_ALT.baseUrl);
+
+    mockChooseServerAddress.mockResolvedValueOnce({
+      reachable: true,
+      selectedUrl: PROFILE_B_ALT.baseUrl,
+    });
+    await act(async () => {
+      await auth.switchServer(PROFILE_B_ALT.id);
+    });
+    expect(auth.activeServer?.id).toBe(PROFILE_B_ALT.id);
+    expect(auth.activeServer?.baseUrl).toBe(PROFILE_B_ALT.baseUrl);
+
+    await act(async () => {
+      pending.resolve({ reachable: true, selectedUrl: PROFILE_B_ALT.altBaseUrl! });
+      await removal;
+    });
+    expect(auth.activeServer?.id).toBe(PROFILE_B_ALT.id);
+    expect(auth.activeServer?.baseUrl).toBe(PROFILE_B_ALT.baseUrl);
+    act(() => tree.unmount());
+  });
+
   it('una respuesta tardía no revive el servidor después de quitarlo', async () => {
     storedProfiles = [PROFILE_A];
     mockStore.set('bunker616.activeServerId', PROFILE_A.id);
@@ -235,6 +298,31 @@ describe('AuthProvider con dirección alternativa', () => {
     expect(auth.activeServer?.baseUrl).toBe('https://a.example.test');
     expect(auth.activeServer?.altBaseUrl).toBe('http://192.168.1.20:25600');
     expect(mockStore.get('bunker616.activeServerId')).toBe(saved.id);
+    act(() => tree.unmount());
+  });
+
+  it('al añadir con alternativa comprueba la salud de las dos antes de pedir usuario y no guarda si falla', async () => {
+    mockCheckKomgaHealth
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+    const tree = await renderAuth();
+
+    await act(async () => {
+      await expect(
+        auth.addServer({
+          baseUrl: 'https://a.example.test',
+          altBaseUrl: 'http://192.168.1.20:25600',
+          authType: 'basic',
+          email: 'lector@example.test',
+          password: 'secreta',
+        }),
+      ).rejects.toThrow('La dirección alternativa no responde o no parece un servidor Komga');
+    });
+
+    expect(mockCheckKomgaHealth).toHaveBeenCalledTimes(2);
+    expect(mockGetCurrentUser).not.toHaveBeenCalled();
+    expect(storedProfiles).toEqual([]);
+    expect(auth.servers).toEqual([]);
     act(() => tree.unmount());
   });
 
