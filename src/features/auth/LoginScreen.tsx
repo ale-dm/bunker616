@@ -18,7 +18,13 @@ import type { ServerAuthType, ServerCredentials } from '@shared/types/komga';
 
 interface Props {
   onSuccess?: () => void;
-  editingServer?: { id: string; baseUrl: string; email?: string; authType?: ServerAuthType };
+  editingServer?: {
+    id: string;
+    baseUrl: string;
+    altBaseUrl?: string;
+    email?: string;
+    authType?: ServerAuthType;
+  };
   reason?: string;
 }
 
@@ -31,6 +37,7 @@ export function LoginScreen({ onSuccess, editingServer, reason }: Props) {
   const { addServer, updateServer } = useAuth();
   const { colors, spacing, radii, typography } = useTheme();
   const [baseUrl, setBaseUrl] = useState(editingServer?.baseUrl ?? '');
+  const [altBaseUrl, setAltBaseUrl] = useState(editingServer?.altBaseUrl ?? '');
   const [authType, setAuthType] = useState<ServerAuthType>(editingServer?.authType ?? 'basic');
   const [email, setEmail] = useState(editingServer?.email ?? '');
   const [password, setPassword] = useState('');
@@ -63,10 +70,14 @@ export function LoginScreen({ onSuccess, editingServer, reason }: Props) {
     setError(null);
     setLoading(true);
     try {
-      const creds: ServerCredentials =
+      const baseCreds: ServerCredentials =
         authType === 'apiKey'
           ? { baseUrl: baseUrl.trim(), authType: 'apiKey', apiKey: normalizedApiKey }
           : { baseUrl: baseUrl.trim(), authType: 'basic', email: email.trim(), password };
+      const trimmedAlt = altBaseUrl.trim();
+      const creds: ServerCredentials = trimmedAlt
+        ? { ...baseCreds, altBaseUrl: trimmedAlt }
+        : baseCreds;
       if (editingServer) {
         await updateServer(editingServer.id, creds);
       } else {
@@ -127,6 +138,34 @@ export function LoginScreen({ onSuccess, editingServer, reason }: Props) {
             value={baseUrl}
             onChangeText={setBaseUrl}
           />
+        </View>
+
+        <View style={{ marginBottom: spacing.lg }}>
+          <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.xs }]}>
+            DIRECCIÓN ALTERNATIVA (OPCIONAL)
+          </Text>
+          <TextInput
+            style={[
+              typography.body,
+              styles.input,
+              {
+                backgroundColor: colors.secondaryBackground,
+                borderRadius: radii.md,
+                color: colors.label,
+              },
+            ]}
+            placeholder="https://192.168.1.20:25600"
+            placeholderTextColor={colors.tertiaryLabel}
+            accessibilityLabel="Dirección alternativa"
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            value={altBaseUrl}
+            onChangeText={setAltBaseUrl}
+          />
+          <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: spacing.xs }]}>
+            Se usa si la principal no responde. Tiene que ser el mismo servidor.
+          </Text>
         </View>
 
         <View style={{ marginBottom: spacing.lg }}>

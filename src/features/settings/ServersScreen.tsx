@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@navigation/types';
 import { useAuth } from '@features/auth/AuthContext';
@@ -36,6 +36,13 @@ export function ServersScreen({ navigation }: Props) {
                   {getServerAccountLabel(server)}
                   {isActive ? ' · Activo' : ''}
                 </Text>
+                {!!server.altBaseUrl && (
+                  <Text
+                    style={[typography.footnote, styles.altLine, { color: colors.secondaryLabel }]}
+                    numberOfLines={1}>
+                    Alternativa: {server.altBaseUrl}
+                  </Text>
+                )}
               </View>
               <TouchableOpacity
                 accessibilityRole="button"
@@ -43,6 +50,7 @@ export function ServersScreen({ navigation }: Props) {
                   navigation.navigate('AddServer', {
                     serverId: server.id,
                     baseUrl: server.baseUrl,
+                    altBaseUrl: server.altBaseUrl ?? '',
                     email:
                       server.authType === 'apiKey'
                         ? server.accountEmail ?? ''
@@ -79,3 +87,7 @@ export function ServersScreen({ navigation }: Props) {
     </SettingsPage>
   );
 }
+
+const styles = StyleSheet.create({
+  altLine: { marginTop: 2 },
+});

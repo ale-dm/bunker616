@@ -28,7 +28,13 @@ export type RootStackParamList = {
   Reader: { bookId: string; title: string; seriesId: string; guide?: GuideContext };
   Search: undefined;
   AddServer:
-    | { serverId?: string; baseUrl?: string; email?: string; authType?: ServerAuthType }
+    | {
+        serverId?: string;
+        baseUrl?: string;
+        altBaseUrl?: string;
+        email?: string;
+        authType?: ServerAuthType;
+      }
     | undefined;
   SettingsServers: undefined;
   SettingsReading: undefined;

@@ -12,8 +12,11 @@ export const SERVER_RECHECK_INTERVAL_MS = 10_000;
 // apagado: para la app eso es servidor caído, no un servidor disponible.
 const DOWN_HTTP_STATUSES = new Set([502, 503, 504]);
 
+type ServerProbe = () => Promise<boolean>;
+
 let serverDown = false;
 let activeApi: AxiosInstance | null = null;
+let activeProbe: ServerProbe | null = null;
 let verifyToken = 0;
 let verifying = false;
 const listeners = new Set<(down: boolean) => void>();
@@ -33,12 +36,14 @@ function invalidateVerification() {
 
 function startProbe() {
   const api = activeApi;
-  if (!api || verifying) {
+  const probe = activeProbe;
+  if ((!api && !probe) || verifying) {
     return;
   }
   verifying = true;
   const token = ++verifyToken;
-  checkServerReachable(api)
+  const check = probe ? probe() : checkServerReachable(api as AxiosInstance);
+  check
     .catch(() => false)
     .then(reachable => {
       if (token !== verifyToken) {
@@ -51,14 +56,23 @@ function startProbe() {
 
 // El estado es del servidor activo: al cambiar o editar el servidor se
 // descarta el anterior y se comprueba la nueva dirección sin esperar a que
-// una consulta agote su tiempo límite.
-export function setActiveServer(api: AxiosInstance | null) {
-  if (api === activeApi) {
+// una consulta agote su tiempo límite. `probe` permite que quien conoce las
+// dos direcciones del perfil elija la que responde (#93); sin él se comprueba
+// la dirección de `api` como hasta ahora.
+export function setActiveServer(api: AxiosInstance | null, probe: ServerProbe | null = null) {
+  if (api === activeApi && probe === activeProbe) {
     return;
   }
   activeApi = api;
+  activeProbe = probe;
   invalidateVerification();
   setServerDown(false);
+  startProbe();
+}
+
+// Vuelve a comprobar el servidor activo (por ejemplo, al volver a primer
+// plano con dos direcciones para recuperar la principal si ya responde).
+export function recheckServer() {
   startProbe();
 }
 
@@ -124,6 +138,11 @@ export function reportQueryResult(error: unknown | null) {
 export function reportServerReachable() {
   invalidateVerification();
   setServerDown(false);
+}
+
+export function reportServerUnreachable() {
+  invalidateVerification();
+  setServerDown(true);
 }
 
 export function useServerDown(): boolean {
