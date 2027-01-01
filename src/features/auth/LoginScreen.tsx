@@ -11,46 +11,70 @@ import {
   View,
 } from 'react-native';
 import { useAuth } from './AuthContext';
-import { ScreenBackground } from '@shared/components';
+import { getLoginErrorMessage, normalizeApiKey } from './credentials';
+import { ScreenBackground, SegmentedControl } from '@shared/components';
 import { useTheme } from '@shared/theme';
+import type { ServerAuthType, ServerCredentials } from '@shared/types/komga';
 
 interface Props {
   onSuccess?: () => void;
-  editingServer?: { id: string; baseUrl: string; email: string };
+  editingServer?: { id: string; baseUrl: string; email?: string; authType?: ServerAuthType };
   reason?: string;
 }
+
+const AUTH_OPTIONS: { value: ServerAuthType; label: string }[] = [
+  { value: 'basic', label: 'Usuario y contraseña' },
+  { value: 'apiKey', label: 'Clave de API' },
+];
 
 export function LoginScreen({ onSuccess, editingServer, reason }: Props) {
   const { addServer, updateServer } = useAuth();
   const { colors, spacing, radii, typography } = useTheme();
   const [baseUrl, setBaseUrl] = useState(editingServer?.baseUrl ?? '');
+  const [authType, setAuthType] = useState<ServerAuthType>(editingServer?.authType ?? 'basic');
   const [email, setEmail] = useState(editingServer?.email ?? '');
   const [password, setPassword] = useState('');
+  const [apiKey, setApiKey] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const canSubmit = baseUrl.trim() && email.trim() && password && !loading;
+  const normalizedApiKey = normalizeApiKey(apiKey);
+  const canSubmit = Boolean(
+    baseUrl.trim() &&
+      (authType === 'apiKey' ? normalizedApiKey : email.trim() && password) &&
+      !loading,
+  );
+
+  const onChangeAuthType = (next: ServerAuthType) => {
+    if (next === authType) {
+      return;
+    }
+    // Al cambiar de forma de entrar no se conserva el secreto de la anterior.
+    setAuthType(next);
+    setPassword('');
+    setApiKey('');
+    setError(null);
+  };
 
   const onSubmit = async () => {
+    if (!canSubmit) {
+      return;
+    }
     setError(null);
     setLoading(true);
     try {
-      const creds = { baseUrl: baseUrl.trim(), email: email.trim(), password };
+      const creds: ServerCredentials =
+        authType === 'apiKey'
+          ? { baseUrl: baseUrl.trim(), authType: 'apiKey', apiKey: normalizedApiKey }
+          : { baseUrl: baseUrl.trim(), authType: 'basic', email: email.trim(), password };
       if (editingServer) {
         await updateServer(editingServer.id, creds);
       } else {
         await addServer(creds);
       }
       onSuccess?.();
-    } catch (e: any) {
-      const status = e?.response?.status;
-      if (status === 401) {
-        setError('Usuario o contraseña incorrectos.');
-      } else if (e?.message === 'Network Error') {
-        setError('No se pudo conectar con el servidor. Revisa la URL.');
-      } else {
-        setError(e?.message ?? 'Error desconocido al conectar.');
-      }
+    } catch (e) {
+      setError(getLoginErrorMessage(e, authType));
     } finally {
       setLoading(false);
     }
@@ -61,7 +85,9 @@ export function LoginScreen({ onSuccess, editingServer, reason }: Props) {
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={[styles.container, { padding: spacing.xl }]}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[styles.container, { padding: spacing.xl }]}>
         <Text style={[typography.logo, { color: colors.label, textAlign: 'center' }]}>
           Bunker616
         </Text>
@@ -104,52 +130,95 @@ export function LoginScreen({ onSuccess, editingServer, reason }: Props) {
         </View>
 
         <View style={{ marginBottom: spacing.lg }}>
-          <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.xs }]}>
-            EMAIL
+          <Text style={[typography.footnote, { color: colors.secondaryLabel }]}>
+            FORMA DE ENTRAR
           </Text>
-          <TextInput
-            style={[
-              typography.body,
-              styles.input,
-              {
-                backgroundColor: colors.secondaryBackground,
-                borderRadius: radii.md,
-                color: colors.label,
-              },
-            ]}
-            placeholder="usuario@ejemplo.com"
-            placeholderTextColor={colors.tertiaryLabel}
-            accessibilityLabel="Email"
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="email-address"
-            value={email}
-            onChangeText={setEmail}
+          <SegmentedControl
+            options={AUTH_OPTIONS}
+            value={authType}
+            onChange={onChangeAuthType}
           />
         </View>
 
-        <View style={{ marginBottom: spacing.lg }}>
-          <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.xs }]}>
-            CONTRASEÑA
-          </Text>
-          <TextInput
-            style={[
-              typography.body,
-              styles.input,
-              {
-                backgroundColor: colors.secondaryBackground,
-                borderRadius: radii.md,
-                color: colors.label,
-              },
-            ]}
-            placeholder="••••••••"
-            placeholderTextColor={colors.tertiaryLabel}
-            accessibilityLabel="Contraseña"
-            secureTextEntry
-            value={password}
-            onChangeText={setPassword}
-          />
-        </View>
+        {authType === 'basic' ? (
+          <>
+            <View style={{ marginBottom: spacing.lg }}>
+              <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.xs }]}>
+                EMAIL
+              </Text>
+              <TextInput
+                style={[
+                  typography.body,
+                  styles.input,
+                  {
+                    backgroundColor: colors.secondaryBackground,
+                    borderRadius: radii.md,
+                    color: colors.label,
+                  },
+                ]}
+                placeholder="usuario@ejemplo.com"
+                placeholderTextColor={colors.tertiaryLabel}
+                accessibilityLabel="Email"
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="email-address"
+                value={email}
+                onChangeText={setEmail}
+              />
+            </View>
+
+            <View style={{ marginBottom: spacing.lg }}>
+              <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.xs }]}>
+                CONTRASEÑA
+              </Text>
+              <TextInput
+                style={[
+                  typography.body,
+                  styles.input,
+                  {
+                    backgroundColor: colors.secondaryBackground,
+                    borderRadius: radii.md,
+                    color: colors.label,
+                  },
+                ]}
+                placeholder="••••••••"
+                placeholderTextColor={colors.tertiaryLabel}
+                accessibilityLabel="Contraseña"
+                secureTextEntry
+                value={password}
+                onChangeText={setPassword}
+              />
+            </View>
+          </>
+        ) : (
+          <View style={{ marginBottom: spacing.lg }}>
+            <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.xs }]}>
+              CLAVE DE API
+            </Text>
+            <TextInput
+              style={[
+                typography.body,
+                styles.input,
+                {
+                  backgroundColor: colors.secondaryBackground,
+                  borderRadius: radii.md,
+                  color: colors.label,
+                },
+              ]}
+              placeholder="Pega aquí tu clave de API"
+              placeholderTextColor={colors.tertiaryLabel}
+              accessibilityLabel="Clave de API"
+              autoCapitalize="none"
+              autoCorrect={false}
+              secureTextEntry
+              value={apiKey}
+              onChangeText={setApiKey}
+            />
+            <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: spacing.xs }]}>
+              Se guarda solo en el Keychain del móvil. Necesita Komga 1.20 o posterior.
+            </Text>
+          </View>
+        )}
 
         {error && (
           <Text style={[typography.footnote, { color: colors.danger, textAlign: 'center', marginBottom: spacing.md }]}>
@@ -158,6 +227,7 @@ export function LoginScreen({ onSuccess, editingServer, reason }: Props) {
         )}
 
         <TouchableOpacity accessibilityRole="button"
+          accessibilityLabel={loading ? 'Conectando' : 'Conectar'}
           style={[
             styles.button,
             { backgroundColor: colors.buttonPrimary, borderRadius: radii.md },

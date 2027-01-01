@@ -8,7 +8,7 @@ interface SavePageParams {
   mediaType: string;
   localPath?: string;
   remoteUrl?: string;
-  authHeader?: string;
+  headers?: Record<string, string>;
 }
 
 // Android < 10 necesita permiso de escritura para tocar la galería; desde
@@ -32,7 +32,7 @@ export async function savePageToGallery({
   mediaType,
   localPath,
   remoteUrl,
-  authHeader,
+  headers,
 }: SavePageParams): Promise<void> {
   await ensureGalleryPermission();
 
@@ -45,7 +45,7 @@ export async function savePageToGallery({
     const response = await RNBlobUtil.config({ fileCache: true, timeout: DOWNLOAD_TIMEOUT_MS }).fetch(
       'GET',
       remoteUrl,
-      authHeader ? { Authorization: authHeader } : {},
+      headers ?? {},
     );
     if (response.info().status !== 200) {
       throw new Error(`HTTP ${response.info().status}`);

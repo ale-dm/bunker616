@@ -77,7 +77,10 @@ export function visiblePageIndices(
  * Color de una página con caché en memoria y peticiones en curso compartidas:
  * repetir la misma página no vuelve a analizar la imagen.
  */
-export function requestPageColor(source: string, authorization = ''): Promise<string | null> {
+export function requestPageColor(
+  source: string,
+  headers: Record<string, string> = {},
+): Promise<string | null> {
   const cached = cachedColors.get(source);
   if (cached) {
     return Promise.resolve(cached);
@@ -86,7 +89,7 @@ export function requestPageColor(source: string, authorization = ''): Promise<st
   if (pending) {
     return pending;
   }
-  const task = getPageEdgeColor(source, authorization)
+  const task = getPageEdgeColor(source, headers)
     .then(color => {
       if (color && isHexColor(color)) {
         cachedColors.set(source, color);

@@ -134,14 +134,21 @@ class AppNativeModule(private val reactContext: ReactApplicationContext) :
 
   /**
    * Devuelve el color medio (#RRGGBB) de los bordes de una página (URL con
-   * Authorization o fichero local), o cadena vacía si no se puede leer. El
-   * bitmap se reduce con inSampleSize y todo corre fuera del hilo de UI.
+   * la cabecera de autenticación o fichero local), o cadena vacía si no se
+   * puede leer. El bitmap se reduce con inSampleSize y todo corre fuera del
+   * hilo de UI. Nunca registra la cabecera ni la dirección.
    */
   @ReactMethod
-  fun getPageEdgeColor(source: String, authorization: String, promise: Promise) {
+  fun getPageEdgeColor(
+      source: String,
+      headerName: String,
+      headerValue: String,
+      promise: Promise,
+  ) {
     imageExecutor.execute {
       try {
-        val bitmap = PageBitmap.loadReduced(source, authorization, 48, reactContext)
+        val bitmap =
+            PageBitmap.loadReduced(source, headerName, headerValue, 48, reactContext)
         if (bitmap == null) {
           promise.resolve("")
           return@execute
@@ -164,13 +171,19 @@ class AppNativeModule(private val reactContext: ReactApplicationContext) :
    * del hilo de UI; nunca registra la dirección ni la cabecera.
    */
   @ReactMethod
-  fun getPageMargins(source: String, authorization: String, promise: Promise) {
+  fun getPageMargins(
+      source: String,
+      headerName: String,
+      headerValue: String,
+      promise: Promise,
+  ) {
     imageExecutor.execute {
       try {
         val bitmap =
             PageBitmap.loadReduced(
                 source,
-                authorization,
+                headerName,
+                headerValue,
                 PageBitmap.MARGIN_ANALYSIS_SIDE,
                 reactContext,
             )

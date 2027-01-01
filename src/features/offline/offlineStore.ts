@@ -136,14 +136,14 @@ async function saveRecord(record: OfflineBookRecord) {
   });
 }
 
-async function fetchPageWithRetry(url: string, authHeader: string, destination: string) {
+async function fetchPageWithRetry(url: string, headers: Record<string, string>, destination: string) {
   let lastError: unknown;
   for (let attempt = 1; attempt <= PAGE_ATTEMPTS; attempt++) {
     try {
       const response = await RNBlobUtil.config({ path: destination, timeout: PAGE_TIMEOUT_MS }).fetch(
         'GET',
         url,
-        { Authorization: authHeader },
+        headers,
       );
       if (response.info().status !== 200) {
         throw new Error(`HTTP ${response.info().status}`);
@@ -159,7 +159,7 @@ async function fetchPageWithRetry(url: string, authHeader: string, destination: 
 
 interface DownloadParams {
   baseUrl: string;
-  authHeader: string;
+  headers: Record<string, string>;
   bookId: string;
   seriesId: string;
   serverId?: string;
@@ -194,7 +194,7 @@ export function downloadBook(params: DownloadParams): Promise<void> {
 
 async function runDownload({
   baseUrl,
-  authHeader,
+  headers,
   bookId,
   seriesId,
   serverId,
@@ -222,7 +222,7 @@ async function runDownload({
 
   try {
     for (const page of pages) {
-      await fetchPageWithRetry(bookPageUrl(baseUrl, bookId, page.number), authHeader, localPagePath(bookId, page));
+      await fetchPageWithRetry(bookPageUrl(baseUrl, bookId, page.number), headers, localPagePath(bookId, page));
       progressByBook.set(bookId, { done: page.number, total: pages.length });
       notify();
     }

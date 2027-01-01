@@ -1,6 +1,7 @@
 import type { CompositeScreenProps, NavigatorScreenParams } from '@react-navigation/native';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { ServerAuthType } from '@shared/types/komga';
 
 export type LibraryTabSection = 'biblioteca' | 'guias' | 'colecciones' | 'descargas';
 
@@ -26,7 +27,9 @@ export type RootStackParamList = {
   Author: { name: string };
   Reader: { bookId: string; title: string; seriesId: string; guide?: GuideContext };
   Search: undefined;
-  AddServer: { serverId?: string; baseUrl?: string; email?: string } | undefined;
+  AddServer:
+    | { serverId?: string; baseUrl?: string; email?: string; authType?: ServerAuthType }
+    | undefined;
   SettingsServers: undefined;
   SettingsReading: undefined;
   SettingsAppearance: undefined;

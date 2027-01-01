@@ -19,7 +19,7 @@ src/
     TabIcon.tsx         # iconos de la barra inferior, sin librerías externas
     types.ts            # tipos de params de cada navigator
   features/
-    auth/               # login, sesión multi-servidor, Keychain, bloqueo biométrico
+    auth/               # login (usuario/contraseña o clave de API), sesión multi-servidor, Keychain, bloqueo biométrico
     home/               # Inicio: tarjeta, seguir leyendo, novedades, guías, autor y recientes
     library/            # biblioteca, grid/lista, filtros, favoritos, listas, descargas
     guides/             # guías de lectura de Komga (listas de lectura)

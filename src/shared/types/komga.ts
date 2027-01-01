@@ -1,12 +1,31 @@
-export interface ServerCredentials {
+export type ServerAuthType = 'basic' | 'apiKey';
+
+interface ServerCredentialsBase {
   baseUrl: string;
+  // Correo que devuelve Komga al validar el perfil; sirve para mostrar y
+  // distinguir servidores con clave sin guardar datos sensibles fuera del
+  // Keychain. Los perfiles antiguos no lo tienen.
+  accountEmail?: string;
+}
+
+// Los perfiles guardados antes de #92 no traen `authType`: son de usuario y
+// contraseña y se siguen leyendo tal cual.
+export interface BasicServerCredentials extends ServerCredentialsBase {
+  authType?: 'basic';
   email: string;
   password: string;
 }
 
-export interface ServerProfile extends ServerCredentials {
-  id: string;
+export interface ApiKeyServerCredentials extends ServerCredentialsBase {
+  authType: 'apiKey';
+  apiKey: string;
 }
+
+export type ServerCredentials = BasicServerCredentials | ApiKeyServerCredentials;
+
+export type ServerProfile = ServerCredentials & {
+  id: string;
+};
 
 export interface Page<T> {
   content: T[];

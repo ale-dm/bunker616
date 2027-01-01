@@ -7,8 +7,8 @@ Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con Re
 ### Servidores y sesión
 
 - Varios servidores Komga: añadir, editar, cambiar el activo y quitar.
-- Login con URL + email + contraseña (auth HTTP Basic en cada petición).
-- Credenciales guardadas con `react-native-keychain` y bloqueo opcional con biometría.
+- Login con URL + email + contraseña (HTTP Basic) o solo URL + clave de API de Komga (`X-API-Key`, desde Komga 1.20); al editar se puede cambiar de una forma a otra sin conservar el secreto anterior.
+- Credenciales y claves guardadas solo con `react-native-keychain` (nunca en copias, cachés ni errores) y bloqueo opcional con biometría.
 - Detección de servidor caído y paso automático al modo sin conexión para leer solo lo descargado, con ajuste en Ajustes → Sin conexión; el modo activado a mano manda y no se desactiva solo.
 
 ### Inicio
@@ -138,7 +138,7 @@ La firma usa la keystore de debug incluida en el repo (`android/app/debug.keysto
 
 ## Notas sobre la API de Komga
 
-La app usa autenticación HTTP Basic en cada petición (no sesión/cookie), compatible con cualquier versión reciente de Komga sin necesidad de generar un API Key manualmente. Si tu servidor usa HTTP (no HTTPS) en tu red local, está habilitado el tráfico "cleartext" en Android para que funcione sin configuración adicional.
+La app manda la autenticación en cada petición (no usa sesión/cookie): con usuario y contraseña envía `Authorization: Basic`, y con clave de API envía `X-API-Key` (soportado por Komga desde la 1.20; la app no crea la clave a partir de la contraseña, se pega la que genera Komga). Si tu servidor usa HTTP (no HTTPS) en tu red local, está habilitado el tráfico "cleartext" en Android para que funcione sin configuración adicional.
 
 Si tu versión de Komga cambia algún endpoint (p. ej. `/api/v2/users/me`), ajusta `src/shared/api/komga.ts`.
 

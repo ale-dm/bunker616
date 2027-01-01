@@ -8,7 +8,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useAuth } from '@features/auth/AuthContext';
-import { getAuthHeader } from '@shared/api/client';
+import { getAuthHeaders } from '@shared/api/client';
 import { useTheme } from '@shared/theme';
 import { isCoverCached, markCoverCached, shouldFadeCover } from './coverLoadCache';
 
@@ -65,7 +65,7 @@ export function CoverImage({ uri, style }: Props) {
           key={uri}
           uri={uri}
           style={style}
-          headers={{ Authorization: getAuthHeader(credentials) }}
+          headers={getAuthHeaders(credentials)}
         />
       )}
     </View>

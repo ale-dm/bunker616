@@ -3,6 +3,7 @@ import { Alert, Text, TouchableOpacity, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@navigation/types';
 import { useAuth } from '@features/auth/AuthContext';
+import { getServerAccountLabel } from '@features/auth/credentials';
 import { useTheme } from '@shared/theme';
 import { ActionRow, SettingsCard, SettingsPage, SettingsRow, SectionLabel } from './components/SettingsUI';
 
@@ -32,7 +33,7 @@ export function ServersScreen({ navigation }: Props) {
                   {server.baseUrl}
                 </Text>
                 <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: 2 }]} numberOfLines={1}>
-                  {server.email}
+                  {getServerAccountLabel(server)}
                   {isActive ? ' · Activo' : ''}
                 </Text>
               </View>
@@ -42,7 +43,11 @@ export function ServersScreen({ navigation }: Props) {
                   navigation.navigate('AddServer', {
                     serverId: server.id,
                     baseUrl: server.baseUrl,
-                    email: server.email,
+                    email:
+                      server.authType === 'apiKey'
+                        ? server.accountEmail ?? ''
+                        : server.email,
+                    authType: server.authType ?? 'basic',
                   })
                 }
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
