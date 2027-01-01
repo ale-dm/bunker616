@@ -1,8 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
-  FlatList,
+    FlatList,
   RefreshControl,
   Share,
   StyleSheet,
@@ -53,6 +52,7 @@ import {
   FichaTabs,
   MenuSheet,
   ScreenBackground,
+  showAlert,
 } from '@shared/components';
 import { useTheme } from '@shared/theme';
 import { Book, ReadList } from '@shared/types/komga';
@@ -410,7 +410,7 @@ export function SeriesScreen({ route, navigation }: Props) {
         setCoverVersion(v => v + 1);
       }
     } catch (error) {
-      Alert.alert(
+      showAlert(
         'No se pudo cambiar la portada',
         error instanceof Error ? error.message : 'Error desconocido',
       );
@@ -458,7 +458,7 @@ export function SeriesScreen({ route, navigation }: Props) {
         completed,
       });
     } catch (error) {
-      Alert.alert(
+      showAlert(
         'No se pudo actualizar',
         error instanceof Error ? error.message : 'Revisa la conexión.',
       );
@@ -509,7 +509,7 @@ export function SeriesScreen({ route, navigation }: Props) {
         setSeriesDownload({ done: index + 1, total: pending.length });
       }
     } catch (error) {
-      Alert.alert(
+      showAlert(
         'Descarga fallida',
         error instanceof Error
           ? error.message
@@ -542,7 +542,7 @@ export function SeriesScreen({ route, navigation }: Props) {
       await queryClient.invalidateQueries({ queryKey: booksQueryKey });
       await queryClient.invalidateQueries({ queryKey: ['series', seriesId] });
     } catch (error) {
-      Alert.alert(
+      showAlert(
         'No se pudo actualizar',
         error instanceof Error ? error.message : 'Revisa la conexión.',
       );
@@ -553,7 +553,7 @@ export function SeriesScreen({ route, navigation }: Props) {
   };
 
   const confirmMarkWholeSeries = (completed: boolean) => {
-    Alert.alert(
+    showAlert(
       completed ? 'Marcar serie como leída' : 'Marcar serie como no leída',
       completed ? '¿Marcar todos los cómics como leídos?' : '¿Quitar el progreso de todos los cómics?',
       [

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@navigation/types';
 import {
@@ -18,7 +18,7 @@ import {
 import { getNewIssueAlertsEnabled, setNewIssueAlertsEnabled } from '@features/notifications/newIssueAlerts';
 import { getReadStats, getSessionStats, ReadStats, SessionStats } from '@features/history/readingLog';
 import { requestNotificationPermission } from '@shared/native/appNative';
-import { SegmentedControl } from '@shared/components';
+import { SegmentedControl, showAlert } from '@shared/components';
 import { useTheme } from '@shared/theme';
 import { SettingsCard, SettingsPage, SettingsRow, SectionLabel, SwitchRow } from './components/SettingsUI';
 
@@ -87,7 +87,7 @@ export function ReadingSettingsScreen({ navigation }: Props) {
         value={newIssueAlerts}
         onValueChange={async value => {
           if (value && !(await requestNotificationPermission())) {
-            Alert.alert(
+            showAlert(
               'Sin permiso',
               'Activa las notificaciones de Bunker616 en los ajustes de Android para recibir avisos.',
             );

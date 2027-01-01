@@ -9,8 +9,7 @@ import { loadCustomCovers } from '@features/library/coverStore';
 import { loadCustomPersonCovers } from '@features/people/peopleCoverStore';
 import { reportQueryResult } from '@features/network/serverStatus';
 import { ServerStatusWatcher } from '@features/network/ServerStatusWatcher';
-import { OfflineBanner } from '@shared/components';
-import { ErrorBoundary } from '@shared/components';
+import { AlertDialogHost, ErrorBoundary, OfflineBanner } from '@shared/components';
 
 const queryClient = new QueryClient({
   queryCache: new QueryCache({
@@ -45,6 +44,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
               <ServerStatusWatcher />
             </AuthProvider>
             <OfflineBanner />
+            <AlertDialogHost />
           </QueryClientProvider>
         </ThemeProvider>
       </SafeAreaProvider>

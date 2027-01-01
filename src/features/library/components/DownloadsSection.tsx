@@ -1,11 +1,11 @@
 import React from 'react';
-import { Alert, FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@navigation/types';
 import { deleteOfflineBook, formatBytes, OfflineBookRecord } from '@features/offline/offlineStore';
 import { useOfflineRecords } from '@features/offline/useOfflineBook';
-import { EmptyState } from '@shared/components';
+import { EmptyState, showAlert } from '@shared/components';
 import { useTheme } from '@shared/theme';
 
 export function DownloadsSection() {
@@ -22,7 +22,7 @@ export function DownloadsSection() {
   };
 
   const confirmDelete = (bookId: string, title: string) => {
-    Alert.alert('Borrar descarga', `¿Quitar "${title}" del móvil?`, [
+    showAlert('Borrar descarga', `¿Quitar "${title}" del móvil?`, [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Borrar', style: 'destructive', onPress: () => deleteOfflineBook(bookId) },
     ]);

@@ -1,6 +1,11 @@
 import React from 'react';
-import { Alert, StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
+
+jest.mock('../src/shared/components/AlertDialog', () => {
+  const actual = jest.requireActual('../src/shared/components/AlertDialog');
+  return { ...actual, showAlert: jest.fn() };
+});
 
 const mockGetImageCacheBytes = jest.fn();
 const mockClearImageCache = jest.fn();
@@ -34,10 +39,12 @@ jest.mock('../src/shared/components', () => {
   const mockReact = require('react');
   const { View } = require('react-native');
   const { PillButton } = require('../src/shared/components/PillButton');
+  const { showAlert } = require('../src/shared/components/AlertDialog');
   return {
     ScreenBackground: ({ children }: { children?: React.ReactNode }) =>
       mockReact.createElement(View, null, children),
     PillButton,
+    showAlert,
   };
 });
 
@@ -132,7 +139,7 @@ function confirmButtons(index = -1) {
   return { title: call[0], message: call[1], buttons: call[2] };
 }
 
-const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+const alertSpy = require('../src/shared/components/AlertDialog').showAlert as jest.Mock;
 
 beforeEach(() => {
   mockImageCacheAvailable = true;
@@ -146,7 +153,7 @@ beforeEach(() => {
 });
 
 afterAll(() => {
-  alertSpy.mockRestore();
+  alertSpy.mockReset();
 });
 
 describe('caché de imágenes en Ajustes', () => {

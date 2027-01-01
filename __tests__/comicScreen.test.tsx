@@ -1,6 +1,11 @@
 import React from 'react';
-import { Alert, Share, Text } from 'react-native';
+import { Share, Text } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
+
+jest.mock('../src/shared/components/AlertDialog', () => {
+  const actual = jest.requireActual('../src/shared/components/AlertDialog');
+  return { ...actual, showAlert: jest.fn() };
+});
 
 const mockThemeState = { dark: true };
 const mockQueries: Record<string, any> = {};
@@ -179,7 +184,7 @@ async function renderComic(params: { bookId: string; title?: string; guide?: { r
 }
 
 describe('ComicScreen', () => {
-  const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  const alertSpy = require('../src/shared/components/AlertDialog').showAlert as jest.Mock;
 
   beforeEach(() => {
     mockThemeState.dark = true;
@@ -212,7 +217,7 @@ describe('ComicScreen', () => {
   });
 
   afterAll(() => {
-    alertSpy.mockRestore();
+    alertSpy.mockReset();
   });
 
   it('muestra cabecera, historia antes que la edición, sinopsis desplegable y abre el lector con la guía', async () => {

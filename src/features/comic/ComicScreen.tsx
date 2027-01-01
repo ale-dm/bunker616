@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
-  PanResponder,
+    PanResponder,
   ScrollView,
   Share,
   StyleSheet,
@@ -36,6 +35,7 @@ import {
   FichaTabs,
   MenuSheet,
   ScreenBackground,
+  showAlert,
 } from '@shared/components';
 import { useTheme } from '@shared/theme';
 import { Book, ReadList } from '@shared/types/komga';
@@ -337,7 +337,7 @@ export function ComicScreen({ route, navigation }: Props) {
         pages,
       });
     } catch (error) {
-      Alert.alert(
+      showAlert(
         'No se pudo descargar',
         error instanceof Error ? error.message : 'Revisa la conexión e inténtalo de nuevo.',
       );
@@ -347,14 +347,14 @@ export function ComicScreen({ route, navigation }: Props) {
   };
 
   const removeDownload = () => {
-    Alert.alert('Borrar descarga', `¿Quitar "${title}" del móvil?`, [
+    showAlert('Borrar descarga', `¿Quitar "${title}" del móvil?`, [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Borrar',
         style: 'destructive',
         onPress: async () => {
           await deleteOfflineBook(bookId).catch(error => {
-            Alert.alert(
+            showAlert(
               'No se pudo borrar',
               error instanceof Error ? error.message : 'Inténtalo de nuevo.',
             );

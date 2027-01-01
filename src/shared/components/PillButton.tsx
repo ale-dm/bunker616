@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { useTheme } from '@shared/theme';
 
-export type PillButtonVariant = 'primary' | 'contrast' | 'secondary';
+export type PillButtonVariant = 'primary' | 'contrast' | 'secondary' | 'danger';
 
 interface Props {
   label: string;
@@ -43,9 +43,11 @@ export function PillButton({
       ? colors.buttonPrimary
       : variant === 'contrast'
         ? colors.buttonContrast
-        : colors.buttonSecondary;
+        : variant === 'danger'
+          ? colors.danger
+          : colors.buttonSecondary;
   const textColor =
-    variant === 'primary'
+    variant === 'primary' || variant === 'danger'
       ? colors.buttonPrimaryText
       : variant === 'contrast'
         ? colors.buttonContrastText

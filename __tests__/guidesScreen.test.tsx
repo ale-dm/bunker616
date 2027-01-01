@@ -1,6 +1,11 @@
 import React from 'react';
-import { ActivityIndicator, Alert, FlatList, Text } from 'react-native';
+import { ActivityIndicator, FlatList, Text } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
+
+jest.mock('../src/shared/components/AlertDialog', () => {
+  const actual = jest.requireActual('../src/shared/components/AlertDialog');
+  return { ...actual, showAlert: jest.fn() };
+});
 
 const mockThemeState = { dark: true };
 const mockGuidesState: any = {
@@ -204,7 +209,7 @@ describe('GuideScreen', () => {
   const navigate = jest.fn();
   const goBack = jest.fn();
   const refetch = jest.fn();
-  const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  const alertSpy = require('../src/shared/components/AlertDialog').showAlert as jest.Mock;
 
   const book = (
     id: string,
@@ -260,7 +265,7 @@ describe('GuideScreen', () => {
   });
 
   afterAll(() => {
-    alertSpy.mockRestore();
+    alertSpy.mockReset();
   });
 
   it('muestra cabecera, progreso, primer sin leer y los leídos recogidos arriba', () => {

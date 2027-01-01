@@ -1,10 +1,10 @@
 import React from 'react';
-import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@navigation/types';
 import { useAuth } from '@features/auth/AuthContext';
 import { getServerAccountLabel } from '@features/auth/credentials';
-import { PillButton } from '@shared/components';
+import { PillButton, showAlert } from '@shared/components';
 import { useTheme } from '@shared/theme';
 import { ActionRow, SettingsCard, SettingsPage, SettingsRow, SectionLabel } from './components/SettingsUI';
 
@@ -15,7 +15,7 @@ export function ServersScreen({ navigation }: Props) {
   const { colors, spacing, typography } = useTheme();
 
   const confirmRemove = (id: string, baseUrl: string) => {
-    Alert.alert('Quitar servidor', `¿Seguro que quieres quitar ${baseUrl}?`, [
+    showAlert('Quitar servidor', `¿Seguro que quieres quitar ${baseUrl}?`, [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Quitar', style: 'destructive', onPress: () => removeServer(id) },
     ]);

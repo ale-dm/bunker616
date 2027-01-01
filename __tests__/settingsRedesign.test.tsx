@@ -1,6 +1,11 @@
 import React from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
+
+jest.mock('../src/shared/components/AlertDialog', () => {
+  const actual = jest.requireActual('../src/shared/components/AlertDialog');
+  return { ...actual, showAlert: jest.fn() };
+});
 
 const mockThemeState = { dark: true };
 const mockGoBack = jest.fn();
@@ -92,7 +97,7 @@ function hasBackground(tree: renderer.ReactTestRenderer, color: string) {
     });
 }
 
-const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+const alertSpy = require('../src/shared/components/AlertDialog').showAlert as jest.Mock;
 
 beforeEach(() => {
   mockThemeState.dark = true;
@@ -107,7 +112,7 @@ beforeEach(() => {
 });
 
 afterAll(() => {
-  alertSpy.mockRestore();
+  alertSpy.mockReset();
 });
 
 describe('Ajustes con el aspecto nuevo', () => {

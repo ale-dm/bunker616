@@ -1,8 +1,7 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
-  FlatList,
+    FlatList,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -37,6 +36,7 @@ import {
   MenuSheet,
   ScreenBackground,
   SectionTitle,
+  showAlert,
 } from '@shared/components';
 import { useTheme } from '@shared/theme';
 import { Book, Page, ReadList, Series } from '@shared/types/komga';
@@ -356,7 +356,7 @@ export function EntityScreen({ kind, name, entityKind, navigation }: EntityScree
         setCoverVersion(v => v + 1);
       }
     } catch (error) {
-      Alert.alert(
+      showAlert(
         'No se pudo cambiar la imagen',
         error instanceof Error ? error.message : 'Error desconocido',
       );

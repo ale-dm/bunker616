@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@navigation/types';
 import { deleteOfflineBook, formatBytes } from '@features/offline/offlineStore';
@@ -23,6 +23,7 @@ import {
   getImageCacheBytes,
   isImageCacheAvailable,
 } from '@shared/native/appNative';
+import { showAlert } from '@shared/components';
 import { useTheme } from '@shared/theme';
 import { SettingsCard, SettingsPage, SettingsRow, SectionLabel, SwitchRow } from './components/SettingsUI';
 
@@ -107,7 +108,7 @@ export function OfflineSettingsScreen({ navigation }: Props) {
       }
     } catch {
       if (mountedRef.current) {
-        Alert.alert(
+        showAlert(
           'No se pudo borrar',
           'No se pudo borrar la caché de imágenes. Inténtalo de nuevo.',
         );
@@ -130,7 +131,7 @@ export function OfflineSettingsScreen({ navigation }: Props) {
       return;
     }
     confirmingCacheClearRef.current = true;
-    Alert.alert(
+    showAlert(
       'Borrar caché de imágenes',
       'Se borrarán las portadas y miniaturas guardadas. Sin conexión no volverán a verse hasta tener conexión. Las descargas para leer sin conexión no se tocan.',
       [
@@ -183,7 +184,7 @@ export function OfflineSettingsScreen({ navigation }: Props) {
   };
 
   const confirmDelete = (bookId: string, title: string) => {
-    Alert.alert('Borrar descarga', `¿Quitar "${title}" del almacenamiento del móvil?`, [
+    showAlert('Borrar descarga', `¿Quitar "${title}" del almacenamiento del móvil?`, [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Borrar', style: 'destructive', onPress: () => deleteOfflineBook(bookId) },
     ]);
