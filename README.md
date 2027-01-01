@@ -75,7 +75,7 @@ Lector de cómics/manga para servidores [Komga](https://komga.org), hecho con Re
 - Tema del sistema, claro u oscuro y dirección de lectura por defecto.
 - Estadísticas: páginas hoy, racha, últimos 7 días y sesiones de lectura.
 - Exportar e importar copia de seguridad de ajustes, marcadores, favoritos, listas, notas e imágenes elegidas de personajes y autores.
-- Gestión de descargas, descarga automática (cuántos números y solo wifi), cambio automático al modo sin conexión, caché de precarga y servidores.
+- Gestión de descargas, descarga automática (cuántos números y solo wifi), cambio automático al modo sin conexión, caché de imágenes (cuánto ocupa y borrarla con confirmación sin tocar las descargas), caché de precarga y servidores.
 
 ## Stack
 

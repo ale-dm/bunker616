@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@navigation/types';
@@ -18,10 +18,17 @@ import {
   setAutoDownloadWifiOnly,
 } from '@features/offline/autoDownloadPrefs';
 import { useOfflineRecords } from '@features/offline/useOfflineBook';
+import {
+  clearImageCache,
+  getImageCacheBytes,
+  isImageCacheAvailable,
+} from '@shared/native/appNative';
 import { useTheme } from '@shared/theme';
 import { SettingsCard, SettingsPage, SettingsRow, SectionLabel, SwitchRow } from './components/SettingsUI';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SettingsOffline'>;
+
+type ImageCacheState = 'unavailable' | 'loading' | 'ready' | 'error';
 
 export function OfflineSettingsScreen({ navigation }: Props) {
   const { colors, spacing, typography } = useTheme();
@@ -29,6 +36,14 @@ export function OfflineSettingsScreen({ navigation }: Props) {
   const [autoOffline, setAutoOfflineState] = useState(true);
   const [autoCount, setAutoCount] = useState(3);
   const [wifiOnly, setWifiOnly] = useState(true);
+  const [imageCacheState, setImageCacheState] = useState<ImageCacheState>(() =>
+    isImageCacheAvailable() ? 'loading' : 'unavailable',
+  );
+  const [imageCacheBytes, setImageCacheBytes] = useState(0);
+  const [clearingImageCache, setClearingImageCache] = useState(false);
+  const mountedRef = useRef(true);
+  const confirmingCacheClearRef = useRef(false);
+  const clearingCacheRef = useRef(false);
   const records = useOfflineRecords();
   const bytes = records.reduce((sum, record) => sum + record.bytes, 0);
 
@@ -38,6 +53,113 @@ export function OfflineSettingsScreen({ navigation }: Props) {
     getAutoDownloadCount().then(setAutoCount);
     getAutoDownloadWifiOnly().then(setWifiOnly);
   }, []);
+
+  const refreshImageCache = useCallback(() => {
+    if (!isImageCacheAvailable()) {
+      setImageCacheState('unavailable');
+      return;
+    }
+    setImageCacheState('loading');
+    getImageCacheBytes()
+      .then(next => {
+        if (!mountedRef.current) {
+          return;
+        }
+        if (next === null) {
+          setImageCacheState('unavailable');
+          return;
+        }
+        setImageCacheBytes(next);
+        setImageCacheState('ready');
+      })
+      .catch(() => {
+        if (mountedRef.current) {
+          setImageCacheState('error');
+        }
+      });
+  }, []);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    refreshImageCache();
+    return () => {
+      mountedRef.current = false;
+    };
+  }, [refreshImageCache]);
+
+  const runClearImageCache = async () => {
+    if (clearingCacheRef.current) {
+      return;
+    }
+    clearingCacheRef.current = true;
+    confirmingCacheClearRef.current = false;
+    setClearingImageCache(true);
+    try {
+      const remaining = await clearImageCache();
+      if (!mountedRef.current) {
+        return;
+      }
+      if (remaining === null) {
+        setImageCacheState('unavailable');
+      } else {
+        setImageCacheBytes(remaining);
+        setImageCacheState('ready');
+      }
+    } catch {
+      if (mountedRef.current) {
+        Alert.alert(
+          'No se pudo borrar',
+          'No se pudo borrar la caché de imágenes. Inténtalo de nuevo.',
+        );
+      }
+    } finally {
+      clearingCacheRef.current = false;
+      if (mountedRef.current) {
+        setClearingImageCache(false);
+      }
+    }
+  };
+
+  const confirmClearImageCache = () => {
+    if (
+      confirmingCacheClearRef.current ||
+      clearingCacheRef.current ||
+      imageCacheState !== 'ready' ||
+      imageCacheBytes <= 0
+    ) {
+      return;
+    }
+    confirmingCacheClearRef.current = true;
+    Alert.alert(
+      'Borrar caché de imágenes',
+      'Se borrarán las portadas y miniaturas guardadas. Sin conexión no volverán a verse hasta tener conexión. Las descargas para leer sin conexión no se tocan.',
+      [
+        {
+          text: 'Cancelar',
+          style: 'cancel',
+          onPress: () => {
+            confirmingCacheClearRef.current = false;
+          },
+        },
+        {
+          text: 'Borrar',
+          style: 'destructive',
+          onPress: () => {
+            runClearImageCache();
+          },
+        },
+      ],
+      {
+        cancelable: true,
+        onDismiss: () => {
+          confirmingCacheClearRef.current = false;
+        },
+      },
+    );
+  };
+
+  const canClearImageCache =
+    imageCacheState === 'ready' && imageCacheBytes > 0 && !clearingImageCache;
 
   const changeAutoCount = (delta: number) => {
     const next = Math.min(MAX_AUTO_DOWNLOAD_COUNT, Math.max(MIN_AUTO_DOWNLOAD_COUNT, autoCount + delta));
@@ -168,6 +290,59 @@ export function OfflineSettingsScreen({ navigation }: Props) {
           ))
         )}
       </SettingsCard>
+
+      {imageCacheState !== 'unavailable' && (
+        <>
+          <SectionLabel>CACHÉ DE IMÁGENES</SectionLabel>
+          <SettingsCard>
+            <SettingsRow>
+              {imageCacheState === 'error' ? (
+                <>
+                  <Text style={[typography.body, styles.cacheLabel, { color: colors.label }]}>
+                    No se pudo calcular el tamaño de la caché de imágenes.
+                  </Text>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Reintentar cálculo de la caché de imágenes"
+                    onPress={refreshImageCache}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                    <Text style={[typography.body, { color: colors.textHighlight }]}>Reintentar</Text>
+                  </TouchableOpacity>
+                </>
+              ) : (
+                <>
+                  <Text style={[typography.body, styles.cacheLabel, { color: colors.label }]}>
+                    {imageCacheState === 'loading'
+                      ? 'Imágenes en caché · Calculando…'
+                      : `Imágenes en caché · ${
+                          clearingImageCache ? 'Borrando…' : formatBytes(imageCacheBytes)
+                        }`}
+                  </Text>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Borrar caché de imágenes"
+                    accessibilityState={{ disabled: !canClearImageCache }}
+                    disabled={!canClearImageCache}
+                    onPress={confirmClearImageCache}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                    <Text
+                      style={[
+                        typography.body,
+                        { color: canClearImageCache ? colors.danger : colors.tertiaryLabel },
+                      ]}>
+                      Borrar
+                    </Text>
+                  </TouchableOpacity>
+                </>
+              )}
+            </SettingsRow>
+          </SettingsCard>
+          <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.sm }]}>
+            Se volverán a descargar al usarlas; sin conexión no se verán hasta recuperar la conexión.
+            Las descargas para leer sin conexión no se tocan.
+          </Text>
+        </>
+      )}
     </SettingsPage>
   );
 }
@@ -175,4 +350,5 @@ export function OfflineSettingsScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   autoLabel: { flex: 1, marginRight: 8 },
   autoCount: { minWidth: 20, textAlign: 'center' },
+  cacheLabel: { flex: 1, marginRight: 8 },
 });

@@ -16,6 +16,8 @@ interface AppNativeModule {
   isUnmeteredNetwork(): Promise<boolean>;
   getPageEdgeColor(source: string, authorization: string): Promise<string>;
   getPageMargins(source: string, authorization: string): Promise<PageMargins | null>;
+  getImageCacheBytes(): Promise<number>;
+  clearImageCache(): Promise<number>;
 }
 
 // Solo existe en Android; en otras plataformas (o si el módulo no se ha
@@ -114,6 +116,40 @@ export async function getPageMargins(
     throw new Error('invalid page margins');
   }
   return { left, top, right, bottom };
+}
+
+// La caché de imágenes solo se puede gestionar con el módulo nativo de Android.
+export function isImageCacheAvailable(): boolean {
+  return !!(native?.getImageCacheBytes && native?.clearImageCache);
+}
+
+function parseImageCacheBytes(bytes: unknown): number {
+  if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes < 0) {
+    throw new Error('invalid image cache size');
+  }
+  return bytes;
+}
+
+/**
+ * Bytes que ocupan las imágenes en la caché de disco del móvil. Devuelve null
+ * si no hay módulo nativo (iOS o módulo ausente); si falla, propaga el error.
+ */
+export async function getImageCacheBytes(): Promise<number | null> {
+  if (!native?.getImageCacheBytes) {
+    return null;
+  }
+  return parseImageCacheBytes(await native.getImageCacheBytes());
+}
+
+/**
+ * Borra la caché de imágenes y devuelve los bytes que quedan. Devuelve null
+ * si no hay módulo nativo; si falla, propaga el error. No toca las descargas.
+ */
+export async function clearImageCache(): Promise<number | null> {
+  if (!native?.clearImageCache) {
+    return null;
+  }
+  return parseImageCacheBytes(await native.clearImageCache());
 }
 
 /**
