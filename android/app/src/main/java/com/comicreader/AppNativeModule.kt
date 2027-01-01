@@ -19,6 +19,8 @@ import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
+import java.io.File
+import java.io.IOException
 import java.util.concurrent.Executors
 
 /**
@@ -201,17 +203,16 @@ class AppNativeModule(private val reactContext: ReactApplicationContext) :
 
   /**
    * Tamaño en bytes de la caché de disco de imágenes de Fresco, la que usa el
-   * componente Image. Es la misma cifra que borra clearImageCache. Si Fresco
-   * aún no está inicializado la caché está vacía; nunca devuelve una cifra
-   * inventada.
+   * componente Image y vive en cacheDir/image_cache (la configuración por
+   * defecto de Fresco; React Native 0.87 no la cambia). Se suman los ficheros
+   * de esa carpeta porque FileCache.getSize() devuelve -1 antes de calcular el
+   * tamaño y después de clearAll() (cacheStats.reset()).
    */
   @ReactMethod
   fun getImageCacheBytes(promise: Promise) {
     cacheExecutor.execute {
       try {
-        val factory = ImagePipelineFactory.getInstanceOrNull()
-        val bytes = factory?.getMainFileCache()?.getSize() ?: 0L
-        promise.resolve(bytes.toDouble())
+        promise.resolve(directoryBytes(imageCacheDirectory()).toDouble())
       } catch (error: Exception) {
         promise.reject("image_cache_size_failed", "No se pudo calcular la caché de imágenes")
       }
@@ -220,27 +221,56 @@ class AppNativeModule(private val reactContext: ReactApplicationContext) :
 
   /**
    * Borra la caché de disco y memoria de imágenes de Fresco y resuelve con los
-   * bytes que quedan en disco. Las descargas, las portadas elegidas y el resto
-   * de ficheros de la app no se tocan.
+   * bytes que quedan en disco. Si Fresco aún no está inicializado, borra los
+   * ficheros de la carpeta directamente. Las descargas, las portadas elegidas
+   * y el resto de ficheros de la app no se tocan.
    */
   @ReactMethod
   fun clearImageCache(promise: Promise) {
     cacheExecutor.execute {
       try {
+        val directory = imageCacheDirectory()
         val factory = ImagePipelineFactory.getInstanceOrNull()
-        if (factory == null) {
-          promise.resolve(0.0)
-          return@execute
+        if (factory != null) {
+          factory.getImagePipeline().clearMemoryCaches()
+          // clearAll() de DiskStorageCache borra el contenido de la carpeta
+          // en este mismo hilo y limpia su índice; su getSize() queda en -1.
+          factory.getMainFileCache().clearAll()
+        } else {
+          deleteDirectoryContents(directory)
         }
-        val cache = factory.getMainFileCache()
-        // clearAll() borra de disco en este mismo hilo; clearCaches() de
-        // ImagePipeline programa el borrado en otro hilo y getSize() aún
-        // devolvería la cifra anterior.
-        cache.clearAll()
-        factory.getImagePipeline().clearMemoryCaches()
-        promise.resolve(cache.getSize().toDouble())
+        promise.resolve(directoryBytes(directory).toDouble())
       } catch (error: Exception) {
         promise.reject("image_cache_clear_failed", "No se pudo borrar la caché de imágenes")
+      }
+    }
+  }
+
+  private fun imageCacheDirectory(): File = File(reactContext.cacheDir, IMAGE_CACHE_DIR_NAME)
+
+  private fun directoryBytes(directory: File): Long {
+    if (!directory.isDirectory) {
+      return 0L
+    }
+    var total = 0L
+    val children = directory.listFiles() ?: throw IOException("No se pudo leer la caché de imágenes")
+    for (child in children) {
+      total += if (child.isDirectory) directoryBytes(child) else child.length()
+    }
+    return total.coerceAtLeast(0L)
+  }
+
+  private fun deleteDirectoryContents(directory: File) {
+    if (!directory.isDirectory) {
+      return
+    }
+    val children = directory.listFiles() ?: throw IOException("No se pudo leer la caché de imágenes")
+    for (child in children) {
+      if (child.isDirectory) {
+        deleteDirectoryContents(child)
+      }
+      if (child.exists() && !child.delete()) {
+        throw IOException("No se pudo borrar la caché de imágenes")
       }
     }
   }
@@ -248,6 +278,7 @@ class AppNativeModule(private val reactContext: ReactApplicationContext) :
   companion object {
     const val NAME = "AppNative"
     private const val CHANNEL_ID = "new-issues"
+    private const val IMAGE_CACHE_DIR_NAME = "image_cache"
 
     @Volatile
     var volumeKeysEnabled = false
