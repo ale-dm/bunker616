@@ -103,20 +103,20 @@ export function ReadingSettingsScreen({ navigation }: Props) {
           <SectionLabel>ESTADÍSTICAS</SectionLabel>
           <SettingsCard>
             <SettingsRow>
-              <Text style={[typography.body, { color: colors.label }]}>Páginas hoy</Text>
-              <Text style={[typography.bodyStrong, { color: colors.label }]}>{readStats.today}</Text>
+              <Text style={[typography.body, { color: colors.text }]}>Páginas hoy</Text>
+              <Text style={[typography.bodyStrong, { color: colors.text }]}>{readStats.today}</Text>
             </SettingsRow>
             <SettingsRow>
-              <Text style={[typography.body, { color: colors.label, marginTop: spacing.xs }]}>Racha</Text>
-              <Text style={[typography.bodyStrong, { color: colors.label, marginTop: spacing.xs }]}>
+              <Text style={[typography.body, { color: colors.text }]}>Racha</Text>
+              <Text style={[typography.bodyStrong, { color: colors.text }]}>
                 {readStats.streak} {readStats.streak === 1 ? 'día' : 'días'}
               </Text>
             </SettingsRow>
-            <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: spacing.xs }]}>
+            <Text style={[typography.meta, { color: colors.textSecondary, marginTop: spacing.xs }]}>
               Últimos 7 días: {readStats.last7Days.join(' · ')} páginas
             </Text>
             {sessionStats && (
-              <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: spacing.xs }]}>
+              <Text style={[typography.meta, { color: colors.textSecondary, marginTop: spacing.xs }]}>
                 {sessionStats.sessions} {sessionStats.sessions === 1 ? 'sesión' : 'sesiones'} ·{' '}
                 {sessionStats.totalMinutes} min · {sessionStats.rereadBooks}{' '}
                 {sessionStats.rereadBooks === 1 ? 'número releído' : 'números releídos'}

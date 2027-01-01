@@ -15,8 +15,8 @@ export function OfflineBanner() {
     <View
       pointerEvents="none"
       accessibilityLiveRegion="polite"
-      style={[styles.banner, { paddingTop: insets.top + 2, backgroundColor: colors.progress }]}>
-      <Text style={[typography.captionStrong, { color: colors.buttonContrastText, textAlign: 'center' }]}>
+      style={[styles.banner, { paddingTop: insets.top + 2, backgroundColor: colors.buttonPrimary }]}>
+      <Text style={[typography.captionStrong, { color: colors.buttonPrimaryText, textAlign: 'center' }]}>
         Sin conexión con el servidor · mostrando lo guardado
       </Text>
     </View>

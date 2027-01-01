@@ -118,14 +118,14 @@ export function SeriesDetails({
           onChangeText={onChangeNote}
           onBlur={onBlurNote}
           placeholder="Escribe una nota sobre esta serie…"
-          placeholderTextColor={colors.tertiaryLabel}
+          placeholderTextColor={colors.textSecondary}
           style={[
             typography.body,
             styles.noteInput,
             {
-              backgroundColor: colors.secondaryBackground,
+              backgroundColor: colors.buttonSecondary,
               borderRadius: radii.md,
-              color: colors.label,
+              color: colors.text,
               marginTop: spacing.xs,
             },
           ]}

@@ -11,8 +11,7 @@ export const fontFamilies = {
   logo: 'Anton-Regular',
 } as const;
 
-// Escala de la referencia (docs/diseno/REDISENO.md). Los nombres de las
-// pantallas actuales se conservan como alias hasta #123.
+// Escala de la referencia (docs/diseno/REDISENO.md).
 export const typography: Record<string, TextStyle> = {
   screenTitle: { fontFamily: fontFamilies.semibold, fontSize: 28 },
   seriesTitle: { fontFamily: fontFamilies.semibold, fontSize: 24 },
@@ -28,11 +27,4 @@ export const typography: Record<string, TextStyle> = {
   caption: { fontFamily: fontFamilies.medium, fontSize: 11 },
   captionStrong: { fontFamily: fontFamilies.semibold, fontSize: 11 },
   logo: { fontFamily: fontFamilies.logo, fontSize: 40 },
-  // Nombres anteriores
-  largeTitle: { fontFamily: fontFamilies.semibold, fontSize: 28 },
-  title: { fontFamily: fontFamilies.semibold, fontSize: 24 },
-  titleRegular: { fontFamily: fontFamilies.regular, fontSize: 24 },
-  headline: { fontFamily: fontFamilies.semibold, fontSize: 19 },
-  subhead: { fontFamily: fontFamilies.regular, fontSize: 15 },
-  footnote: { fontFamily: fontFamilies.regular, fontSize: 13 },
 };

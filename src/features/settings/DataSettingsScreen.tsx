@@ -70,7 +70,7 @@ export function DataSettingsScreen({ navigation }: Props) {
       <SectionLabel>CACHÉ</SectionLabel>
       <SettingsCard>
         <SettingsRow>
-          <Text style={[typography.body, { color: colors.label, flex: 1, marginRight: spacing.sm }]}>
+          <Text style={[typography.body, { color: colors.text, flex: 1, marginRight: spacing.sm }]}>
             Páginas precargadas · {formatBytes(prefetchBytes)}
           </Text>
           <TouchableOpacity
@@ -80,7 +80,7 @@ export function DataSettingsScreen({ navigation }: Props) {
               await clearPrefetchCache();
               refreshPrefetchBytes();
             }}>
-            <Text style={[typography.body, { color: colors.danger }]}>Borrar</Text>
+            <Text style={[typography.bodyStrong, { color: colors.danger }]}>Borrar</Text>
           </TouchableOpacity>
         </SettingsRow>
       </SettingsCard>

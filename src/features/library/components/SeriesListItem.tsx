@@ -44,23 +44,23 @@ export function SeriesListItem({ series, onPress }: Props) {
       style={[styles.row, { paddingVertical: spacing.sm }]}
       onPress={onPress}
       activeOpacity={0.7}>
-      <View style={[styles.coverWrapper, { borderRadius: radii.sm, backgroundColor: colors.tertiaryBackground }]}>
+      <View style={[styles.coverWrapper, { borderRadius: radii.sm, backgroundColor: colors.surfaceMuted }]}>
         <CoverImage uri={seriesCoverUri(credentials.baseUrl, series.id)} style={styles.cover} />
       </View>
       <View style={[styles.info, { marginLeft: spacing.md }]}>
-        <Text style={[typography.headline, { color: colors.label }]} numberOfLines={1}>
+        <Text style={[typography.bodyStrong, { color: colors.text }]} numberOfLines={1}>
           {title}
         </Text>
-        <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: 2 }]}>
+        <Text style={[typography.meta, { color: colors.textSecondary, marginTop: 2 }]}>
           {[seriesText.years, seriesText.count].filter(Boolean).join(' · ')}
         </Text>
         {!!unreadLabel && (
-          <Text style={[typography.footnote, styles.metaLine, { color: colors.textHighlight }]}>
+          <Text style={[typography.meta, styles.metaLine, { color: colors.textHighlight }]}>
             {unreadLabel}
           </Text>
         )}
         {progress !== undefined && progress > 0 && (
-          <View style={[styles.progressTrack, { backgroundColor: colors.tertiaryBackground, marginTop: spacing.xs }]}>
+          <View style={[styles.progressTrack, { backgroundColor: colors.surfaceMuted, marginTop: spacing.xs }]}>
             <View style={[styles.progressFill, { width: `${progress * 100}%`, backgroundColor: colors.progress }]} />
           </View>
         )}

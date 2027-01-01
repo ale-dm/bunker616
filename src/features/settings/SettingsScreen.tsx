@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import pkg from '../../../package.json';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SettingsScreenProps } from '@navigation/types';
@@ -31,27 +31,28 @@ function MenuRow({ label, subtitle, onPress, first }: MenuRowProps) {
   return (
     <TouchableOpacity
       accessibilityRole="button"
+      accessibilityLabel={subtitle ? `${label}, ${subtitle}` : label}
       onPress={onPress}
       style={[
         styles.row,
-        !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
+        !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
       ]}>
       <View style={styles.rowText}>
-        <Text style={[typography.bodyMedium, { color: colors.label }]}>{label}</Text>
+        <Text style={[typography.bodyMedium, { color: colors.text }]}>{label}</Text>
         {!!subtitle && (
-          <Text style={[typography.footnote, { color: colors.secondaryLabel, marginTop: 1 }]} numberOfLines={1}>
+          <Text style={[typography.meta, { color: colors.textSecondary, marginTop: 2 }]} numberOfLines={1}>
             {subtitle}
           </Text>
         )}
       </View>
-      <Text style={[typography.titleRegular, { color: colors.tertiaryLabel }]}>›</Text>
+      <Text style={[typography.sectionTitle, { color: colors.textTertiary }]}>›</Text>
     </TouchableOpacity>
   );
 }
 
 export function SettingsScreen({ navigation }: SettingsScreenProps) {
   const { servers, activeServer } = useAuth();
-  const { colors, spacing, radii, typography, preference } = useTheme();
+  const { colors, layout, radii, spacing, typography, preference } = useTheme();
   const insets = useSafeAreaInsets();
   const [biometrySupported, setBiometrySupported] = useState(false);
   const [readingDirection, setReadingDirection] = useState<ReadingDirection>('ltr');
@@ -63,65 +64,77 @@ export function SettingsScreen({ navigation }: SettingsScreenProps) {
     getDefaultReadingDirection().then(setReadingDirection);
   }, []);
 
+  const cardStyle = {
+    backgroundColor: colors.floatingSurface,
+    borderRadius: radii.lg,
+    paddingHorizontal: spacing.lg,
+  };
+
   return (
     <ScreenBackground style={{ paddingTop: insets.top }}>
-      <Text style={[typography.largeTitle, { color: colors.label, paddingHorizontal: spacing.lg, marginTop: spacing.sm }]}>
-        Ajustes
-      </Text>
+      <ScrollView
+        contentContainerStyle={{
+          paddingHorizontal: layout.screenPadding,
+          paddingBottom: insets.bottom + layout.sectionGap,
+        }}>
+        <Text
+          accessibilityRole="header"
+          style={[typography.screenTitle, { color: colors.text, marginTop: spacing.sm }]}>
+          Ajustes
+        </Text>
 
-      <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xl }}>
-        <SectionLabel>CUENTA</SectionLabel>
-        <View style={[styles.card, { backgroundColor: colors.floatingSurface, borderRadius: radii.md }]}>
-          <MenuRow
-            first
-            label="Servidores"
-            subtitle={
-              activeServer
-                ? `${activeServer.baseUrl} · ${servers.length} ${servers.length === 1 ? 'servidor' : 'servidores'}`
-                : 'Sin servidor'
-            }
-            onPress={() => navigation.navigate('SettingsServers')}
-          />
-        </View>
+        <View>
+          <SectionLabel>CUENTA</SectionLabel>
+          <View style={cardStyle}>
+            <MenuRow
+              first
+              label="Servidores"
+              subtitle={
+                activeServer
+                  ? `${activeServer.baseUrl} · ${servers.length} ${servers.length === 1 ? 'servidor' : 'servidores'}`
+                  : 'Sin servidor'
+              }
+              onPress={() => navigation.navigate('SettingsServers')}
+            />
+          </View>
 
-        <SectionLabel>PREFERENCIAS</SectionLabel>
-        <View style={[styles.card, { backgroundColor: colors.floatingSurface, borderRadius: radii.md }]}>
-          <MenuRow
-            first
-            label="Lectura"
-            subtitle={DIRECTION_LABELS[readingDirection]}
-            onPress={() => navigation.navigate('SettingsReading')}
-          />
-          <MenuRow
-            label="Apariencia"
-            subtitle={THEME_LABELS[preference]}
-            onPress={() => navigation.navigate('SettingsAppearance')}
-          />
-          <MenuRow
-            label="Sin conexión y descargas"
-            subtitle={`${offlineRecords.length} ${offlineRecords.length === 1 ? 'descarga' : 'descargas'} · ${formatBytes(
-              offlineBytes,
-            )}`}
-            onPress={() => navigation.navigate('SettingsOffline')}
-          />
-        </View>
+          <SectionLabel>PREFERENCIAS</SectionLabel>
+          <View style={cardStyle}>
+            <MenuRow
+              first
+              label="Lectura"
+              subtitle={DIRECTION_LABELS[readingDirection]}
+              onPress={() => navigation.navigate('SettingsReading')}
+            />
+            <MenuRow
+              label="Apariencia"
+              subtitle={THEME_LABELS[preference]}
+              onPress={() => navigation.navigate('SettingsAppearance')}
+            />
+            <MenuRow
+              label="Sin conexión y descargas"
+              subtitle={`${offlineRecords.length} ${offlineRecords.length === 1 ? 'descarga' : 'descargas'} · ${formatBytes(
+                offlineBytes,
+              )}`}
+              onPress={() => navigation.navigate('SettingsOffline')}
+            />
+          </View>
 
-        <SectionLabel>DATOS</SectionLabel>
-        <View style={[styles.card, { backgroundColor: colors.floatingSurface, borderRadius: radii.md }]}>
-          <MenuRow first label="Copia de seguridad y caché" onPress={() => navigation.navigate('SettingsData')} />
-          {biometrySupported && (
-            <MenuRow label="Seguridad" onPress={() => navigation.navigate('SettingsSecurity')} />
-          )}
-          <MenuRow label="Acerca de" subtitle={`v${pkg.version}`} onPress={() => navigation.navigate('SettingsAbout')} />
+          <SectionLabel>DATOS</SectionLabel>
+          <View style={cardStyle}>
+            <MenuRow first label="Copia de seguridad y caché" onPress={() => navigation.navigate('SettingsData')} />
+            {biometrySupported && (
+              <MenuRow label="Seguridad" onPress={() => navigation.navigate('SettingsSecurity')} />
+            )}
+            <MenuRow label="Acerca de" subtitle={`v${pkg.version}`} onPress={() => navigation.navigate('SettingsAbout')} />
+          </View>
         </View>
-      </View>
+      </ScrollView>
     </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  card: { paddingHorizontal: 14 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

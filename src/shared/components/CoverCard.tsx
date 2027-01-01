@@ -105,7 +105,7 @@ export function CoverCard(props: CoverCardProps) {
             width: cardWidth,
             height: coverHeight,
             borderRadius: layout.coverRadius,
-            backgroundColor: colors.tertiaryBackground,
+            backgroundColor: colors.surfaceMuted,
           },
         ]}>
         <CoverImage uri={coverUri} style={styles.coverImage} />

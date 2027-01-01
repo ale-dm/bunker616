@@ -203,7 +203,7 @@ export function OfflineSettingsScreen({ navigation }: Props) {
         value={autoOffline}
         onValueChange={onToggleAutoOffline}
       />
-      <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.sm }]}>
+      <Text style={[typography.meta, { color: colors.textSecondary, marginBottom: spacing.sm }]}>
         Si el servidor no responde, muestra solo lo descargado y vuelve al recuperarse. El modo
         activado a mano no se desactiva solo.
       </Text>
@@ -211,7 +211,7 @@ export function OfflineSettingsScreen({ navigation }: Props) {
       <SectionLabel>DESCARGA AUTOMÁTICA</SectionLabel>
       <SettingsCard>
         <SettingsRow>
-          <Text style={[typography.body, styles.autoLabel, { color: colors.label }]}>
+          <Text style={[typography.body, styles.autoLabel, { color: colors.text }]}>
             Números sin leer por delante
           </Text>
           <TouchableOpacity
@@ -223,13 +223,13 @@ export function OfflineSettingsScreen({ navigation }: Props) {
             style={{ paddingHorizontal: spacing.sm }}>
             <Text
               style={[
-                typography.title,
-                { color: autoCount <= MIN_AUTO_DOWNLOAD_COUNT ? colors.tertiaryLabel : colors.textHighlight },
+                typography.sectionTitle,
+                { color: autoCount <= MIN_AUTO_DOWNLOAD_COUNT ? colors.textTertiary : colors.textHighlight },
               ]}>
               −
             </Text>
           </TouchableOpacity>
-          <Text accessibilityLabel={`${autoCount} números`} style={[typography.body, styles.autoCount, { color: colors.label }]}>
+          <Text accessibilityLabel={`${autoCount} números`} style={[typography.body, styles.autoCount, { color: colors.text }]}>
             {autoCount}
           </Text>
           <TouchableOpacity
@@ -241,8 +241,8 @@ export function OfflineSettingsScreen({ navigation }: Props) {
             style={{ paddingHorizontal: spacing.sm }}>
             <Text
               style={[
-                typography.title,
-                { color: autoCount >= MAX_AUTO_DOWNLOAD_COUNT ? colors.tertiaryLabel : colors.textHighlight },
+                typography.sectionTitle,
+                { color: autoCount >= MAX_AUTO_DOWNLOAD_COUNT ? colors.textTertiary : colors.textHighlight },
               ]}>
               +
             </Text>
@@ -255,14 +255,14 @@ export function OfflineSettingsScreen({ navigation }: Props) {
         value={wifiOnly}
         onValueChange={onToggleWifiOnly}
       />
-      <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.sm }]}>
+      <Text style={[typography.meta, { color: colors.textSecondary, marginBottom: spacing.sm }]}>
         Se activa serie por serie desde sus opciones. Las descargas manuales no se ven afectadas.
       </Text>
 
       <SectionLabel>{`DESCARGAS · ${formatBytes(bytes)}`}</SectionLabel>
       <SettingsCard>
         {records.length === 0 ? (
-          <Text style={[typography.footnote, { color: colors.secondaryLabel }]}>
+          <Text style={[typography.meta, { color: colors.textSecondary }]}>
             No hay números descargados. Puedes descargarlos desde el lector.
           </Text>
         ) : (
@@ -276,15 +276,19 @@ export function OfflineSettingsScreen({ navigation }: Props) {
                 paddingVertical: spacing.xs,
               }}>
               <View style={{ flex: 1, marginRight: spacing.md }}>
-                <Text style={[typography.body, { color: colors.label }]} numberOfLines={1}>
+                <Text style={[typography.body, { color: colors.text }]} numberOfLines={1}>
                   {record.title}
                 </Text>
-                <Text style={[typography.footnote, { color: colors.secondaryLabel }]}>
+                <Text style={[typography.meta, { color: colors.textSecondary }]}>
                   {formatBytes(record.bytes)} · {record.pages.length} páginas
                 </Text>
               </View>
-              <TouchableOpacity accessibilityRole="button" onPress={() => confirmDelete(record.bookId, record.title)}>
-                <Text style={[typography.footnote, { color: colors.danger }]}>Borrar</Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={`Borrar ${record.title}`}
+                onPress={() => confirmDelete(record.bookId, record.title)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <Text style={[typography.metaStrong, { color: colors.danger }]}>Borrar</Text>
               </TouchableOpacity>
             </View>
           ))
@@ -298,7 +302,7 @@ export function OfflineSettingsScreen({ navigation }: Props) {
             <SettingsRow>
               {imageCacheState === 'error' ? (
                 <>
-                  <Text style={[typography.body, styles.cacheLabel, { color: colors.label }]}>
+                  <Text style={[typography.body, styles.cacheLabel, { color: colors.text }]}>
                     No se pudo calcular el tamaño de la caché de imágenes.
                   </Text>
                   <TouchableOpacity
@@ -306,12 +310,12 @@ export function OfflineSettingsScreen({ navigation }: Props) {
                     accessibilityLabel="Reintentar cálculo de la caché de imágenes"
                     onPress={refreshImageCache}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                    <Text style={[typography.body, { color: colors.textHighlight }]}>Reintentar</Text>
+                    <Text style={[typography.bodyStrong, { color: colors.textHighlight }]}>Reintentar</Text>
                   </TouchableOpacity>
                 </>
               ) : (
                 <>
-                  <Text style={[typography.body, styles.cacheLabel, { color: colors.label }]}>
+                  <Text style={[typography.body, styles.cacheLabel, { color: colors.text }]}>
                     {imageCacheState === 'loading'
                       ? 'Imágenes en caché · Calculando…'
                       : `Imágenes en caché · ${
@@ -327,8 +331,8 @@ export function OfflineSettingsScreen({ navigation }: Props) {
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
                     <Text
                       style={[
-                        typography.body,
-                        { color: canClearImageCache ? colors.danger : colors.tertiaryLabel },
+                        typography.bodyStrong,
+                        { color: canClearImageCache ? colors.danger : colors.textTertiary },
                       ]}>
                       Borrar
                     </Text>
@@ -337,7 +341,7 @@ export function OfflineSettingsScreen({ navigation }: Props) {
               )}
             </SettingsRow>
           </SettingsCard>
-          <Text style={[typography.footnote, { color: colors.secondaryLabel, marginBottom: spacing.sm }]}>
+          <Text style={[typography.meta, { color: colors.textSecondary, marginBottom: spacing.sm }]}>
             Se volverán a descargar al usarlas; sin conexión no se verán hasta recuperar la conexión.
             Las descargas para leer sin conexión no se tocan.
           </Text>

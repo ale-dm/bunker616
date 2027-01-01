@@ -36,7 +36,7 @@ interface Props<T> {
 
 function ListSeparator() {
   const { colors } = useTheme();
-  return <View style={[styles.separator, { backgroundColor: colors.separator }]} />;
+  return <View style={[styles.separator, { backgroundColor: colors.line }]} />;
 }
 
 // Cuadrícula o lista virtualizada de portadas con los márgenes del rediseño.

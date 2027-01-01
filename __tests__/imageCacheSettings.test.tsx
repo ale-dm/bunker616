@@ -33,9 +33,11 @@ jest.mock('react-native-safe-area-context', () => ({
 jest.mock('../src/shared/components', () => {
   const mockReact = require('react');
   const { View } = require('react-native');
+  const { PillButton } = require('../src/shared/components/PillButton');
   return {
     ScreenBackground: ({ children }: { children?: React.ReactNode }) =>
       mockReact.createElement(View, null, children),
+    PillButton,
   };
 });
 

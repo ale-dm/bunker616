@@ -94,8 +94,8 @@ function OfflineHome({ navigation, manual }: HomeScreenProps & { manual: boolean
       <HomeHeader />
       <Text
         style={[
-          typography.footnote,
-          { color: colors.secondaryLabel, paddingHorizontal: layout.screenPadding },
+          typography.meta,
+          { color: colors.textSecondary, paddingHorizontal: layout.screenPadding },
         ]}>
         {manual
           ? 'Modo sin conexión: solo se muestran los números descargados.'

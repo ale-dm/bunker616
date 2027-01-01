@@ -392,7 +392,7 @@ export function ExploreScreen() {
           onChangeText={setInput}
           onSubmitEditing={onSubmit}
           placeholder="Personaje, serie, guía o autor"
-          placeholderTextColor={colors.textTertiary}
+          placeholderTextColor={colors.textSecondary}
           returnKeyType="search"
           accessibilityLabel="Buscar personajes, series, cómics, guías y autores"
           style={[

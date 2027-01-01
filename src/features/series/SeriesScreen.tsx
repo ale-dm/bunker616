@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
-  Modal,
   RefreshControl,
   Share,
   StyleSheet,
@@ -52,6 +51,7 @@ import {
   ErrorState,
   FichaTabOption,
   FichaTabs,
+  MenuSheet,
   ScreenBackground,
 } from '@shared/components';
 import { useTheme } from '@shared/theme';
@@ -99,7 +99,7 @@ function ListSeparator() {
       style={[
         styles.separator,
         {
-          backgroundColor: colors.separator,
+          backgroundColor: colors.line,
           marginHorizontal: layout.screenPadding,
         },
       ]}
@@ -110,7 +110,7 @@ function ListSeparator() {
 export function SeriesScreen({ route, navigation }: Props) {
   const { seriesId, title } = route.params;
   const { api, credentials } = useAuth();
-  const { colors, layout, spacing, radii, typography } = useTheme();
+  const { colors, layout, spacing, typography } = useTheme();
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const columns = useGridColumns();
@@ -637,9 +637,9 @@ export function SeriesScreen({ route, navigation }: Props) {
       {offlineView && (
         <Text
           style={[
-            typography.footnote,
+            typography.meta,
             {
-              color: colors.secondaryLabel,
+              color: colors.textSecondary,
               paddingHorizontal: layout.screenPadding,
               marginTop: spacing.md,
             },
@@ -929,42 +929,12 @@ export function SeriesScreen({ route, navigation }: Props) {
         />
       )}
 
-      <Modal
+      <MenuSheet
         visible={showMenu}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowMenu(false)}>
-        <TouchableOpacity
-          accessibilityRole="button"
-          style={[styles.menuBackdrop, { backgroundColor: colors.overlay }]}
-          activeOpacity={1}
-          onPress={() => setShowMenu(false)}>
-          <TouchableOpacity
-            accessibilityRole="button"
-            activeOpacity={1}
-            style={[
-              styles.menuSheet,
-              { backgroundColor: colors.floatingSurface, borderRadius: radii.lg },
-            ]}>
-            <Text style={[typography.headline, { color: colors.label, marginBottom: spacing.sm }]}>
-              Opciones de la serie
-            </Text>
-            {menuRows.map(row => (
-              <TouchableOpacity
-                key={row.label}
-                accessibilityRole="button"
-                accessibilityLabel={row.label}
-                style={[styles.menuRow, { borderTopColor: colors.separator }]}
-                onPress={() => {
-                  setShowMenu(false);
-                  row.onPress();
-                }}>
-                <Text style={[typography.body, { color: colors.label }]}>{row.label}</Text>
-              </TouchableOpacity>
-            ))}
-          </TouchableOpacity>
-        </TouchableOpacity>
-      </Modal>
+        title="Opciones de la serie"
+        actions={menuRows}
+        onClose={() => setShowMenu(false)}
+      />
       <CustomListsModal
         visible={showLists}
         onClose={() => setShowLists(false)}
@@ -981,7 +951,4 @@ const styles = StyleSheet.create({
   characterRow: { justifyContent: 'flex-start' },
   characterCell: { alignItems: 'center' },
   separator: { height: StyleSheet.hairlineWidth },
-  menuBackdrop: { flex: 1, justifyContent: 'flex-end', padding: 16 },
-  menuSheet: { padding: 16 },
-  menuRow: { paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth },
 });

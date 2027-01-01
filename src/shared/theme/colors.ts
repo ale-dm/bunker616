@@ -1,6 +1,5 @@
 // Paleta de la referencia de diseño (docs/diseno/REDISENO.md).
-// Los nombres nuevos son los de la tabla de colores; los antiguos se
-// mantienen como alias mientras #123 termina de unificar las pantallas.
+// La usan todas las pantallas menos el lector, que tiene sus colores fijos.
 export interface ColorPalette {
   // Fondo
   background: string;
@@ -31,53 +30,15 @@ export interface ColorPalette {
   // Superficies y colores semánticos
   /** Superficie opaca para hojas, menús, modales y tarjetas que flotan. */
   floatingSurface: string;
-  surface: string;
   surfaceMuted: string;
   danger: string;
   success: string;
   progress: string;
   overlay: string;
   coverProgressTrack: string;
-  // Alias anteriores
-  label: string;
-  secondaryLabel: string;
-  tertiaryLabel: string;
-  separator: string;
-  accent: string;
-  secondaryBackground: string;
-  tertiaryBackground: string;
-  card: string;
 }
 
-type CorePalette = Omit<
-  ColorPalette,
-  | 'label'
-  | 'secondaryLabel'
-  | 'tertiaryLabel'
-  | 'separator'
-  | 'accent'
-  | 'secondaryBackground'
-  | 'tertiaryBackground'
-  | 'surface'
-  | 'card'
->;
-
-function withLegacyAliases(core: CorePalette): ColorPalette {
-  return {
-    ...core,
-    label: core.text,
-    secondaryLabel: core.textSecondary,
-    tertiaryLabel: core.textTertiary,
-    separator: core.line,
-    accent: core.textHighlight,
-    secondaryBackground: core.buttonSecondary,
-    tertiaryBackground: core.surfaceMuted,
-    surface: core.floatingSurface,
-    card: core.floatingSurface,
-  };
-}
-
-const lightCore: CorePalette = {
+const lightCore: ColorPalette = {
   background: '#FFFFFF',
   backgroundGradient: undefined,
   text: '#0B0F24',
@@ -105,7 +66,7 @@ const lightCore: CorePalette = {
   coverProgressTrack: 'rgba(0,0,0,0.35)',
 };
 
-const darkCore: CorePalette = {
+const darkCore: ColorPalette = {
   background: '#000000',
   backgroundGradient:
     'linear-gradient(180deg, #000000 30%, #030718 48%, #0A1238 66%, #161F63 82%, #283DBA 100%)',
@@ -134,5 +95,5 @@ const darkCore: CorePalette = {
   coverProgressTrack: 'rgba(0,0,0,0.35)',
 };
 
-export const lightColors: ColorPalette = withLegacyAliases(lightCore);
-export const darkColors: ColorPalette = withLegacyAliases(darkCore);
+export const lightColors: ColorPalette = lightCore;
+export const darkColors: ColorPalette = darkCore;

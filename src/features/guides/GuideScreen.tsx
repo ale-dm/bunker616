@@ -87,7 +87,7 @@ function GuideBookRowItem({
         <View
           style={[
             styles.bookCover,
-            { borderRadius: layout.coverRadius, backgroundColor: colors.tertiaryBackground },
+            { borderRadius: layout.coverRadius, backgroundColor: colors.surfaceMuted },
           ]}>
           <CoverImage
             uri={bookThumbnailUrl(baseUrl, row.book.id)}
@@ -353,7 +353,7 @@ export function GuideScreen({ route, navigation }: Props) {
           backgroundColor: colors.buttonSecondary,
         },
       ]}>
-      <Text style={[typography.headline, { color: colors.text }]}>‹</Text>
+      <Text style={[typography.sectionTitle, { color: colors.text }]}>‹</Text>
     </TouchableOpacity>
   );
 
@@ -421,7 +421,7 @@ export function GuideScreen({ route, navigation }: Props) {
                       windowWidth / 2 - heroCoverWidth / 2 + slot.position * heroCoverWidth,
                     transform: [{ rotate: slot.tilt }],
                     borderRadius: layout.guideRadius,
-                    backgroundColor: colors.tertiaryBackground,
+                    backgroundColor: colors.surfaceMuted,
                   },
                 ]}>
                 <CoverImage
@@ -453,7 +453,7 @@ export function GuideScreen({ route, navigation }: Props) {
         accessibilityRole="header"
         numberOfLines={3}
         style={[
-          typography.title,
+          typography.seriesTitle,
           styles.title,
           {
             color: colors.text,
@@ -520,7 +520,7 @@ export function GuideScreen({ route, navigation }: Props) {
       {!!downloadState && (
         <Text
           style={[
-            typography.footnote,
+            typography.meta,
             { color: colors.textSecondary, paddingHorizontal: layout.screenPadding, marginTop: spacing.sm },
           ]}>
           Descargando {downloadState.done}/{downloadState.total}…
@@ -594,7 +594,7 @@ export function GuideScreen({ route, navigation }: Props) {
                 <Text style={[typography.body, styles.flex, { color: colors.text }]}>
                   {`${count} ${count === 1 ? 'leído' : 'leídos'}`}
                 </Text>
-                <Text style={[typography.headline, { color: colors.textSecondary }]}>
+                <Text style={[typography.sectionTitle, { color: colors.textSecondary }]}>
                   {item.expanded ? '⌄' : '›'}
                 </Text>
               </TouchableOpacity>

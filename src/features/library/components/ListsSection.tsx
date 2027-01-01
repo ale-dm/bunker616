@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { EmptyState, SectionTitle } from '@shared/components';
+import { EmptyState, PillButton, SectionTitle } from '@shared/components';
 import { useTheme } from '@shared/theme';
 import { CustomList, getCustomLists } from '../customLists';
 import { CustomListsModal } from './CustomListsModal';
@@ -31,20 +31,13 @@ export function ListsSection({ onOpenSeries, header }: Props) {
     <>
       {header}
       <SectionTitle title="Mis listas" subtitle="Se guardan solo en este móvil" />
-      <TouchableOpacity
-        accessibilityRole="button"
+      <PillButton
+        label="+ Nueva lista"
         accessibilityLabel="Nueva lista"
+        variant="secondary"
         onPress={() => openModal(undefined)}
-        style={[
-          styles.newButton,
-          {
-            backgroundColor: colors.floatingSurface,
-            borderRadius: radii.md,
-            marginHorizontal: layout.screenPadding,
-          },
-        ]}>
-        <Text style={[typography.bodyStrong, { color: colors.textHighlight }]}>+ Nueva lista</Text>
-      </TouchableOpacity>
+        style={{ marginHorizontal: layout.screenPadding, marginTop: spacing.xs }}
+      />
     </>
   );
 
@@ -71,17 +64,17 @@ export function ListsSection({ onOpenSeries, header }: Props) {
               accessibilityLabel={`Abrir lista ${item.name}`}
               style={[
                 styles.row,
-                { backgroundColor: colors.floatingSurface, borderRadius: radii.md, marginBottom: spacing.sm },
+                { backgroundColor: colors.floatingSurface, borderRadius: radii.lg, marginBottom: spacing.sm },
               ]}>
               <View style={styles.flex}>
-                <Text style={[typography.bodyStrong, { color: colors.label }]} numberOfLines={1}>
+                <Text style={[typography.bodyStrong, { color: colors.text }]} numberOfLines={1}>
                   {item.name}
                 </Text>
-                <Text style={[typography.footnote, styles.secondaryLine, { color: colors.secondaryLabel }]}>
+                <Text style={[typography.meta, styles.secondaryLine, { color: colors.textSecondary }]}>
                   {item.seriesIds.length} {item.seriesIds.length === 1 ? 'serie' : 'series'}
                 </Text>
               </View>
-              <Text style={[typography.sectionTitle, { color: colors.tertiaryLabel }]}>›</Text>
+              <Text style={[typography.sectionTitle, { color: colors.textTertiary }]}>›</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -104,6 +97,5 @@ const styles = StyleSheet.create({
   listContent: { flexGrow: 1 },
   flex: { flex: 1 },
   secondaryLine: { marginTop: 2 },
-  newButton: { alignItems: 'center', paddingVertical: 12, marginTop: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', padding: 14 },
+  row: { flexDirection: 'row', alignItems: 'center', padding: 16 },
 });
