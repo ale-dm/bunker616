@@ -6,7 +6,7 @@ El plan: qué toca, en qué orden y qué necesita saber quien lo encarga. Actual
 
 - Última versión publicada: v0.6.0 (2026-12-26), con la fase 1 y la fase 2 del rediseño.
 - El rediseño (#125) está en marcha. La referencia es [diseno/REDISENO.md](diseno/REDISENO.md): colores, medidas, textos y pantallas.
-- Lo principal de las pruebas está bien (2026-12-26). Quedan casos sueltos de T-05 a T-20 en [TAREAS.md](planificacion/TAREAS.md). No frenan nada.
+- Las pruebas en el móvil, de T-01 a T-20, están hechas (2027-01-01). No queda ninguna pendiente en [TAREAS.md](planificacion/TAREAS.md).
 
 ## 2. Cómo se sigue este plan
 
